@@ -19,30 +19,31 @@ export const GEN_ED_OPTIONS: GenEdOption[] = [
   { value: 'GLBL-LANG', label: 'Global Language', category: 'First-Year Foundations' },
 
   // Focus Capacities
-  { value: 'FC-AESTH', label: 'Aesthetic Analysis', category: 'Focus Capacities' },
-  { value: 'FC-CREATE', label: 'Creative Expression', category: 'Focus Capacities' },
-  { value: 'FC-PAST', label: 'Understanding the Past', category: 'Focus Capacities' },
-  { value: 'FC-VALUES', label: 'Moral Reasoning and Values', category: 'Focus Capacities' },
-  { value: 'FC-GLOBAL', label: 'Global Awareness', category: 'Focus Capacities' },
-  { value: 'FC-NATSCI', label: 'Natural Sciences', category: 'Focus Capacities' },
-  { value: 'FC-POWER', label: 'Power, Politics, and Society', category: 'Focus Capacities' },
+  { value: 'FC-AESTH', label: 'Aesthetic and Interpretive Analysis', category: 'Focus Capacities' },
+  { value: 'FC-CREATE', label: 'Creative Expression, Practice, and Production', category: 'Focus Capacities' },
+  { value: 'FC-PAST', label: 'Engagement with the Human Past', category: 'Focus Capacities' },
+  { value: 'FC-VALUES', label: 'Ethical and Civic Values', category: 'Focus Capacities' },
+  { value: 'FC-GLOBAL', label: 'Global Understanding and Engagement', category: 'Focus Capacities' },
+  { value: 'FC-NATSCI', label: 'Natural Scientific Investigation', category: 'Focus Capacities' },
+  { value: 'FC-POWER', label: 'Power and Society', category: 'Focus Capacities' },
   { value: 'FC-QUANT', label: 'Quantitative Reasoning', category: 'Focus Capacities' },
   { value: 'FC-KNOWING', label: 'Ways of Knowing', category: 'Focus Capacities' },
-  { value: 'FC-LAB', label: 'Laboratory Science', category: 'Focus Capacities' },
+  { value: 'FC-LAB', label: 'Empirical Investigation Lab', category: 'Focus Capacities' },
 
   // Reflection and Integration
-  { value: 'RESEARCH', label: 'Research', category: 'Reflection and Integration' },
-  { value: 'HI-INTERN', label: 'High-Impact Internship', category: 'Reflection and Integration' },
-  { value: 'HI-SERVICE', label: 'High-Impact Service Learning', category: 'Reflection and Integration' },
-  { value: 'HI-PERFORM', label: 'High-Impact Performance', category: 'Reflection and Integration' },
-  { value: 'HI-LEARNTA', label: 'High-Impact Learning Assistant', category: 'Reflection and Integration' },
-  { value: 'HI-GENERAL', label: 'High-Impact General', category: 'Reflection and Integration' },
-  { value: 'HI-COIL', label: 'High-Impact COIL', category: 'Reflection and Integration' },
-  { value: 'COMMBEYOND', label: 'Communication Beyond the Classroom', category: 'Reflection and Integration' },
+  { value: 'RESEARCH', label: 'Research and Discovery', category: 'Reflection and Integration' },
+  { value: 'HI-INTERN', label: 'Internship', category: 'Reflection and Integration' },
+  { value: 'HI-SERVICE', label: 'Public Service', category: 'Reflection and Integration' },
+  { value: 'HI-PERFORM', label: 'Performance Creation or Production', category: 'Reflection and Integration' },
+  { value: 'HI-LEARNTA', label: 'Undergraduate Learning Assistant', category: 'Reflection and Integration' },
+  { value: 'HI-GENERAL', label: 'High-Impact Experience General', category: 'Reflection and Integration' },
+  { value: 'HI-COIL', label: 'Collaborative Online International Learning', category: 'Reflection and Integration' },
+  { value: 'COMMBEYOND', label: 'Communication Beyond Carolina', category: 'Reflection and Integration' },
+  { value: 'INTERDISCI', label: 'Interdisciplinary', category: 'Reflection and Integration' },
   { value: 'LIFE-FIT', label: 'Lifetime Fitness', category: 'Reflection and Integration' },
 
   // Additional Requirements
-  { value: 'FAD', label: 'Foreign Arts and Drama', category: 'Additional Requirements' },
+  { value: 'FAD', label: 'Foundations of American Democracy', category: 'Additional Requirements' },
 ];
 
 // Grouped Gen-Ed options for easier rendering

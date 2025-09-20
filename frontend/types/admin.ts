@@ -12,7 +12,7 @@ export type GenEdFulfillment =
   | 'FC-NATSCI' | 'FC-POWER' | 'FC-QUANT' | 'FC-KNOWING' | 'FC-LAB'
   // Reflection and Integration
   | 'RESEARCH' | 'HI-INTERN' | 'HI-SERVICE' | 'HI-PERFORM' | 'HI-LEARNTA'
-  | 'HI-GENERAL' | 'HI-COIL' | 'COMMBEYOND' | 'LIFE-FIT'
+  | 'HI-GENERAL' | 'HI-COIL' | 'COMMBEYOND' | 'INTERDISCI' | 'LIFE-FIT'
   // Additional Requirements
   | 'FAD';
 
