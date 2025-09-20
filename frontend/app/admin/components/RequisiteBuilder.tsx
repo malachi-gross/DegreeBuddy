@@ -1,0 +1,530 @@
+'use client';
+
+import { useState } from 'react';
+import type { RequisiteRule, RequisiteNode, CourseReference, RequisiteType } from '../../../types/admin';
+import {
+  createCourseNode,
+  createGroupNode,
+  requisiteTreeToText,
+  validateRequisiteTree,
+  generateNodeId,
+} from '../../../lib/utils/requisites';
+import { Search, Plus, Trash2, Copy, Eye, EyeOff } from 'lucide-react';
+
+interface RequisiteBuilderProps {
+  rules: RequisiteRule[];
+  onChange: (rules: RequisiteRule[]) => void;
+  error?: string;
+}
+
+interface CourseSearchProps {
+  onSelect: (course: CourseReference) => void;
+  exclude?: string[];
+  placeholder?: string;
+}
+
+// Mock course search - replace with actual API call
+const searchCourses = async (query: string): Promise<CourseReference[]> => {
+  // Simulate API delay
+  await new Promise(resolve => setTimeout(resolve, 300));
+
+  const mockCourses: CourseReference[] = [
+    { id: 'comp-110', department: 'COMP', number: '110', name: 'Introduction to Programming' },
+    { id: 'comp-120', department: 'COMP', number: '120', name: 'Programming Fundamentals' },
+    { id: 'comp-130', department: 'COMP', number: '130', name: 'Discrete Mathematics' },
+    { id: 'comp-140', department: 'COMP', number: '140', name: 'Data Structures' },
+    { id: 'comp-150', department: 'COMP', number: '150', name: 'Computer Organization' },
+    { id: 'math-231', department: 'MATH', number: '231', name: 'Calculus I' },
+    { id: 'math-232', department: 'MATH', number: '232', name: 'Calculus II' },
+    { id: 'math-233', department: 'MATH', number: '233', name: 'Calculus III' },
+    { id: 'phys-116', department: 'PHYS', number: '116', name: 'Mechanics and Relativity' },
+    { id: 'phys-117', department: 'PHYS', number: '117', name: 'Electricity and Magnetism' },
+  ];
+
+  return mockCourses.filter(course =>
+    course.department.toLowerCase().includes(query.toLowerCase()) ||
+    course.number.includes(query) ||
+    course.name.toLowerCase().includes(query.toLowerCase())
+  );
+};
+
+const CourseSearch: React.FC<CourseSearchProps> = ({ onSelect, exclude = [], placeholder = "Search courses..." }) => {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<CourseReference[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [showResults, setShowResults] = useState(false);
+
+  const handleSearch = async (searchQuery: string) => {
+    setQuery(searchQuery);
+    if (searchQuery.trim().length < 2) {
+      setResults([]);
+      setShowResults(false);
+      return;
+    }
+
+    setIsSearching(true);
+    setShowResults(true);
+    try {
+      const courses = await searchCourses(searchQuery);
+      setResults(courses.filter(course => !exclude.includes(`${course.department} ${course.number}`)));
+    } catch (error) {
+      console.error('Error searching courses:', error);
+      setResults([]);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSelect = (course: CourseReference) => {
+    onSelect(course);
+    setQuery(`${course.department} ${course.number}`);
+    setResults([]);
+    setShowResults(false);
+  };
+
+  return (
+    <div className="relative">
+      <div className="relative">
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => handleSearch(e.target.value)}
+          onFocus={() => query.length >= 2 && setShowResults(true)}
+          placeholder={placeholder}
+          className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+        />
+        <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
+      </div>
+
+      {showResults && (
+        <div className="absolute z-20 mt-1 w-full bg-white shadow-lg rounded-md border max-h-48 overflow-y-auto">
+          {isSearching ? (
+            <div className="p-3 text-sm text-gray-500">Searching...</div>
+          ) : results.length > 0 ? (
+            results.map((course) => (
+              <button
+                key={course.id}
+                type="button"
+                onClick={() => handleSelect(course)}
+                className="w-full text-left p-3 hover:bg-gray-50 border-b last:border-b-0 focus:bg-blue-50 focus:outline-none"
+              >
+                <div className="font-medium text-gray-900">
+                  {course.department} {course.number}
+                </div>
+                <div className="text-sm text-gray-600">{course.name}</div>
+              </button>
+            ))
+          ) : query.length >= 2 ? (
+            <div className="p-3 text-sm text-gray-500">No courses found</div>
+          ) : (
+            <div className="p-3 text-sm text-gray-500">Type at least 2 characters to search</div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+interface RequisiteNodeComponentProps {
+  node: RequisiteNode;
+  depth: number;
+  isFirst: boolean;
+  isLast: boolean;
+  onUpdate: (updatedNode: RequisiteNode) => void;
+  onRemove: () => void;
+  onAddSibling: (type: 'course' | 'group') => void;
+  showOperator: boolean;
+  usedCourses: string[];
+}
+
+const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
+  node,
+  depth,
+  isFirst,
+  isLast,
+  onUpdate,
+  onRemove,
+  onAddSibling,
+  showOperator,
+  usedCourses
+}) => {
+  const [isExpanded, setIsExpanded] = useState(true);
+
+  const updateNode = (updates: Partial<RequisiteNode>) => {
+    onUpdate({ ...node, ...updates });
+  };
+
+  const addChildNode = (type: 'course' | 'group') => {
+    if (node.type !== 'group') return;
+
+    const newNode = type === 'course'
+      ? createCourseNode()
+      : createGroupNode('AND', []);
+
+    const updatedChildren = [...(node.children || []), newNode];
+    updateNode({ children: updatedChildren });
+  };
+
+  const updateChild = (index: number, updatedChild: RequisiteNode) => {
+    if (node.type !== 'group' || !node.children) return;
+
+    const updatedChildren = [...node.children];
+    updatedChildren[index] = updatedChild;
+    updateNode({ children: updatedChildren });
+  };
+
+  const removeChild = (index: number) => {
+    if (node.type !== 'group' || !node.children) return;
+
+    const updatedChildren = node.children.filter((_, i) => i !== index);
+    updateNode({ children: updatedChildren });
+  };
+
+  const addChildSibling = (childIndex: number, type: 'course' | 'group') => {
+    if (node.type !== 'group' || !node.children) return;
+
+    const newNode = type === 'course'
+      ? createCourseNode()
+      : createGroupNode('AND', []);
+
+    const updatedChildren = [...node.children];
+    updatedChildren.splice(childIndex + 1, 0, newNode);
+    updateNode({ children: updatedChildren });
+  };
+
+  const indentStyle = {
+    marginLeft: `${depth * 20}px`
+  };
+
+  const borderColors = ['border-blue-200', 'border-green-200', 'border-purple-200', 'border-orange-200'];
+  const bgColors = ['bg-blue-50', 'bg-green-50', 'bg-purple-50', 'bg-orange-50'];
+  const colorIndex = depth % 4;
+
+  return (
+    <div style={indentStyle} className="mb-3">
+      <div className={`border rounded-lg p-4 ${borderColors[colorIndex]} ${bgColors[colorIndex]}`}>
+        {/* Operator display for non-first siblings */}
+        {showOperator && !isFirst && (
+          <div className="text-center text-sm font-semibold text-gray-700 mb-3 py-1 px-3 bg-white rounded">
+            {node.type === 'group' && node.children && node.children.length > 0
+              ? node.operator || 'AND'
+              : 'AND'
+            }
+          </div>
+        )}
+
+        {/* Course Node */}
+        {node.type === 'course' && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-gray-700">Course Requirement</span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => onAddSibling('course')}
+                  className="text-xs px-3 py-1 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 transition-colors"
+                >
+                  + Course
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onAddSibling('group')}
+                  className="text-xs px-3 py-1 bg-green-100 text-green-700 rounded-md hover:bg-green-200 transition-colors"
+                >
+                  + Group
+                </button>
+                <button
+                  type="button"
+                  onClick={onRemove}
+                  className="text-xs px-3 py-1 bg-red-100 text-red-700 rounded-md hover:bg-red-200 transition-colors"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+
+            {node.course && (node.course.department || node.course.number) ? (
+              <div className="p-3 bg-white rounded-md border">
+                <div className="font-medium text-gray-900">
+                  {node.course.department} {node.course.number}
+                </div>
+                <div className="text-sm text-gray-600">{node.course.name}</div>
+                <button
+                  type="button"
+                  onClick={() => updateNode({ course: { id: '', department: '', number: '', name: '' } })}
+                  className="mt-2 text-xs text-blue-600 hover:text-blue-800"
+                >
+                  Change course
+                </button>
+              </div>
+            ) : (
+              <CourseSearch
+                onSelect={(course) => updateNode({ course })}
+                exclude={usedCourses}
+                placeholder="Search for a required course..."
+              />
+            )}
+          </div>
+        )}
+
+        {/* Group Node */}
+        {node.type === 'group' && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-medium text-gray-700">Group</span>
+                {node.children && node.children.length > 1 && (
+                  <select
+                    value={node.operator || 'AND'}
+                    onChange={(e) => updateNode({ operator: e.target.value as 'AND' | 'OR' })}
+                    className="text-sm rounded-md border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                  >
+                    <option value="AND">ALL of (AND)</option>
+                    <option value="OR">ANY of (OR)</option>
+                  </select>
+                )}
+                {node.children && node.children.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setIsExpanded(!isExpanded)}
+                    className="text-xs px-3 py-1 bg-white text-gray-700 rounded-md hover:bg-gray-50 transition-colors border"
+                  >
+                    {isExpanded ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                  </button>
+                )}
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => addChildNode('course')}
+                  className="text-xs px-3 py-1 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 transition-colors"
+                >
+                  + Course
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addChildNode('group')}
+                  className="text-xs px-3 py-1 bg-green-100 text-green-700 rounded-md hover:bg-green-200 transition-colors"
+                >
+                  + Group
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onAddSibling('group')}
+                  className="text-xs px-3 py-1 bg-purple-100 text-purple-700 rounded-md hover:bg-purple-200 transition-colors"
+                >
+                  + Sibling
+                </button>
+                <button
+                  type="button"
+                  onClick={onRemove}
+                  className="text-xs px-3 py-1 bg-red-100 text-red-700 rounded-md hover:bg-red-200 transition-colors"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+
+            {/* Children */}
+            {isExpanded && node.children && node.children.length > 0 && (
+              <div className="space-y-2 border-l-2 border-gray-200 pl-4">
+                {node.children.map((child, index) => (
+                  <RequisiteNodeComponent
+                    key={child.id}
+                    node={child}
+                    depth={depth + 1}
+                    isFirst={index === 0}
+                    isLast={index === node.children!.length - 1}
+                    showOperator={node.children!.length > 1}
+                    onUpdate={(updatedChild) => updateChild(index, updatedChild)}
+                    onRemove={() => removeChild(index)}
+                    onAddSibling={(type) => addChildSibling(index, type)}
+                    usedCourses={usedCourses}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Empty group placeholder */}
+            {(!node.children || node.children.length === 0) && (
+              <div className="text-center py-6 text-gray-500 italic border-2 border-dashed border-gray-300 rounded-lg bg-white">
+                Empty group - add courses or subgroups using the buttons above
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, error }) => {
+  const addRule = (type: RequisiteType) => {
+    const newRule: RequisiteRule = {
+      id: generateNodeId(),
+      requisiteType: type,
+      expression: createGroupNode('AND', [])
+    };
+    onChange([...rules, newRule]);
+  };
+
+  const updateRule = (index: number, updatedRule: RequisiteRule) => {
+    const updatedRules = [...rules];
+    updatedRules[index] = updatedRule;
+    onChange(updatedRules);
+  };
+
+  const removeRule = (index: number) => {
+    const updatedRules = rules.filter((_, i) => i !== index);
+    onChange(updatedRules);
+  };
+
+  const duplicateRule = (index: number) => {
+    const ruleToDuplicate = rules[index];
+    const duplicatedRule: RequisiteRule = {
+      id: generateNodeId(),
+      requisiteType: ruleToDuplicate.requisiteType,
+      expression: { ...ruleToDuplicate.expression, id: generateNodeId() }
+    };
+    const updatedRules = [...rules];
+    updatedRules.splice(index + 1, 0, duplicatedRule);
+    onChange(updatedRules);
+  };
+
+  // Get all courses used across all rules to prevent duplicates
+  const getAllUsedCourses = (): string[] => {
+    const usedCourses: string[] = [];
+    rules.forEach(rule => {
+      const extractCourses = (node: RequisiteNode): void => {
+        if (node.type === 'course' && node.course && node.course.department && node.course.number) {
+          usedCourses.push(`${node.course.department} ${node.course.number}`);
+        }
+        if (node.type === 'group' && node.children) {
+          node.children.forEach(child => extractCourses(child));
+        }
+      };
+      extractCourses(rule.expression);
+    });
+    return usedCourses;
+  };
+
+  const usedCourses = getAllUsedCourses();
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-medium text-gray-900">Course Prerequisites</h3>
+          <p className="text-sm text-gray-600 mt-1">
+            Define what courses students must take before enrolling in this course
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => addRule('prerequisite')}
+            className="px-4 py-2 text-sm bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 transition-colors"
+          >
+            + Prerequisites
+          </button>
+          <button
+            type="button"
+            onClick={() => addRule('corequisite')}
+            className="px-4 py-2 text-sm bg-green-100 text-green-700 rounded-md hover:bg-green-200 transition-colors"
+          >
+            + Corequisites
+          </button>
+          <button
+            type="button"
+            onClick={() => addRule('pre_or_corequisite')}
+            className="px-4 py-2 text-sm bg-purple-100 text-purple-700 rounded-md hover:bg-purple-200 transition-colors"
+          >
+            + Pre/Co
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md p-3">
+          {error}
+        </div>
+      )}
+
+      {rules.length === 0 && (
+        <div className="text-center py-12 text-gray-500 border-2 border-dashed border-gray-300 rounded-lg bg-gray-50">
+          <div className="space-y-2">
+            <p className="text-lg font-medium">No prerequisites defined</p>
+            <p className="text-sm">Click one of the buttons above to add prerequisite or corequisite rules</p>
+          </div>
+        </div>
+      )}
+
+      {rules.map((rule, index) => (
+        <div key={rule.id} className="border border-gray-300 rounded-lg p-6 bg-white shadow-sm">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-4">
+              <h4 className="text-lg font-medium text-gray-900 capitalize">
+                {rule.requisiteType.replace('_', ' ')}
+              </h4>
+              <span className="text-sm px-3 py-1 bg-gray-100 text-gray-700 rounded-full">
+                Rule {index + 1}
+              </span>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => duplicateRule(index)}
+                className="text-sm px-3 py-1 text-gray-600 hover:text-gray-800 border border-gray-300 rounded-md hover:bg-gray-50"
+              >
+                <Copy className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => removeRule(index)}
+                className="text-sm px-3 py-1 text-red-600 hover:text-red-800 border border-red-300 rounded-md hover:bg-red-50"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <RequisiteNodeComponent
+            node={rule.expression}
+            depth={0}
+            isFirst={true}
+            isLast={true}
+            showOperator={false}
+            onUpdate={(updatedExpression) => updateRule(index, { ...rule, expression: updatedExpression })}
+            onRemove={() => { }}
+            onAddSibling={() => { }}
+            usedCourses={usedCourses}
+          />
+
+          {/* Live Preview */}
+          <div className="mt-6 p-4 bg-gray-50 rounded-md border">
+            <div className="flex items-center gap-2 mb-2">
+              <Eye className="w-4 h-4 text-gray-600" />
+              <span className="text-sm font-medium text-gray-700">Preview:</span>
+            </div>
+            <div className="text-sm text-gray-900 font-mono bg-white p-3 rounded border">
+              {requisiteTreeToText(rule.expression) || 'No requirements defined'}
+            </div>
+          </div>
+        </div>
+      ))}
+
+      {rules.length > 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+          <h4 className="text-sm font-medium text-blue-900 mb-2">Summary</h4>
+          <div className="space-y-1 text-sm text-blue-800">
+            <p>Total prerequisite rules: {rules.length}</p>
+            <p>Courses referenced: {usedCourses.length}</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default RequisiteBuilder;

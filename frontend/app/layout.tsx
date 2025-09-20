@@ -38,6 +38,9 @@ export default function RootLayout({
                       <a href="/planner" className="text-gray-700 hover:text-blue-600">
                         My Plan
                       </a>
+                      <a href="/admin" className="text-gray-700 hover:text-blue-600">
+                        Admin
+                      </a>
                     </div>
                   </div>
                 </div>

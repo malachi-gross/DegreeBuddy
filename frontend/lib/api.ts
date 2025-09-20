@@ -1,6 +1,7 @@
 // lib/api.ts
 import axios from 'axios';
 import { Course, CoursePrerequisites, Department, SearchResult } from '@/types/course';
+import { Program, ProgramRequirements } from '@/types/program';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 

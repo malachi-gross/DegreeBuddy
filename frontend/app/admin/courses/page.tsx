@@ -1,0 +1,543 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import Link from 'next/link';
+import type { AdminCourse, CourseSearchFilters } from '../../../types/admin';
+import { COMMON_DEPARTMENTS } from '../../../lib/constants/admin';
+import {
+  Search,
+  Plus,
+  Filter,
+  Edit,
+  Trash2,
+  Eye,
+  MoreVertical,
+  BookOpen,
+  Users,
+  Clock,
+  Download,
+  Upload
+} from 'lucide-react';
+
+// Mock data - replace with actual API calls
+const mockCourses: AdminCourse[] = [
+  {
+    id: 'comp-110',
+    department: 'COMP',
+    courseNumber: '110',
+    courseName: 'Introduction to Programming',
+    courseDescription: 'An introduction to programming with Python...',
+    credits: 3,
+    gradingStatus: 'Letter Grade',
+    genEdFulfillments: ['FC-QUANT'],
+    requisites: [],
+    isActive: true,
+    createdAt: '2024-01-15',
+    updatedAt: '2024-01-15'
+  },
+  {
+    id: 'comp-210',
+    department: 'COMP',
+    courseNumber: '210',
+    courseName: 'Data Structures and Analysis',
+    courseDescription: 'Data structures including lists, trees, hash tables...',
+    credits: 3,
+    gradingStatus: 'Letter Grade',
+    genEdFulfillments: [],
+    requisites: [],
+    isActive: true,
+    createdAt: '2024-01-10',
+    updatedAt: '2024-01-20'
+  },
+  {
+    id: 'math-231',
+    department: 'MATH',
+    courseNumber: '231',
+    courseName: 'Calculus I',
+    courseDescription: 'Differential and integral calculus...',
+    credits: 4,
+    gradingStatus: 'Letter Grade',
+    genEdFulfillments: ['FC-QUANT'],
+    requisites: [],
+    isActive: true,
+    createdAt: '2024-01-05',
+    updatedAt: '2024-01-05'
+  },
+  {
+    id: 'engl-105',
+    department: 'ENGL',
+    courseNumber: '105',
+    courseName: 'Composition and Rhetoric',
+    courseDescription: 'Introduction to college writing...',
+    credits: 3,
+    gradingStatus: 'Letter Grade',
+    genEdFulfillments: ['FY-WRITING'],
+    requisites: [],
+    isActive: false,
+    createdAt: '2024-01-01',
+    updatedAt: '2024-01-25'
+  }
+];
+
+export default function CoursesManagementPage() {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filters, setFilters] = useState<CourseSearchFilters>({});
+  const [showFilters, setShowFilters] = useState(false);
+  const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
+  const [sortBy, setSortBy] = useState<'name' | 'department' | 'updated'>('updated');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+
+  // Filter and sort courses
+  const filteredCourses = useMemo(() => {
+    let filtered = mockCourses.filter(course => {
+      // Search filter
+      if (searchQuery) {
+        const query = searchQuery.toLowerCase();
+        if (
+          !course.department.toLowerCase().includes(query) &&
+          !course.courseNumber.includes(query) &&
+          !course.courseName.toLowerCase().includes(query)
+        ) {
+          return false;
+        }
+      }
+
+      // Department filter
+      if (filters.department && course.department !== filters.department) {
+        return false;
+      }
+
+      // Credits filter
+      if (filters.credits && course.credits !== filters.credits) {
+        return false;
+      }
+
+      // Grading status filter
+      if (filters.gradingStatus && course.gradingStatus !== filters.gradingStatus) {
+        return false;
+      }
+
+      // Gen-ed filter
+      if (filters.genEd && !course.genEdFulfillments.includes(filters.genEd)) {
+        return false;
+      }
+
+      return true;
+    });
+
+    // Sort courses
+    filtered.sort((a, b) => {
+      let comparison = 0;
+
+      switch (sortBy) {
+        case 'name':
+          comparison = a.courseName.localeCompare(b.courseName);
+          break;
+        case 'department':
+          comparison = a.department.localeCompare(b.department) ||
+                      a.courseNumber.localeCompare(b.courseNumber);
+          break;
+        case 'updated':
+          comparison = new Date(a.updatedAt || '').getTime() - new Date(b.updatedAt || '').getTime();
+          break;
+      }
+
+      return sortOrder === 'asc' ? comparison : -comparison;
+    });
+
+    return filtered;
+  }, [searchQuery, filters, sortBy, sortOrder]);
+
+  const handleSelectCourse = (courseId: string) => {
+    setSelectedCourses(prev =>
+      prev.includes(courseId)
+        ? prev.filter(id => id !== courseId)
+        : [...prev, courseId]
+    );
+  };
+
+  const handleSelectAll = () => {
+    setSelectedCourses(
+      selectedCourses.length === filteredCourses.length
+        ? []
+        : filteredCourses.map(course => course.id!)
+    );
+  };
+
+  const handleBulkAction = (action: 'activate' | 'deactivate' | 'delete') => {
+    console.log(`Bulk ${action} on courses:`, selectedCourses);
+    // Implement bulk actions
+    setSelectedCourses([]);
+  };
+
+  const stats = {
+    total: mockCourses.length,
+    active: mockCourses.filter(c => c.isActive).length,
+    inactive: mockCourses.filter(c => !c.isActive).length,
+    departments: new Set(mockCourses.map(c => c.department)).size
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Header */}
+      <div className="mb-8">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Course Management</h1>
+            <p className="text-gray-600 mt-1">
+              Manage and organize courses in your institution
+            </p>
+          </div>
+          <div className="flex items-center space-x-3">
+            <button className="flex items-center px-4 py-2 text-sm text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50">
+              <Upload className="w-4 h-4 mr-2" />
+              Import
+            </button>
+            <button className="flex items-center px-4 py-2 text-sm text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50">
+              <Download className="w-4 h-4 mr-2" />
+              Export
+            </button>
+            <Link
+              href="/admin/courses/new"
+              className="flex items-center px-4 py-2 text-sm text-white bg-blue-600 rounded-md hover:bg-blue-700"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              New Course
+            </Link>
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6">
+          <div className="bg-white rounded-lg border p-4">
+            <div className="flex items-center">
+              <BookOpen className="w-8 h-8 text-blue-500" />
+              <div className="ml-3">
+                <p className="text-sm font-medium text-gray-600">Total Courses</p>
+                <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+              </div>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg border p-4">
+            <div className="flex items-center">
+              <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+                <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+              </div>
+              <div className="ml-3">
+                <p className="text-sm font-medium text-gray-600">Active</p>
+                <p className="text-2xl font-bold text-gray-900">{stats.active}</p>
+              </div>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg border p-4">
+            <div className="flex items-center">
+              <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
+                <div className="w-3 h-3 bg-gray-500 rounded-full"></div>
+              </div>
+              <div className="ml-3">
+                <p className="text-sm font-medium text-gray-600">Inactive</p>
+                <p className="text-2xl font-bold text-gray-900">{stats.inactive}</p>
+              </div>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg border p-4">
+            <div className="flex items-center">
+              <Users className="w-8 h-8 text-purple-500" />
+              <div className="ml-3">
+                <p className="text-sm font-medium text-gray-600">Departments</p>
+                <p className="text-2xl font-bold text-gray-900">{stats.departments}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Search and Filters */}
+      <div className="bg-white rounded-lg border p-6 mb-6">
+        <div className="flex items-center space-x-4 mb-4">
+          <div className="flex-1 relative">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search courses by name, code, or department..."
+              className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
+            />
+            <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
+          </div>
+          <button
+            onClick={() => setShowFilters(!showFilters)}
+            className={`flex items-center px-4 py-2 text-sm border rounded-md transition-colors ${
+              showFilters || Object.keys(filters).length > 0
+                ? 'bg-blue-50 text-blue-700 border-blue-300'
+                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+            }`}
+          >
+            <Filter className="w-4 h-4 mr-2" />
+            Filters
+          </button>
+        </div>
+
+        {showFilters && (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4 border-t">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Department
+              </label>
+              <select
+                value={filters.department || ''}
+                onChange={(e) => setFilters(prev => ({ ...prev, department: e.target.value || undefined }))}
+                className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+              >
+                <option value="">All Departments</option>
+                {COMMON_DEPARTMENTS.map(dept => (
+                  <option key={dept} value={dept}>{dept}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Credits
+              </label>
+              <select
+                value={filters.credits || ''}
+                onChange={(e) => setFilters(prev => ({ ...prev, credits: e.target.value ? Number(e.target.value) : undefined }))}
+                className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+              >
+                <option value="">Any Credits</option>
+                <option value="1">1 Credit</option>
+                <option value="2">2 Credits</option>
+                <option value="3">3 Credits</option>
+                <option value="4">4 Credits</option>
+                <option value="5">5+ Credits</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Grading
+              </label>
+              <select
+                value={filters.gradingStatus || ''}
+                onChange={(e) => setFilters(prev => ({ ...prev, gradingStatus: e.target.value as any || undefined }))}
+                className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+              >
+                <option value="">Any Grading</option>
+                <option value="Letter Grade">Letter Grade</option>
+                <option value="Pass/Fail">Pass/Fail</option>
+              </select>
+            </div>
+            <div className="flex items-end">
+              <button
+                onClick={() => setFilters({})}
+                className="w-full px-3 py-2 text-sm text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
+              >
+                Clear Filters
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Bulk Actions */}
+      {selectedCourses.length > 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-blue-900">
+              {selectedCourses.length} course(s) selected
+            </span>
+            <div className="flex space-x-2">
+              <button
+                onClick={() => handleBulkAction('activate')}
+                className="px-3 py-1 text-sm text-green-700 bg-green-100 rounded hover:bg-green-200"
+              >
+                Activate
+              </button>
+              <button
+                onClick={() => handleBulkAction('deactivate')}
+                className="px-3 py-1 text-sm text-yellow-700 bg-yellow-100 rounded hover:bg-yellow-200"
+              >
+                Deactivate
+              </button>
+              <button
+                onClick={() => handleBulkAction('delete')}
+                className="px-3 py-1 text-sm text-red-700 bg-red-100 rounded hover:bg-red-200"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Course Table */}
+      <div className="bg-white rounded-lg border overflow-hidden">
+        <div className="flex items-center justify-between p-4 border-b">
+          <div className="flex items-center space-x-4">
+            <label className="flex items-center">
+              <input
+                type="checkbox"
+                checked={selectedCourses.length === filteredCourses.length && filteredCourses.length > 0}
+                onChange={handleSelectAll}
+                className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+              />
+              <span className="ml-2 text-sm text-gray-700">Select All</span>
+            </label>
+          </div>
+          <div className="flex items-center space-x-4">
+            <span className="text-sm text-gray-500">
+              {filteredCourses.length} of {mockCourses.length} courses
+            </span>
+            <select
+              value={`${sortBy}-${sortOrder}`}
+              onChange={(e) => {
+                const [field, order] = e.target.value.split('-');
+                setSortBy(field as any);
+                setSortOrder(order as any);
+              }}
+              className="text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
+            >
+              <option value="updated-desc">Recently Updated</option>
+              <option value="updated-asc">Oldest Updated</option>
+              <option value="name-asc">Name A-Z</option>
+              <option value="name-desc">Name Z-A</option>
+              <option value="department-asc">Department A-Z</option>
+              <option value="department-desc">Department Z-A</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Course
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Credits
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Gen Ed
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Status
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Updated
+                </th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {filteredCourses.map((course) => (
+                <tr key={course.id} className="hover:bg-gray-50">
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div className="flex items-center">
+                      <input
+                        type="checkbox"
+                        checked={selectedCourses.includes(course.id!)}
+                        onChange={() => handleSelectCourse(course.id!)}
+                        className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 mr-3"
+                      />
+                      <div>
+                        <div className="text-sm font-medium text-gray-900">
+                          {course.department} {course.courseNumber}
+                        </div>
+                        <div className="text-sm text-gray-500 max-w-xs truncate">
+                          {course.courseName}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {course.credits}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div className="flex flex-wrap gap-1">
+                      {course.genEdFulfillments.slice(0, 2).map((fulfillment) => (
+                        <span
+                          key={fulfillment}
+                          className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800"
+                        >
+                          {fulfillment}
+                        </span>
+                      ))}
+                      {course.genEdFulfillments.length > 2 && (
+                        <span className="text-xs text-gray-500">
+                          +{course.genEdFulfillments.length - 2}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                      course.isActive
+                        ? 'bg-green-100 text-green-800'
+                        : 'bg-gray-100 text-gray-800'
+                    }`}>
+                      {course.isActive ? 'Active' : 'Inactive'}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <div className="flex items-center">
+                      <Clock className="w-3 h-3 mr-1" />
+                      {new Date(course.updatedAt || '').toLocaleDateString()}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                    <div className="flex items-center justify-end space-x-2">
+                      <Link
+                        href={`/courses/${course.id}`}
+                        className="text-blue-600 hover:text-blue-900"
+                        title="View course"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </Link>
+                      <Link
+                        href={`/admin/courses/${course.id}/edit`}
+                        className="text-gray-600 hover:text-gray-900"
+                        title="Edit course"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </Link>
+                      <button
+                        className="text-red-600 hover:text-red-900"
+                        title="Delete course"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {filteredCourses.length === 0 && (
+          <div className="text-center py-12">
+            <BookOpen className="w-12 h-12 mx-auto text-gray-400 mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 mb-2">No courses found</h3>
+            <p className="text-gray-500">
+              {searchQuery || Object.keys(filters).length > 0
+                ? 'Try adjusting your search or filters'
+                : 'Get started by creating your first course'
+              }
+            </p>
+            {!searchQuery && Object.keys(filters).length === 0 && (
+              <Link
+                href="/admin/courses/new"
+                className="mt-4 inline-flex items-center px-4 py-2 text-sm text-white bg-blue-600 rounded-md hover:bg-blue-700"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Create Course
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
