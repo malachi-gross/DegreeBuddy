@@ -59,7 +59,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50" style={{ minHeight: '100vh' }}>
       {/* Header */}
       <header className="bg-white shadow-sm border-b fixed top-0 left-0 right-0 z-40">
         <div className="flex items-center justify-between px-4 py-4">
