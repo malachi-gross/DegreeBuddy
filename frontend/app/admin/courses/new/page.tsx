@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { CourseFormData, GenEdFulfillment, RequisiteRule } from '../../../../types/admin';
 import { COMMON_DEPARTMENTS, COMMON_CREDIT_VALUES } from '../../../../lib/constants/admin';
 import { courseFormSchema, validateCourseForm } from '../../../../lib/validation/course';
+import { requisiteTreeToText } from '../../../../lib/utils/requisites';
 import GenEdSelector from '../../components/GenEdSelector';
 import RequisiteBuilder from '../../components/RequisiteBuilder';
 import DepartmentAutocomplete from '../../components/DepartmentAutocomplete';
@@ -115,12 +116,12 @@ export default function NewCoursePage() {
 
         {formData.requisites && formData.requisites.length > 0 && (
           <div>
-            <span className="text-sm font-medium text-gray-500">Prerequisites:</span>
+            <span className="text-sm font-medium text-gray-500">Requisites:</span>
             <div className="mt-1 space-y-1">
               {formData.requisites.map((rule, index) => (
                 <div key={rule.id} className="text-sm text-gray-700">
                   <span className="font-medium capitalize">{rule.requisiteType.replace('_', ' ')}:</span>
-                  <span className="ml-1 font-mono">Coming soon...</span>
+                  <span className="ml-1 font-mono">{requisiteTreeToText(rule.expression) || 'No requirements defined'}</span>
                 </div>
               ))}
             </div>
