@@ -415,7 +415,7 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-medium text-gray-900">Course Prerequisites</h3>
+          <h3 className="text-lg font-medium text-gray-900">Course Requisites</h3>
           <p className="text-sm text-gray-600 mt-1">
             Define what courses students must take before enrolling in this course
           </p>

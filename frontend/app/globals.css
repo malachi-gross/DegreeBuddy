@@ -33,7 +33,14 @@ input[type="number"],
 input[type="search"],
 textarea,
 select {
-  color: #1f2937 !important; /* Dark gray text */
+  color: #1f2937 !important;
+  /* Dark gray text */
+  caret-color: #2563eb !important;
+  /* Blue cursor */
+  padding-left: 6px !important;
+  /* Left padding */
+  padding-right: 6px !important;
+  /* Right padding */
 }
 
 input[type="text"]::placeholder,
@@ -42,12 +49,27 @@ input[type="password"]::placeholder,
 input[type="number"]::placeholder,
 input[type="search"]::placeholder,
 textarea::placeholder {
-  color: #9ca3af !important; /* Medium gray placeholder */
+  color: #9ca3af !important;
+  /* Medium gray placeholder */
 }
 
 /* Ensure focus states are visible */
 input:focus,
 textarea:focus,
 select:focus {
-  color: #111827 !important; /* Even darker on focus */
+  color: #111827 !important;
+  /* Even darker on focus */
+  caret-color: #1d4ed8 !important;
+  /* Darker blue cursor on focus */
+}
+
+/* Make sure cursor is always visible and blinking */
+input,
+textarea {
+  cursor: text !important;
+}
+
+input:focus,
+textarea:focus {
+  cursor: text !important;
 }

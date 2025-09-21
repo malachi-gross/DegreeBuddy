@@ -10,6 +10,7 @@ import { COMMON_DEPARTMENTS, COMMON_CREDIT_VALUES } from '../../../../lib/consta
 import { courseFormSchema, validateCourseForm } from '../../../../lib/validation/course';
 import GenEdSelector from '../../components/GenEdSelector';
 import RequisiteBuilder from '../../components/RequisiteBuilder';
+import DepartmentAutocomplete from '../../components/DepartmentAutocomplete';
 import { Save, ArrowLeft, Eye, AlertCircle } from 'lucide-react';
 
 export default function NewCoursePage() {
@@ -153,11 +154,10 @@ export default function NewCoursePage() {
             <button
               type="button"
               onClick={() => setIsPreviewMode(!isPreviewMode)}
-              className={`flex items-center px-4 py-2 text-sm font-medium rounded-md border transition-colors ${
-                isPreviewMode
-                  ? 'bg-blue-50 text-blue-700 border-blue-300'
-                  : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
-              }`}
+              className={`flex items-center px-4 py-2 text-sm font-medium rounded-md border transition-colors ${isPreviewMode
+                ? 'bg-blue-50 text-blue-700 border-blue-300'
+                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                }`}
             >
               <Eye className="w-4 h-4 mr-2" />
               {isPreviewMode ? 'Edit Mode' : 'Preview'}
@@ -179,24 +179,21 @@ export default function NewCoursePage() {
                   <label htmlFor="department" className="block text-sm font-medium text-gray-700">
                     Department *
                   </label>
-                  <div className="mt-1 relative">
-                    <input
-                      type="text"
-                      id="department"
-                      {...register('department')}
-                      list="departments"
-                      className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm uppercase"
-                      placeholder="e.g., COMP, MATH, HIST"
+                  <div className="mt-1">
+                    <Controller
+                      name="department"
+                      control={control}
+                      render={({ field }) => (
+                        <DepartmentAutocomplete
+                          value={field.value}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          error={errors.department?.message}
+                          placeholder="e.g., COMP, MATH, HIST"
+                        />
+                      )}
                     />
-                    <datalist id="departments">
-                      {COMMON_DEPARTMENTS.map(dept => (
-                        <option key={dept} value={dept} />
-                      ))}
-                    </datalist>
                   </div>
-                  {errors.department && (
-                    <p className="mt-1 text-sm text-red-600">{errors.department.message}</p>
-                  )}
                 </div>
 
                 <div>
