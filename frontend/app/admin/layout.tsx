@@ -50,7 +50,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     if (href === '/admin') {
       return pathname === '/admin';
     }
-    return pathname.startsWith(href);
+    // For exact matching of navigation items
+    if (href === '/admin/courses' || href === '/admin/programs') {
+      return pathname === href;
+    }
+    // For child pages, match the specific route
+    return pathname === href;
   };
 
   return (

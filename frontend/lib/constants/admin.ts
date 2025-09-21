@@ -66,10 +66,32 @@ export const getGenEdCategory = (value: GenEdFulfillment): GenEdCategory => {
 
 // Common departments for course creation
 export const COMMON_DEPARTMENTS = [
-  'COMP', 'MATH', 'PHYS', 'CHEM', 'BIOL', 'ENGL', 'HIST', 'POLI', 'PSYC', 'ECON',
-  'SPAN', 'FREN', 'GERM', 'CHIN', 'JAPN', 'ARAB', 'ITAL', 'PORT', 'RUSS',
-  'MUSC', 'ARTS', 'DRAM', 'PHIL', 'RELI', 'ANTH', 'SOCI', 'GEOG', 'GEOL',
-  'ASTR', 'STAT', 'BUSI', 'NURS', 'EDUC', 'JOUR', 'COMM'
+  'AAAD', 'AERO', 'AMST', 'ANTH', 'APPL', 'ARAB',
+  'ARCH', 'ARMY', 'ARTH', 'ARTS', 'ASIA', 'ASTR',
+  'BBSP', 'BCB', 'BCS', 'BIOC', 'BIOL', 'BIOS',
+  'BMME', 'BUSI', 'CATA', 'CBMC', 'CBPH', 'CHEM',
+  'CHER', 'CHIN', 'CHIP', 'CHWA', 'CLAR', 'CLAS',
+  'CLSC', 'CMPL', 'COMM', 'COMP', 'CRMH', 'CZCH',
+  'DATA', 'DENG', 'DHED', 'DHYG', 'DPET', 'DPMP',
+  'DPOP', 'DRAM', 'DTCH', 'ECON', 'EDMX', 'EDUC',
+  'EMES', 'ENDO', 'ENEC', 'ENGL', 'ENVR', 'EPID',
+  'EURO', 'EXSS', 'FOLK', 'FREN', 'GEOG', 'GEOL',
+  'GERM', 'GLBL', 'GNET', 'GOVT', 'GRAD', 'GREK',
+  'GSLL', 'Graduate', 'HBEH', 'HEBR', 'HIST', 'HNUR',
+  'HPM', 'HUNG', 'ICMU', 'IDST', 'INLS', 'ITAL',
+  'JAPN', 'JWST', 'KOR', 'LATN', 'LAW', 'LFIT',
+  'LGLA', 'LING', 'LTAM', 'MACD', 'MASC', 'MATH',
+  'MCRO', 'MEJO', 'MHCH', 'MNGT', 'MTSC', 'MUSC',
+  'NAVS', 'NBIO', 'NDSS', 'NSCI', 'NURS', 'NUTR',
+  'OCCT', 'OCSC', 'OPER', 'ORAD', 'ORPA', 'ORTH',
+  'PACE', 'PASC', 'PATH', 'PDF', 'PEDO', 'PERI',
+  'PHCO', 'PHIL', 'PHRS', 'PHYA', 'PHYS', 'PLAN',
+  'PLCY', 'PLSH', 'POLI', 'PORT', 'PROS', 'PRSN',
+  'PSYC', 'PUBA', 'PUBH', 'PWAD', 'RADI', 'RECR',
+  'RELI', 'ROML', 'RUSS', 'SCLL', 'SLAV', 'SOCI',
+  'SOWO', 'SPAN', 'SPCL', 'SPHG', 'SPHS', 'STOR',
+  'SWAH', 'TOXC', 'TURK', 'UKRN', 'URES', 'VIET',
+  'WGST', 'WOLO', 'YORU'
 ];
 
 // Common credit values
