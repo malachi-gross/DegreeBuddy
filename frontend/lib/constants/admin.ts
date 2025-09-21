@@ -111,12 +111,6 @@ export const PROGRAM_TYPES = {
     minCredits: 15,
     maxCredits: 30
   },
-  'Certificate': {
-    label: 'Certificate',
-    degreeTypes: [null] as const,
-    minCredits: 9,
-    maxCredits: 24
-  }
 };
 
 // Requirement section types

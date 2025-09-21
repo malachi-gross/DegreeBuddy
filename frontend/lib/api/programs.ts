@@ -134,34 +134,6 @@ let mockPrograms: AdminProgram[] = [
     updatedAt: '2024-01-25T10:00:00Z'
   },
   {
-    id: 'data-science-cert',
-    programName: 'Data Science Certificate',
-    programType: 'Certificate',
-    degreeType: null,
-    description: 'Professional certificate in data science and analytics for working professionals.',
-    totalCreditsRequired: 15,
-    sections: [
-      {
-        id: 'foundation',
-        sectionType: 'Gateway Requirements',
-        title: 'Foundation Courses',
-        description: 'Statistical and programming foundations',
-        rules: [
-          {
-            id: 'rule-5',
-            type: 'credit_requirement',
-            description: 'Foundation credits',
-            minCredits: 9
-          }
-        ],
-        isRequired: true
-      }
-    ],
-    isActive: true,
-    createdAt: '2024-01-05T10:00:00Z',
-    updatedAt: '2024-01-30T10:00:00Z'
-  },
-  {
     id: 'old-english',
     programName: 'Old English Literature',
     programType: 'Major',
@@ -268,7 +240,7 @@ export const ProgramAPI = {
       // Check for duplicate program name
       const existingProgram = mockPrograms.find(
         p => p.programName.toLowerCase() === programData.programName.toLowerCase() &&
-             p.programType === programData.programType
+          p.programType === programData.programType
       );
 
       if (existingProgram) {
@@ -326,8 +298,8 @@ export const ProgramAPI = {
       // Check for duplicate program name (excluding current program)
       const existingProgram = mockPrograms.find(
         p => p.id !== id &&
-             p.programName.toLowerCase() === programData.programName.toLowerCase() &&
-             p.programType === programData.programType
+          p.programName.toLowerCase() === programData.programName.toLowerCase() &&
+          p.programType === programData.programType
       );
 
       if (existingProgram) {
@@ -529,7 +501,6 @@ export const ProgramAPI = {
     inactive: number;
     majors: number;
     minors: number;
-    certificates: number;
     averageCredits: number;
     creditRanges: Record<string, number>;
   }>> {
@@ -541,7 +512,6 @@ export const ProgramAPI = {
       const inactive = total - active;
       const majors = mockPrograms.filter(p => p.programType === 'Major').length;
       const minors = mockPrograms.filter(p => p.programType === 'Minor').length;
-      const certificates = mockPrograms.filter(p => p.programType === 'Certificate').length;
       const averageCredits = mockPrograms.reduce((sum, p) => sum + p.totalCreditsRequired, 0) / total;
 
       // Credit ranges
@@ -572,7 +542,6 @@ export const ProgramAPI = {
           inactive,
           majors,
           minors,
-          certificates,
           averageCredits: Math.round(averageCredits * 100) / 100,
           creditRanges
         }

@@ -74,7 +74,7 @@ export interface CourseFormData {
 }
 
 // Program Management
-export type ProgramType = 'Major' | 'Minor' | 'Certificate';
+export type ProgramType = 'Major' | 'Minor';
 export type DegreeType = 'B.A.' | 'B.S.' | null;
 export type RequirementSectionType = 'Gateway Requirements' | 'Core Requirements' | 'Additional Requirements';
 

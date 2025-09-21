@@ -94,7 +94,7 @@ CREATE TABLE programs (
     id SERIAL PRIMARY KEY,
     program_id VARCHAR(100) UNIQUE NOT NULL,
     name TEXT NOT NULL,
-    program_type VARCHAR(20) NOT NULL, -- 'major', 'minor', 'certificate'
+    program_type VARCHAR(20) NOT NULL, -- 'major', 'minor''
     degree_type VARCHAR(10), -- 'BA', 'BS', 'BSPH', etc.
     total_hours INTEGER,
     url TEXT,

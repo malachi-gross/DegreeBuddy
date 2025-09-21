@@ -73,27 +73,6 @@ const mockPrograms: AdminProgram[] = [
     updatedAt: '2024-01-25'
   },
   {
-    id: 'data-science-cert',
-    programName: 'Data Science Certificate',
-    programType: 'Certificate',
-    degreeType: null,
-    description: 'Professional certificate in data science and analytics.',
-    totalCreditsRequired: 15,
-    sections: [
-      {
-        id: 'foundation',
-        sectionType: 'Gateway Requirements',
-        title: 'Foundation Courses',
-        description: 'Statistical and programming foundations',
-        rules: [],
-        isRequired: true
-      }
-    ],
-    isActive: true,
-    createdAt: '2024-01-05',
-    updatedAt: '2024-01-30'
-  },
-  {
     id: 'old-english',
     programName: 'Old English Literature',
     programType: 'Major',
@@ -200,14 +179,12 @@ export default function ProgramsManagementPage() {
     inactive: mockPrograms.filter(p => !p.isActive).length,
     majors: mockPrograms.filter(p => p.programType === 'Major').length,
     minors: mockPrograms.filter(p => p.programType === 'Minor').length,
-    certificates: mockPrograms.filter(p => p.programType === 'Certificate').length
   };
 
   const getProgramTypeColor = (type: string) => {
     switch (type) {
       case 'Major': return 'bg-blue-100 text-blue-800';
       case 'Minor': return 'bg-green-100 text-green-800';
-      case 'Certificate': return 'bg-purple-100 text-purple-800';
       default: return 'bg-gray-100 text-gray-800';
     }
   };
@@ -220,7 +197,7 @@ export default function ProgramsManagementPage() {
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Program Management</h1>
             <p className="text-gray-600 mt-1">
-              Manage academic programs, majors, minors, and certificates
+              Manage academic programs
             </p>
           </div>
           <div className="flex items-center space-x-3">
@@ -284,17 +261,6 @@ export default function ProgramsManagementPage() {
           </div>
           <div className="bg-white rounded-lg border p-4">
             <div className="flex items-center">
-              <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
-                <GraduationCap className="w-5 h-5 text-purple-600" />
-              </div>
-              <div className="ml-3">
-                <p className="text-sm font-medium text-gray-600">Certificates</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.certificates}</p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-white rounded-lg border p-4">
-            <div className="flex items-center">
               <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
                 <div className="w-3 h-3 bg-gray-500 rounded-full"></div>
               </div>
@@ -322,11 +288,10 @@ export default function ProgramsManagementPage() {
           </div>
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className={`flex items-center px-4 py-2 text-sm border rounded-md transition-colors ${
-              showFilters || Object.keys(filters).length > 0
-                ? 'bg-blue-50 text-blue-700 border-blue-300'
-                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
-            }`}
+            className={`flex items-center px-4 py-2 text-sm border rounded-md transition-colors ${showFilters || Object.keys(filters).length > 0
+              ? 'bg-blue-50 text-blue-700 border-blue-300'
+              : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+              }`}
           >
             <Filter className="w-4 h-4 mr-2" />
             Filters
@@ -347,7 +312,6 @@ export default function ProgramsManagementPage() {
                 <option value="">All Types</option>
                 <option value="Major">Major</option>
                 <option value="Minor">Minor</option>
-                <option value="Certificate">Certificate</option>
               </select>
             </div>
             <div>
@@ -549,11 +513,10 @@ export default function ProgramsManagementPage() {
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-                  <span className={`text-xs px-2 py-1 rounded ${
-                    program.isActive
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-gray-100 text-gray-800'
-                  }`}>
+                  <span className={`text-xs px-2 py-1 rounded ${program.isActive
+                    ? 'bg-green-100 text-green-800'
+                    : 'bg-gray-100 text-gray-800'
+                    }`}>
                     {program.isActive ? 'Active' : 'Inactive'}
                   </span>
                 </div>

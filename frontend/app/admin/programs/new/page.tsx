@@ -31,7 +31,7 @@ const programFormSchema = z.object({
     .min(3, 'Program name must be at least 3 characters')
     .max(100, 'Program name must be 100 characters or less'),
 
-  programType: z.enum(['Major', 'Minor', 'Certificate']),
+  programType: z.enum(['Major', 'Minor']),
 
   degreeType: z.enum(['B.A.', 'B.S.']).nullable(),
 
@@ -232,7 +232,7 @@ export default function NewProgramPage() {
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Create New Program</h1>
               <p className="text-gray-600 mt-1">
-                Design a major, minor, or certificate program with requirements
+                Design a major or minor program with requirements
               </p>
             </div>
           </div>
@@ -240,11 +240,10 @@ export default function NewProgramPage() {
             <button
               type="button"
               onClick={() => setIsPreviewMode(!isPreviewMode)}
-              className={`flex items-center px-4 py-2 text-sm font-medium rounded-md border transition-colors ${
-                isPreviewMode
+              className={`flex items-center px-4 py-2 text-sm font-medium rounded-md border transition-colors ${isPreviewMode
                   ? 'bg-blue-50 text-blue-700 border-blue-300'
                   : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
-              }`}
+                }`}
             >
               {isPreviewMode ? <EyeOff className="w-4 h-4 mr-2" /> : <Eye className="w-4 h-4 mr-2" />}
               {isPreviewMode ? 'Edit Mode' : 'Preview'}
@@ -306,7 +305,6 @@ export default function NewProgramPage() {
                       >
                         <option value="Major">Major</option>
                         <option value="Minor">Minor</option>
-                        <option value="Certificate">Certificate</option>
                       </select>
                     )}
                   />

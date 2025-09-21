@@ -22,7 +22,7 @@ export default function AdminDashboard() {
     },
     {
       title: 'Create New Program',
-      description: 'Design a major, minor, or certificate program',
+      description: 'Design a major or minor',
       href: '/admin/programs/new',
       icon: GraduationCap,
       color: 'bg-green-50 hover:bg-green-100 border-green-200',
