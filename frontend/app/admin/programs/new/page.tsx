@@ -322,7 +322,7 @@ export default function NewProgramPage() {
                     disabled={formData.programType !== 'Major'}
                     className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm disabled:bg-gray-100"
                   >
-                    <option value="">Not Applicable</option>
+                    {formData.programType !== 'Major' && <option value="">Not Applicable</option>}
                     <option value="B.A.">Bachelor of Arts (B.A.)</option>
                     <option value="B.S.">Bachelor of Science (B.S.)</option>
                   </select>
