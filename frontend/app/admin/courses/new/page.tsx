@@ -132,7 +132,7 @@ export default function NewCoursePage() {
   );
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className={`${isPreviewMode ? 'max-w-7xl' : 'max-w-5xl'} mx-auto px-4 sm:px-6 lg:px-8 py-8`}>
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center justify-between">
@@ -167,9 +167,9 @@ export default function NewCoursePage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className={`grid grid-cols-1 gap-8 ${isPreviewMode ? 'lg:grid-cols-5' : 'lg:grid-cols-3'}`}>
         {/* Form */}
-        <div className={`${isPreviewMode ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
+        <div className={`${isPreviewMode ? 'lg:col-span-3' : 'lg:col-span-3'}`}>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
             {/* Basic Information */}
             <div className="bg-white shadow rounded-lg p-6">
@@ -365,7 +365,7 @@ export default function NewCoursePage() {
 
         {/* Preview Panel */}
         {isPreviewMode && (
-          <div className="lg:col-span-1">
+          <div className="lg:col-span-2">
             <div className="sticky top-8">
               <h3 className="text-lg font-medium text-gray-900 mb-4">Course Preview</h3>
               <CoursePreview />
