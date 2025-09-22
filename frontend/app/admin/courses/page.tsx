@@ -69,7 +69,7 @@ export default function CoursesManagementPage() {
 
   // Filter and sort courses
   const filteredCourses = useMemo(() => {
-    let filtered = courses.filter(course => {
+    const filtered = courses.filter(course => {
       // Search filter
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
@@ -282,8 +282,8 @@ export default function CoursesManagementPage() {
           <button
             onClick={() => setShowFilters(!showFilters)}
             className={`flex items-center px-4 py-2 text-sm border rounded-md transition-colors ${showFilters || Object.keys(filters).length > 0
-                ? 'bg-blue-50 text-blue-700 border-blue-300'
-                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+              ? 'bg-blue-50 text-blue-700 border-blue-300'
+              : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
               }`}
           >
             <Filter className="w-4 h-4 mr-2" />
@@ -319,10 +319,8 @@ export default function CoursesManagementPage() {
               >
                 <option value="">Any Credits</option>
                 <option value="1">1 Credit</option>
-                <option value="2">2 Credits</option>
                 <option value="3">3 Credits</option>
                 <option value="4">4 Credits</option>
-                <option value="5">5+ Credits</option>
               </select>
             </div>
             <div>
@@ -493,8 +491,8 @@ export default function CoursesManagementPage() {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${course.isActive
-                        ? 'bg-green-100 text-green-800'
-                        : 'bg-gray-100 text-gray-800'
+                      ? 'bg-green-100 text-green-800'
+                      : 'bg-gray-100 text-gray-800'
                       }`}>
                       {course.isActive ? 'Active' : 'Inactive'}
                     </span>

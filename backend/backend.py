@@ -467,14 +467,18 @@ def create_course(course: CourseCreate):
                 """, (course.department.upper(), course.department.upper()))
                 dept = cur.fetchone()
 
+            # Generate course_id
+            course_id = f"{course.department.upper()} {course.course_number}"
+
             # Create course
             cur.execute("""
-                INSERT INTO courses (department_id, course_number, name, description, credits, grading_status)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 RETURNING *
             """, (
                 dept['id'],
                 course.course_number,
+                course_id,
                 course.name,
                 course.description,
                 course.credits,
@@ -482,6 +486,31 @@ def create_course(course: CourseCreate):
             ))
 
             new_course = cur.fetchone()
+
+            # Handle gen ed fulfillments if provided
+            if course.gen_ed_fulfillments:
+                # First, get or create gen ed categories
+                for gen_ed_code in course.gen_ed_fulfillments:
+                    # Check if gen ed category exists
+                    cur.execute("SELECT id FROM gen_ed_categories WHERE category_code = %s", (gen_ed_code,))
+                    gen_ed_cat = cur.fetchone()
+
+                    if not gen_ed_cat:
+                        # Create gen ed category if it doesn't exist
+                        cur.execute("""
+                            INSERT INTO gen_ed_categories (category_code, category_name)
+                            VALUES (%s, %s)
+                            RETURNING id
+                        """, (gen_ed_code, gen_ed_code))
+                        gen_ed_cat = cur.fetchone()
+
+                    # Insert course gen ed fulfillment
+                    cur.execute("""
+                        INSERT INTO course_gen_ed_fulfillments (course_id, gen_ed_category_id)
+                        VALUES (%s, %s)
+                        ON CONFLICT (course_id, gen_ed_category_id) DO NOTHING
+                    """, (new_course['id'], gen_ed_cat['id']))
+
             conn.commit()
             return new_course
 
@@ -495,9 +524,15 @@ def get_all_courses(
     with get_db_connection() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             query = """
-                SELECT c.*, d.code as department_code
+                SELECT c.*, d.code as department_code,
+                       COALESCE(
+                           ARRAY_AGG(gec.category_code) FILTER (WHERE gec.category_code IS NOT NULL),
+                           ARRAY[]::text[]
+                       ) as gen_ed_fulfillments
                 FROM courses c
                 JOIN departments d ON c.department_id = d.id
+                LEFT JOIN course_gen_ed_fulfillments cgef ON c.id = cgef.course_id
+                LEFT JOIN gen_ed_categories gec ON cgef.gen_ed_category_id = gec.id
                 WHERE 1=1
             """
             params = []
@@ -510,7 +545,9 @@ def get_all_courses(
                 query += " AND c.is_active = %s"
                 params.append(is_active)
 
-            query += " ORDER BY d.code, c.course_number LIMIT %s OFFSET %s"
+            query += """ GROUP BY c.id, d.code
+                        ORDER BY d.code, c.course_number
+                        LIMIT %s OFFSET %s"""
             params.extend([limit, offset])
 
             cur.execute(query, params)
@@ -521,10 +558,17 @@ def get_course_for_admin(course_id: str):
     with get_db_connection() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("""
-                SELECT c.*, d.code as department_code
+                SELECT c.*, d.code as department_code,
+                       COALESCE(
+                           ARRAY_AGG(gec.category_code) FILTER (WHERE gec.category_code IS NOT NULL),
+                           ARRAY[]::text[]
+                       ) as gen_ed_fulfillments
                 FROM courses c
                 JOIN departments d ON c.department_id = d.id
+                LEFT JOIN course_gen_ed_fulfillments cgef ON c.id = cgef.course_id
+                LEFT JOIN gen_ed_categories gec ON cgef.gen_ed_category_id = gec.id
                 WHERE c.course_id = %s
+                GROUP BY c.id, d.code
             """, (course_id,))
 
             course = cur.fetchone()
@@ -537,27 +581,58 @@ def get_course_for_admin(course_id: str):
 def update_course(course_id: str, course_update: CourseUpdate):
     with get_db_connection() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            # Get course ID first
+            cur.execute("SELECT id FROM courses WHERE course_id = %s", (course_id,))
+            course_record = cur.fetchone()
+            if not course_record:
+                raise HTTPException(status_code=404, detail="Course not found")
+
             # Build dynamic update query
             update_fields = []
             params = []
+            course_data = course_update.model_dump(exclude_unset=True)
 
-            for field, value in course_update.model_dump(exclude_unset=True).items():
+            for field, value in course_data.items():
                 if field != 'gen_ed_fulfillments' and field != 'prerequisites':
                     update_fields.append(f"{field} = %s")
                     params.append(value)
 
-            if not update_fields:
-                raise HTTPException(status_code=400, detail="No fields to update")
+            # Update course fields if any
+            if update_fields:
+                update_fields.append("updated_at = NOW()")
+                query = f"UPDATE courses SET {', '.join(update_fields)} WHERE course_id = %s RETURNING *"
+                params.append(course_id)
+                cur.execute(query, params)
+                updated_course = cur.fetchone()
+            else:
+                # If no course fields to update, just get the current course
+                cur.execute("SELECT * FROM courses WHERE course_id = %s", (course_id,))
+                updated_course = cur.fetchone()
 
-            update_fields.append("updated_at = NOW()")
-            query = f"UPDATE courses SET {', '.join(update_fields)} WHERE course_id = %s RETURNING *"
-            params.append(course_id)
+            # Handle gen ed fulfillments update
+            if 'gen_ed_fulfillments' in course_data:
+                # Remove existing gen ed fulfillments
+                cur.execute("DELETE FROM course_gen_ed_fulfillments WHERE course_id = %s", (course_record['id'],))
 
-            cur.execute(query, params)
-            updated_course = cur.fetchone()
+                # Add new gen ed fulfillments
+                for gen_ed_code in course_data['gen_ed_fulfillments']:
+                    # Get or create gen ed category
+                    cur.execute("SELECT id FROM gen_ed_categories WHERE category_code = %s", (gen_ed_code,))
+                    gen_ed_cat = cur.fetchone()
 
-            if not updated_course:
-                raise HTTPException(status_code=404, detail="Course not found")
+                    if not gen_ed_cat:
+                        cur.execute("""
+                            INSERT INTO gen_ed_categories (category_code, category_name)
+                            VALUES (%s, %s)
+                            RETURNING id
+                        """, (gen_ed_code, gen_ed_code))
+                        gen_ed_cat = cur.fetchone()
+
+                    # Insert course gen ed fulfillment
+                    cur.execute("""
+                        INSERT INTO course_gen_ed_fulfillments (course_id, gen_ed_category_id)
+                        VALUES (%s, %s)
+                    """, (course_record['id'], gen_ed_cat['id']))
 
             conn.commit()
             return updated_course

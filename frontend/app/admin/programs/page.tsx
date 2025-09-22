@@ -70,7 +70,7 @@ export default function ProgramsManagementPage() {
 
   // Filter and sort programs
   const filteredPrograms = useMemo(() => {
-    let filtered = programs.filter(program => {
+    const filtered = programs.filter(program => {
       // Search filter
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
