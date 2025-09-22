@@ -470,10 +470,15 @@ def create_course(course: CourseCreate):
             # Generate course_id
             course_id = f"{course.department.upper()} {course.course_number}"
 
-            # Create course
+            # Create course with prerequisites stored as JSON
+            prerequisites_json = None
+            if course.prerequisites:
+                import json
+                prerequisites_json = json.dumps(course.prerequisites)
+
             cur.execute("""
-                INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status, requisites_note)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING *
             """, (
                 dept['id'],
@@ -482,7 +487,8 @@ def create_course(course: CourseCreate):
                 course.name,
                 course.description,
                 course.credits,
-                course.grading_status
+                course.grading_status,
+                prerequisites_json
             ))
 
             new_course = cur.fetchone()
@@ -510,6 +516,17 @@ def create_course(course: CourseCreate):
                         VALUES (%s, %s)
                         ON CONFLICT (course_id, gen_ed_category_id) DO NOTHING
                     """, (new_course['id'], gen_ed_cat['id']))
+
+            # Parse prerequisites JSON for the returned course
+            import json
+            if new_course and new_course.get('requisites_note'):
+                try:
+                    prereq_data = json.loads(new_course['requisites_note'])
+                    new_course['requisites'] = prereq_data.get('rules', [])
+                except (json.JSONDecodeError, KeyError):
+                    new_course['requisites'] = []
+            else:
+                new_course['requisites'] = []
 
             conn.commit()
             return new_course
@@ -551,7 +568,21 @@ def get_all_courses(
             params.extend([limit, offset])
 
             cur.execute(query, params)
-            return cur.fetchall()
+            courses = cur.fetchall()
+
+            # Parse prerequisites JSON for each course
+            import json
+            for course in courses:
+                if course['requisites_note']:
+                    try:
+                        prereq_data = json.loads(course['requisites_note'])
+                        course['requisites'] = prereq_data.get('rules', [])
+                    except (json.JSONDecodeError, KeyError):
+                        course['requisites'] = []
+                else:
+                    course['requisites'] = []
+
+            return courses
 
 @app.get("/api/admin/courses/{course_id}")
 def get_course_for_admin(course_id: str):
@@ -575,6 +606,17 @@ def get_course_for_admin(course_id: str):
             if not course:
                 raise HTTPException(status_code=404, detail="Course not found")
 
+            # Parse prerequisites JSON
+            import json
+            if course['requisites_note']:
+                try:
+                    prereq_data = json.loads(course['requisites_note'])
+                    course['requisites'] = prereq_data.get('rules', [])
+                except (json.JSONDecodeError, KeyError):
+                    course['requisites'] = []
+            else:
+                course['requisites'] = []
+
             return course
 
 @app.put("/api/admin/courses/{course_id}")
@@ -593,7 +635,13 @@ def update_course(course_id: str, course_update: CourseUpdate):
             course_data = course_update.model_dump(exclude_unset=True)
 
             for field, value in course_data.items():
-                if field != 'gen_ed_fulfillments' and field != 'prerequisites':
+                if field == 'prerequisites':
+                    # Handle prerequisites separately
+                    import json
+                    prerequisites_json = json.dumps(value) if value else None
+                    update_fields.append("requisites_note = %s")
+                    params.append(prerequisites_json)
+                elif field != 'gen_ed_fulfillments':
                     update_fields.append(f"{field} = %s")
                     params.append(value)
 
@@ -633,6 +681,17 @@ def update_course(course_id: str, course_update: CourseUpdate):
                         INSERT INTO course_gen_ed_fulfillments (course_id, gen_ed_category_id)
                         VALUES (%s, %s)
                     """, (course_record['id'], gen_ed_cat['id']))
+
+            # Parse prerequisites JSON for the updated course
+            import json
+            if updated_course and updated_course.get('requisites_note'):
+                try:
+                    prereq_data = json.loads(updated_course['requisites_note'])
+                    updated_course['requisites'] = prereq_data.get('rules', [])
+                except (json.JSONDecodeError, KeyError):
+                    updated_course['requisites'] = []
+            else:
+                updated_course['requisites'] = []
 
             conn.commit()
             return updated_course
