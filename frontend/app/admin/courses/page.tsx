@@ -506,7 +506,7 @@ export default function CoursesManagementPage() {
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div className="flex items-center justify-end space-x-2">
                       <Link
-                        href={`/courses/${course.id}`}
+                        href={`/admin/courses/${course.id}/view`}
                         className="text-blue-600 hover:text-blue-900"
                         title="View course"
                       >
