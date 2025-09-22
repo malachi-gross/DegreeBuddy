@@ -6,9 +6,10 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { CourseFormData, GenEdFulfillment, RequisiteRule } from '../../../../types/admin';
-import { COMMON_DEPARTMENTS, COMMON_CREDIT_VALUES } from '../../../../lib/constants/admin';
+import { ALL_DEPARTMENTS, COMMON_CREDIT_VALUES } from '../../../../lib/constants/admin';
 import { courseFormSchema, validateCourseForm } from '../../../../lib/validation/course';
 import { requisiteTreeToText } from '../../../../lib/utils/requisites';
+import { adminCourseApi } from '../../../../lib/admin-api';
 import GenEdSelector from '../../components/GenEdSelector';
 import RequisiteBuilder from '../../components/RequisiteBuilder';
 import DepartmentAutocomplete from '../../components/DepartmentAutocomplete';
@@ -52,15 +53,16 @@ export default function NewCoursePage() {
         return;
       }
 
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Call the API to create the course
+      await adminCourseApi.create(data);
 
-      console.log('Course created:', data);
+      console.log('Course created successfully:', data);
 
-      // Redirect to course list or show success message
+      // Redirect to course list
       router.push('/admin/courses');
     } catch (error) {
       console.error('Error creating course:', error);
+      alert(error instanceof Error ? error.message : 'Failed to create course');
     } finally {
       setIsSubmitting(false);
     }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { RequisiteRule, RequisiteNode, CourseReference, RequisiteType } from '../../../types/admin';
+import type { RequisiteRule, RequisiteNode, CourseReference, RequisiteType, AdminCourse } from '../../../types/admin';
 import {
   createCourseNode,
   createGroupNode,
@@ -9,6 +9,7 @@ import {
   validateRequisiteTree,
   generateNodeId,
 } from '../../../lib/utils/requisites';
+import { adminCourseApi } from '../../../lib/admin-api';
 import { Search, Plus, Trash2, Copy, Eye, EyeOff } from 'lucide-react';
 
 interface RequisiteBuilderProps {
@@ -23,29 +24,31 @@ interface CourseSearchProps {
   placeholder?: string;
 }
 
-// Mock course search - replace with actual API call
+// Real course search using the API
 const searchCourses = async (query: string): Promise<CourseReference[]> => {
-  // Simulate API delay
-  await new Promise(resolve => setTimeout(resolve, 300));
+  try {
+    const courses = await adminCourseApi.getAll({
+      is_active: true, // Only get active courses
+    });
 
-  const mockCourses: CourseReference[] = [
-    { id: 'comp-110', department: 'COMP', number: '110', name: 'Introduction to Programming' },
-    { id: 'comp-120', department: 'COMP', number: '120', name: 'Programming Fundamentals' },
-    { id: 'comp-130', department: 'COMP', number: '130', name: 'Discrete Mathematics' },
-    { id: 'comp-140', department: 'COMP', number: '140', name: 'Data Structures' },
-    { id: 'comp-150', department: 'COMP', number: '150', name: 'Computer Organization' },
-    { id: 'math-231', department: 'MATH', number: '231', name: 'Calculus I' },
-    { id: 'math-232', department: 'MATH', number: '232', name: 'Calculus II' },
-    { id: 'math-233', department: 'MATH', number: '233', name: 'Calculus III' },
-    { id: 'phys-116', department: 'PHYS', number: '116', name: 'Mechanics and Relativity' },
-    { id: 'phys-117', department: 'PHYS', number: '117', name: 'Electricity and Magnetism' },
-  ];
+    // Filter courses based on the search query
+    const filteredCourses = courses.filter((course: AdminCourse) =>
+      course.department.toLowerCase().includes(query.toLowerCase()) ||
+      course.courseNumber.toLowerCase().includes(query.toLowerCase()) ||
+      course.courseName.toLowerCase().includes(query.toLowerCase())
+    );
 
-  return mockCourses.filter(course =>
-    course.department.toLowerCase().includes(query.toLowerCase()) ||
-    course.number.includes(query) ||
-    course.name.toLowerCase().includes(query.toLowerCase())
-  );
+    // Transform API response to CourseReference format
+    return filteredCourses.map((course: AdminCourse) => ({
+      id: course.id!.toString(),
+      department: course.department,
+      number: course.courseNumber,
+      name: course.courseName,
+    }));
+  } catch (error) {
+    console.error('Error searching courses:', error);
+    return [];
+  }
 };
 
 const CourseSearch: React.FC<CourseSearchProps> = ({ onSelect, exclude = [], placeholder = "Search courses..." }) => {
@@ -91,7 +94,7 @@ const CourseSearch: React.FC<CourseSearchProps> = ({ onSelect, exclude = [], pla
           onChange={(e) => handleSearch(e.target.value)}
           onFocus={() => query.length >= 2 && setShowResults(true)}
           placeholder={placeholder}
-          className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+          className="block w-full pl-12 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
         />
         <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
       </div>

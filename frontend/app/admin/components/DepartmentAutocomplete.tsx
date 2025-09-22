@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { COMMON_DEPARTMENTS } from '../../../lib/constants/admin';
+import { ALL_DEPARTMENTS } from '../../../lib/constants/admin';
 import { ChevronDown } from 'lucide-react';
 
 interface DepartmentAutocompleteProps {
@@ -30,12 +30,12 @@ export default function DepartmentAutocomplete({
   useEffect(() => {
     // Filter departments based on input value
     if (value.trim()) {
-      const filtered = COMMON_DEPARTMENTS.filter(dept =>
+      const filtered = ALL_DEPARTMENTS.filter(dept =>
         dept.toLowerCase().startsWith(value.toLowerCase())
       );
       setFilteredDepartments(filtered);
     } else {
-      setFilteredDepartments(COMMON_DEPARTMENTS);
+      setFilteredDepartments(ALL_DEPARTMENTS.slice(0, 10)); // Show first 10
     }
     setHighlightedIndex(-1);
   }, [value]);
@@ -172,7 +172,7 @@ export default function DepartmentAutocomplete({
                   {department}
                 </button>
               ))}
-              {value && !COMMON_DEPARTMENTS.includes(value) && (
+              {value && !ALL_DEPARTMENTS.includes(value) && (
                 <div className="px-4 py-2 text-sm text-gray-500 border-t">
                   Press Enter to use "{value}"
                 </div>

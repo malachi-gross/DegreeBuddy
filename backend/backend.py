@@ -3,8 +3,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import psycopg2
 from psycopg2.extras import RealDictCursor
-from typing import List, Optional
-from pydantic import BaseModel
+from typing import List, Optional, Dict, Any
+from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 from urllib.parse import urlparse
 
@@ -45,6 +45,25 @@ class Course(BaseModel):
     description: Optional[str]
     department_code: str
 
+class CourseCreate(BaseModel):
+    department: str
+    course_number: str
+    name: str
+    description: str
+    credits: str
+    grading_status: str = "Letter Grade"
+    gen_ed_fulfillments: List[str] = []
+    prerequisites: Optional[Dict[str, Any]] = None  # JSON structure for complex prerequisites
+
+class CourseUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    credits: Optional[str] = None
+    grading_status: Optional[str] = None
+    gen_ed_fulfillments: Optional[List[str]] = None
+    prerequisites: Optional[Dict[str, Any]] = None
+    is_active: Optional[bool] = None
+
 class PrerequisiteGroup(BaseModel):
     group: int
     courses: List[dict]
@@ -57,6 +76,28 @@ class Program(BaseModel):
     degree_type: Optional[str]
     total_hours: Optional[int]
     url: Optional[str]
+
+class ProgramCreate(BaseModel):
+    program_name: str
+    program_type: str = Field(..., pattern="^(Major|Minor)$")
+    degree_type: Optional[str] = Field(None, pattern="^(B\.A\.|B\.S\.)$")
+    description: str
+    total_credits_required: int
+    sections: List[Dict[str, Any]] = []
+
+class ProgramUpdate(BaseModel):
+    program_name: Optional[str] = None
+    program_type: Optional[str] = None
+    degree_type: Optional[str] = None
+    description: Optional[str] = None
+    total_credits_required: Optional[int] = None
+    sections: Optional[List[Dict[str, Any]]] = None
+    is_active: Optional[bool] = None
+
+class DepartmentCreate(BaseModel):
+    code: str = Field(..., max_length=10)
+    name: str
+    description: Optional[str] = None
 
 class ProgramRequirement(BaseModel):
     id: int
@@ -375,6 +416,337 @@ def validate_semester(semester_courses: List[str], completed_courses: List[str])
         "semester_valid": all(r["valid"] for r in validation_results),
         "course_validations": validation_results
     }
+
+## Admin CRUD Endpoints
+
+# Department Management
+@app.post("/api/admin/departments")
+def create_department(department: DepartmentCreate):
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            try:
+                cur.execute("""
+                    INSERT INTO departments (code, name, description)
+                    VALUES (%s, %s, %s)
+                    RETURNING *
+                """, (department.code.upper(), department.name, department.description))
+
+                new_dept = cur.fetchone()
+                conn.commit()
+                return new_dept
+            except psycopg2.IntegrityError:
+                raise HTTPException(status_code=400, detail="Department code already exists")
+
+@app.get("/api/admin/departments")
+def get_all_departments():
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("""
+                SELECT d.*, COUNT(c.id) as course_count
+                FROM departments d
+                LEFT JOIN courses c ON d.id = c.department_id AND c.is_active = TRUE
+                GROUP BY d.id, d.code, d.name, d.description
+                ORDER BY d.code
+            """)
+            return cur.fetchall()
+
+# Course Management
+@app.post("/api/admin/courses")
+def create_course(course: CourseCreate):
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            # Get or create department
+            cur.execute("SELECT id FROM departments WHERE code = %s", (course.department.upper(),))
+            dept = cur.fetchone()
+
+            if not dept:
+                cur.execute("""
+                    INSERT INTO departments (code, name)
+                    VALUES (%s, %s)
+                    RETURNING id
+                """, (course.department.upper(), course.department.upper()))
+                dept = cur.fetchone()
+
+            # Create course
+            cur.execute("""
+                INSERT INTO courses (department_id, course_number, name, description, credits, grading_status)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING *
+            """, (
+                dept['id'],
+                course.course_number,
+                course.name,
+                course.description,
+                course.credits,
+                course.grading_status
+            ))
+
+            new_course = cur.fetchone()
+            conn.commit()
+            return new_course
+
+@app.get("/api/admin/courses")
+def get_all_courses(
+    department: Optional[str] = None,
+    is_active: Optional[bool] = None,
+    limit: int = 100,
+    offset: int = 0
+):
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            query = """
+                SELECT c.*, d.code as department_code
+                FROM courses c
+                JOIN departments d ON c.department_id = d.id
+                WHERE 1=1
+            """
+            params = []
+
+            if department:
+                query += " AND d.code = %s"
+                params.append(department.upper())
+
+            if is_active is not None:
+                query += " AND c.is_active = %s"
+                params.append(is_active)
+
+            query += " ORDER BY d.code, c.course_number LIMIT %s OFFSET %s"
+            params.extend([limit, offset])
+
+            cur.execute(query, params)
+            return cur.fetchall()
+
+@app.get("/api/admin/courses/{course_id}")
+def get_course_for_admin(course_id: str):
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("""
+                SELECT c.*, d.code as department_code
+                FROM courses c
+                JOIN departments d ON c.department_id = d.id
+                WHERE c.course_id = %s
+            """, (course_id,))
+
+            course = cur.fetchone()
+            if not course:
+                raise HTTPException(status_code=404, detail="Course not found")
+
+            return course
+
+@app.put("/api/admin/courses/{course_id}")
+def update_course(course_id: str, course_update: CourseUpdate):
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            # Build dynamic update query
+            update_fields = []
+            params = []
+
+            for field, value in course_update.model_dump(exclude_unset=True).items():
+                if field != 'gen_ed_fulfillments' and field != 'prerequisites':
+                    update_fields.append(f"{field} = %s")
+                    params.append(value)
+
+            if not update_fields:
+                raise HTTPException(status_code=400, detail="No fields to update")
+
+            update_fields.append("updated_at = NOW()")
+            query = f"UPDATE courses SET {', '.join(update_fields)} WHERE course_id = %s RETURNING *"
+            params.append(course_id)
+
+            cur.execute(query, params)
+            updated_course = cur.fetchone()
+
+            if not updated_course:
+                raise HTTPException(status_code=404, detail="Course not found")
+
+            conn.commit()
+            return updated_course
+
+@app.delete("/api/admin/courses/{course_id}")
+def delete_course(course_id: str):
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("DELETE FROM courses WHERE course_id = %s RETURNING course_id", (course_id,))
+            deleted = cur.fetchone()
+
+            if not deleted:
+                raise HTTPException(status_code=404, detail="Course not found")
+
+            conn.commit()
+            return {"message": "Course deleted successfully", "course_id": course_id}
+
+# Program Management
+@app.post("/api/admin/programs")
+def create_program(program: ProgramCreate):
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            # Generate program_id from name
+            program_id = program.program_name.lower().replace(' ', '-').replace('&', 'and')
+
+            cur.execute("""
+                INSERT INTO programs (program_id, name, program_type, degree_type, description, total_credit_hours)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING *
+            """, (
+                program_id,
+                program.program_name,
+                program.program_type,
+                program.degree_type,
+                program.description,
+                program.total_credits_required
+            ))
+
+            new_program = cur.fetchone()
+            conn.commit()
+            return new_program
+
+@app.get("/api/admin/programs")
+def get_all_programs(
+    program_type: Optional[str] = None,
+    is_active: Optional[bool] = None,
+    limit: int = 100,
+    offset: int = 0
+):
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            query = "SELECT * FROM programs WHERE 1=1"
+            params = []
+
+            if program_type:
+                query += " AND program_type = %s"
+                params.append(program_type)
+
+            if is_active is not None:
+                query += " AND is_active = %s"
+                params.append(is_active)
+
+            query += " ORDER BY name LIMIT %s OFFSET %s"
+            params.extend([limit, offset])
+
+            cur.execute(query, params)
+            return cur.fetchall()
+
+@app.get("/api/admin/programs/{program_id}")
+def get_program_for_admin(program_id: str):
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SELECT * FROM programs WHERE program_id = %s", (program_id,))
+
+            program = cur.fetchone()
+            if not program:
+                raise HTTPException(status_code=404, detail="Program not found")
+
+            return program
+
+@app.put("/api/admin/programs/{program_id}")
+def update_program(program_id: str, program_update: ProgramUpdate):
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            # Build dynamic update query
+            update_fields = []
+            params = []
+
+            update_data = program_update.model_dump(exclude_unset=True)
+
+            # Map frontend field names to database field names
+            field_mapping = {
+                'program_name': 'name',
+                'total_credits_required': 'total_credit_hours'
+            }
+
+            for field, value in update_data.items():
+                if field != 'sections':  # Handle sections separately if needed
+                    db_field = field_mapping.get(field, field)
+                    update_fields.append(f"{db_field} = %s")
+                    params.append(value)
+
+            if not update_fields:
+                raise HTTPException(status_code=400, detail="No fields to update")
+
+            update_fields.append("updated_at = NOW()")
+            query = f"UPDATE programs SET {', '.join(update_fields)} WHERE program_id = %s RETURNING *"
+            params.append(program_id)
+
+            cur.execute(query, params)
+            updated_program = cur.fetchone()
+
+            if not updated_program:
+                raise HTTPException(status_code=404, detail="Program not found")
+
+            conn.commit()
+            return updated_program
+
+@app.delete("/api/admin/programs/{program_id}")
+def delete_program(program_id: str):
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("DELETE FROM programs WHERE program_id = %s RETURNING program_id", (program_id,))
+            deleted = cur.fetchone()
+
+            if not deleted:
+                raise HTTPException(status_code=404, detail="Program not found")
+
+            conn.commit()
+            return {"message": "Program deleted successfully", "program_id": program_id}
+
+# Bulk Operations
+class BulkOperationRequest(BaseModel):
+    operation: str
+    ids: List[str]
+
+@app.post("/api/admin/courses/bulk")
+def bulk_course_operations(request: BulkOperationRequest):
+    if request.operation not in ['activate', 'deactivate', 'delete']:
+        raise HTTPException(status_code=400, detail="Invalid operation")
+
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            if request.operation == 'delete':
+                cur.execute(
+                    "DELETE FROM courses WHERE course_id = ANY(%s) RETURNING course_id",
+                    (request.ids,)
+                )
+            else:
+                is_active = request.operation == 'activate'
+                cur.execute(
+                    "UPDATE courses SET is_active = %s WHERE course_id = ANY(%s) RETURNING course_id",
+                    (is_active, request.ids)
+                )
+
+            affected = cur.fetchall()
+            conn.commit()
+
+            return {
+                "message": f"Successfully {request.operation}d {len(affected)} courses",
+                "affected_courses": [row['course_id'] for row in affected]
+            }
+
+@app.post("/api/admin/programs/bulk")
+def bulk_program_operations(request: BulkOperationRequest):
+    if request.operation not in ['activate', 'deactivate', 'delete']:
+        raise HTTPException(status_code=400, detail="Invalid operation")
+
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            if request.operation == 'delete':
+                cur.execute(
+                    "DELETE FROM programs WHERE program_id = ANY(%s) RETURNING program_id",
+                    (request.ids,)
+                )
+            else:
+                is_active = request.operation == 'activate'
+                cur.execute(
+                    "UPDATE programs SET is_active = %s WHERE program_id = ANY(%s) RETURNING program_id",
+                    (is_active, request.ids)
+                )
+
+            affected = cur.fetchall()
+            conn.commit()
+
+            return {
+                "message": f"Successfully {request.operation}d {len(affected)} programs",
+                "affected_programs": [row['program_id'] for row in affected]
+            }
 
 if __name__ == "__main__":
     import uvicorn

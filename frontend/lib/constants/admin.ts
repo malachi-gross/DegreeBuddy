@@ -65,7 +65,7 @@ export const getGenEdCategory = (value: GenEdFulfillment): GenEdCategory => {
 };
 
 // Common departments for course creation
-export const COMMON_DEPARTMENTS = [
+export const ALL_DEPARTMENTS = [
   'AAAD', 'AERO', 'AMST', 'ANTH', 'APPL', 'ARAB',
   'ARCH', 'ARMY', 'ARTH', 'ARTS', 'ASIA', 'ASTR',
   'BBSP', 'BCB', 'BCS', 'BIOC', 'BIOL', 'BIOS',

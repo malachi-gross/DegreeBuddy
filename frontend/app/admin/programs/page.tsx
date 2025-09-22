@@ -2,7 +2,9 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AdminProgram, ProgramSearchFilters } from '../../../types/admin';
+import { adminProgramApi, adminStatsApi } from '../../../lib/admin-api';
 import {
   Search,
   Plus,
@@ -17,74 +19,10 @@ import {
   Download,
   Upload,
   Star,
-  Copy
+  Copy,
+  Loader2,
+  AlertCircle
 } from 'lucide-react';
-
-// Mock data - replace with actual API calls
-const mockPrograms: AdminProgram[] = [
-  {
-    id: 'comp-sci-major',
-    programName: 'Computer Science',
-    programType: 'Major',
-    degreeType: 'B.S.',
-    description: 'A comprehensive program covering algorithms, software engineering, and systems programming.',
-    totalCreditsRequired: 120,
-    sections: [
-      {
-        id: 'gateway',
-        sectionType: 'Gateway Requirements',
-        title: 'Gateway Requirements',
-        description: 'Foundation courses for the major',
-        rules: [],
-        isRequired: true
-      },
-      {
-        id: 'core',
-        sectionType: 'Core Requirements',
-        title: 'Core Requirements',
-        description: 'Core computer science courses',
-        rules: [],
-        isRequired: true
-      }
-    ],
-    isActive: true,
-    createdAt: '2024-01-15',
-    updatedAt: '2024-02-01'
-  },
-  {
-    id: 'math-minor',
-    programName: 'Mathematics',
-    programType: 'Minor',
-    degreeType: null,
-    description: 'A minor program providing fundamental mathematical skills.',
-    totalCreditsRequired: 18,
-    sections: [
-      {
-        id: 'core',
-        sectionType: 'Core Requirements',
-        title: 'Core Mathematics',
-        description: 'Essential mathematics courses',
-        rules: [],
-        isRequired: true
-      }
-    ],
-    isActive: true,
-    createdAt: '2024-01-10',
-    updatedAt: '2024-01-25'
-  },
-  {
-    id: 'old-english',
-    programName: 'Old English Literature',
-    programType: 'Major',
-    degreeType: 'B.A.',
-    description: 'Study of English literature from historical periods.',
-    totalCreditsRequired: 120,
-    sections: [],
-    isActive: false,
-    createdAt: '2023-12-01',
-    updatedAt: '2024-01-15'
-  }
-];
 
 export default function ProgramsManagementPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -94,9 +32,45 @@ export default function ProgramsManagementPage() {
   const [sortBy, setSortBy] = useState<'name' | 'type' | 'updated' | 'credits'>('updated');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
+  const queryClient = useQueryClient();
+
+  // Fetch programs
+  const { data: programs = [], isLoading, error } = useQuery({
+    queryKey: ['admin-programs', filters],
+    queryFn: () => adminProgramApi.getAll({
+      program_type: filters.programType,
+      is_active: undefined, // Get all programs, filter client-side for now
+    }),
+  });
+
+  // Fetch stats
+  const { data: stats } = useQuery({
+    queryKey: ['admin-program-stats'],
+    queryFn: adminStatsApi.getProgramStats,
+  });
+
+  // Mutations
+  const deleteMutation = useMutation({
+    mutationFn: adminProgramApi.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-programs'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-program-stats'] });
+    },
+  });
+
+  const bulkMutation = useMutation({
+    mutationFn: ({ operation, ids }: { operation: 'activate' | 'deactivate' | 'delete'; ids: string[] }) =>
+      adminProgramApi.bulkOperation(operation, ids),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-programs'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-program-stats'] });
+      setSelectedPrograms([]);
+    },
+  });
+
   // Filter and sort programs
   const filteredPrograms = useMemo(() => {
-    let filtered = mockPrograms.filter(program => {
+    let filtered = programs.filter(program => {
       // Search filter
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
@@ -149,7 +123,7 @@ export default function ProgramsManagementPage() {
     });
 
     return filtered;
-  }, [searchQuery, filters, sortBy, sortOrder]);
+  }, [programs, searchQuery, filters, sortBy, sortOrder]);
 
   const handleSelectProgram = (programId: string) => {
     setSelectedPrograms(prev =>
@@ -167,18 +141,29 @@ export default function ProgramsManagementPage() {
     );
   };
 
-  const handleBulkAction = (action: 'activate' | 'deactivate' | 'delete' | 'duplicate') => {
-    console.log(`Bulk ${action} on programs:`, selectedPrograms);
-    // Implement bulk actions
-    setSelectedPrograms([]);
+  const handleBulkAction = async (action: 'activate' | 'deactivate' | 'delete' | 'duplicate') => {
+    if (selectedPrograms.length === 0) return;
+
+    if (action === 'duplicate') {
+      console.log('Duplicate functionality not implemented yet');
+      return;
+    }
+
+    try {
+      await bulkMutation.mutateAsync({ operation: action, ids: selectedPrograms });
+    } catch (error) {
+      console.error(`Error performing bulk ${action}:`, error);
+    }
   };
 
-  const stats = {
-    total: mockPrograms.length,
-    active: mockPrograms.filter(p => p.isActive).length,
-    inactive: mockPrograms.filter(p => !p.isActive).length,
-    majors: mockPrograms.filter(p => p.programType === 'Major').length,
-    minors: mockPrograms.filter(p => p.programType === 'Minor').length,
+  const handleDeleteProgram = async (programId: string) => {
+    if (confirm('Are you sure you want to delete this program?')) {
+      try {
+        await deleteMutation.mutateAsync(programId);
+      } catch (error) {
+        console.error('Error deleting program:', error);
+      }
+    }
   };
 
   const getProgramTypeColor = (type: string) => {
@@ -188,6 +173,25 @@ export default function ProgramsManagementPage() {
       default: return 'bg-gray-100 text-gray-800';
     }
   };
+
+  // Error state
+  if (error) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+          <div className="flex items-center">
+            <AlertCircle className="w-6 h-6 text-red-500 mr-3" />
+            <div>
+              <h3 className="text-lg font-medium text-red-800">Error Loading Programs</h3>
+              <p className="text-red-600 mt-1">
+                {error instanceof Error ? error.message : 'Failed to load programs'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -226,7 +230,9 @@ export default function ProgramsManagementPage() {
               <GraduationCap className="w-8 h-8 text-blue-500" />
               <div className="ml-3">
                 <p className="text-sm font-medium text-gray-600">Total Programs</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {stats?.total ?? <Loader2 className="w-6 h-6 animate-spin" />}
+                </p>
               </div>
             </div>
           </div>
@@ -237,7 +243,9 @@ export default function ProgramsManagementPage() {
               </div>
               <div className="ml-3">
                 <p className="text-sm font-medium text-gray-600">Active</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.active}</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {stats?.active ?? <Loader2 className="w-6 h-6 animate-spin" />}
+                </p>
               </div>
             </div>
           </div>
@@ -246,7 +254,9 @@ export default function ProgramsManagementPage() {
               <Star className="w-8 h-8 text-blue-500" />
               <div className="ml-3">
                 <p className="text-sm font-medium text-gray-600">Majors</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.majors}</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {stats?.majors ?? <Loader2 className="w-6 h-6 animate-spin" />}
+                </p>
               </div>
             </div>
           </div>
@@ -255,7 +265,9 @@ export default function ProgramsManagementPage() {
               <BookOpen className="w-8 h-8 text-green-500" />
               <div className="ml-3">
                 <p className="text-sm font-medium text-gray-600">Minors</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.minors}</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {stats?.minors ?? <Loader2 className="w-6 h-6 animate-spin" />}
+                </p>
               </div>
             </div>
           </div>
@@ -266,7 +278,9 @@ export default function ProgramsManagementPage() {
               </div>
               <div className="ml-3">
                 <p className="text-sm font-medium text-gray-600">Inactive</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.inactive}</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {stats?.inactive ?? <Loader2 className="w-6 h-6 animate-spin" />}
+                </p>
               </div>
             </div>
           </div>
@@ -282,7 +296,7 @@ export default function ProgramsManagementPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search programs by name..."
-              className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
+              className="block w-full pl-12 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
             />
             <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
           </div>
@@ -406,7 +420,7 @@ export default function ProgramsManagementPage() {
           </div>
           <div className="flex items-center space-x-4">
             <span className="text-sm text-gray-500">
-              {filteredPrograms.length} of {mockPrograms.length} programs
+              {filteredPrograms.length} of {programs.length} programs
             </span>
             <select
               value={`${sortBy}-${sortOrder}`}
@@ -507,10 +521,16 @@ export default function ProgramsManagementPage() {
                       <Copy className="w-4 h-4" />
                     </button>
                     <button
-                      className="text-red-600 hover:text-red-900"
+                      onClick={() => handleDeleteProgram(program.id!)}
+                      disabled={deleteMutation.isPending}
+                      className="text-red-600 hover:text-red-900 disabled:opacity-50"
                       title="Delete program"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      {deleteMutation.isPending ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="w-4 h-4" />
+                      )}
                     </button>
                   </div>
                   <span className={`text-xs px-2 py-1 rounded ${program.isActive

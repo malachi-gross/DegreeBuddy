@@ -13,6 +13,7 @@ import type {
   DegreeType
 } from '../../../../types/admin';
 import { PROGRAM_TYPES, REQUIREMENT_SECTIONS } from '../../../../lib/constants/admin';
+import { adminProgramApi } from '../../../../lib/admin-api';
 import ProgramRequirementRuleBuilder from '../../components/ProgramRequirementRuleBuilder';
 import {
   Save,
@@ -134,15 +135,16 @@ export default function NewProgramPage() {
   const onSubmit = async (data: ProgramFormData) => {
     setIsSubmitting(true);
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Call the API to create the program
+      await adminProgramApi.create(data);
 
-      console.log('Program created:', data);
+      console.log('Program created successfully:', data);
 
       // Redirect to program list
       router.push('/admin/programs');
     } catch (error) {
       console.error('Error creating program:', error);
+      alert(error instanceof Error ? error.message : 'Failed to create program');
     } finally {
       setIsSubmitting(false);
     }

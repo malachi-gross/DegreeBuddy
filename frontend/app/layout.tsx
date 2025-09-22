@@ -8,7 +8,7 @@ import ConditionalNav from './components/ConditionalNav';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'UNC Course Planner',
+  title: 'Pathfinder',
   description: 'Plan your courses at UNC Chapel Hill',
 };
 

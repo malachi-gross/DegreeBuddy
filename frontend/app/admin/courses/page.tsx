@@ -2,8 +2,10 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AdminCourse, CourseSearchFilters } from '../../../types/admin';
-import { COMMON_DEPARTMENTS } from '../../../lib/constants/admin';
+import { ALL_DEPARTMENTS } from '../../../lib/constants/admin';
+import { adminCourseApi, adminStatsApi } from '../../../lib/admin-api';
 import {
   Search,
   Plus,
@@ -16,68 +18,10 @@ import {
   Users,
   Clock,
   Download,
-  Upload
+  Upload,
+  Loader2,
+  AlertCircle
 } from 'lucide-react';
-
-// Mock data - replace with actual API calls
-const mockCourses: AdminCourse[] = [
-  {
-    id: 'comp-110',
-    department: 'COMP',
-    courseNumber: '110',
-    courseName: 'Introduction to Programming',
-    courseDescription: 'An introduction to programming with Python...',
-    credits: 3,
-    gradingStatus: 'Letter Grade',
-    genEdFulfillments: ['FC-QUANT'],
-    requisites: [],
-    isActive: true,
-    createdAt: '2024-01-15',
-    updatedAt: '2024-01-15'
-  },
-  {
-    id: 'comp-210',
-    department: 'COMP',
-    courseNumber: '210',
-    courseName: 'Data Structures and Analysis',
-    courseDescription: 'Data structures including lists, trees, hash tables...',
-    credits: 3,
-    gradingStatus: 'Letter Grade',
-    genEdFulfillments: [],
-    requisites: [],
-    isActive: true,
-    createdAt: '2024-01-10',
-    updatedAt: '2024-01-20'
-  },
-  {
-    id: 'math-231',
-    department: 'MATH',
-    courseNumber: '231',
-    courseName: 'Calculus I',
-    courseDescription: 'Differential and integral calculus...',
-    credits: 4,
-    gradingStatus: 'Letter Grade',
-    genEdFulfillments: ['FC-QUANT'],
-    requisites: [],
-    isActive: true,
-    createdAt: '2024-01-05',
-    updatedAt: '2024-01-05'
-  },
-  {
-    id: 'engl-105',
-    department: 'ENGL',
-    courseNumber: '105',
-    courseName: 'Composition and Rhetoric',
-    courseDescription: 'Introduction to college writing...',
-    credits: 3,
-    gradingStatus: 'Letter Grade',
-    genEdFulfillments: ['FY-WRITING'],
-    requisites: [],
-    isActive: false,
-    createdAt: '2024-01-01',
-    updatedAt: '2024-01-25'
-  }
-];
 
 export default function CoursesManagementPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -87,9 +31,45 @@ export default function CoursesManagementPage() {
   const [sortBy, setSortBy] = useState<'name' | 'department' | 'updated'>('updated');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
+  const queryClient = useQueryClient();
+
+  // Fetch courses
+  const { data: courses = [], isLoading, error } = useQuery({
+    queryKey: ['admin-courses', filters],
+    queryFn: () => adminCourseApi.getAll({
+      department: filters.department,
+      is_active: undefined, // Get all courses, filter client-side for now
+    }),
+  });
+
+  // Fetch stats
+  const { data: stats } = useQuery({
+    queryKey: ['admin-course-stats'],
+    queryFn: adminStatsApi.getCourseStats,
+  });
+
+  // Mutations
+  const deleteMutation = useMutation({
+    mutationFn: adminCourseApi.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-courses'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-course-stats'] });
+    },
+  });
+
+  const bulkMutation = useMutation({
+    mutationFn: ({ operation, ids }: { operation: 'activate' | 'deactivate' | 'delete'; ids: string[] }) =>
+      adminCourseApi.bulkOperation(operation, ids),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-courses'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-course-stats'] });
+      setSelectedCourses([]);
+    },
+  });
+
   // Filter and sort courses
   const filteredCourses = useMemo(() => {
-    let filtered = mockCourses.filter(course => {
+    let filtered = courses.filter(course => {
       // Search filter
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
@@ -135,7 +115,7 @@ export default function CoursesManagementPage() {
           break;
         case 'department':
           comparison = a.department.localeCompare(b.department) ||
-                      a.courseNumber.localeCompare(b.courseNumber);
+            a.courseNumber.localeCompare(b.courseNumber);
           break;
         case 'updated':
           comparison = new Date(a.updatedAt || '').getTime() - new Date(b.updatedAt || '').getTime();
@@ -146,7 +126,7 @@ export default function CoursesManagementPage() {
     });
 
     return filtered;
-  }, [searchQuery, filters, sortBy, sortOrder]);
+  }, [courses, searchQuery, filters, sortBy, sortOrder]);
 
   const handleSelectCourse = (courseId: string) => {
     setSelectedCourses(prev =>
@@ -164,18 +144,44 @@ export default function CoursesManagementPage() {
     );
   };
 
-  const handleBulkAction = (action: 'activate' | 'deactivate' | 'delete') => {
-    console.log(`Bulk ${action} on courses:`, selectedCourses);
-    // Implement bulk actions
-    setSelectedCourses([]);
+  const handleBulkAction = async (action: 'activate' | 'deactivate' | 'delete') => {
+    if (selectedCourses.length === 0) return;
+
+    try {
+      await bulkMutation.mutateAsync({ operation: action, ids: selectedCourses });
+    } catch (error) {
+      console.error(`Error performing bulk ${action}:`, error);
+    }
   };
 
-  const stats = {
-    total: mockCourses.length,
-    active: mockCourses.filter(c => c.isActive).length,
-    inactive: mockCourses.filter(c => !c.isActive).length,
-    departments: new Set(mockCourses.map(c => c.department)).size
+  const handleDeleteCourse = async (courseId: string) => {
+    if (confirm('Are you sure you want to delete this course?')) {
+      try {
+        await deleteMutation.mutateAsync(courseId);
+      } catch (error) {
+        console.error('Error deleting course:', error);
+      }
+    }
   };
+
+  // Error state
+  if (error) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+          <div className="flex items-center">
+            <AlertCircle className="w-6 h-6 text-red-500 mr-3" />
+            <div>
+              <h3 className="text-lg font-medium text-red-800">Error Loading Courses</h3>
+              <p className="text-red-600 mt-1">
+                {error instanceof Error ? error.message : 'Failed to load courses'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -214,7 +220,9 @@ export default function CoursesManagementPage() {
               <BookOpen className="w-8 h-8 text-blue-500" />
               <div className="ml-3">
                 <p className="text-sm font-medium text-gray-600">Total Courses</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {stats?.total ?? <Loader2 className="w-6 h-6 animate-spin" />}
+                </p>
               </div>
             </div>
           </div>
@@ -225,7 +233,9 @@ export default function CoursesManagementPage() {
               </div>
               <div className="ml-3">
                 <p className="text-sm font-medium text-gray-600">Active</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.active}</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {stats?.active ?? <Loader2 className="w-6 h-6 animate-spin" />}
+                </p>
               </div>
             </div>
           </div>
@@ -236,7 +246,9 @@ export default function CoursesManagementPage() {
               </div>
               <div className="ml-3">
                 <p className="text-sm font-medium text-gray-600">Inactive</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.inactive}</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {stats?.inactive ?? <Loader2 className="w-6 h-6 animate-spin" />}
+                </p>
               </div>
             </div>
           </div>
@@ -245,7 +257,9 @@ export default function CoursesManagementPage() {
               <Users className="w-8 h-8 text-purple-500" />
               <div className="ml-3">
                 <p className="text-sm font-medium text-gray-600">Departments</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.departments}</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {stats?.departments ?? <Loader2 className="w-6 h-6 animate-spin" />}
+                </p>
               </div>
             </div>
           </div>
@@ -261,17 +275,16 @@ export default function CoursesManagementPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search courses by name, code, or department..."
-              className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
+              className="block w-full pl-12 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
             />
             <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
           </div>
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className={`flex items-center px-4 py-2 text-sm border rounded-md transition-colors ${
-              showFilters || Object.keys(filters).length > 0
+            className={`flex items-center px-4 py-2 text-sm border rounded-md transition-colors ${showFilters || Object.keys(filters).length > 0
                 ? 'bg-blue-50 text-blue-700 border-blue-300'
                 : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
-            }`}
+              }`}
           >
             <Filter className="w-4 h-4 mr-2" />
             Filters
@@ -290,7 +303,7 @@ export default function CoursesManagementPage() {
                 className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
               >
                 <option value="">All Departments</option>
-                {COMMON_DEPARTMENTS.map(dept => (
+                {ALL_DEPARTMENTS.map(dept => (
                   <option key={dept} value={dept}>{dept}</option>
                 ))}
               </select>
@@ -385,7 +398,7 @@ export default function CoursesManagementPage() {
           </div>
           <div className="flex items-center space-x-4">
             <span className="text-sm text-gray-500">
-              {filteredCourses.length} of {mockCourses.length} courses
+              {filteredCourses.length} of {courses.length} courses
             </span>
             <select
               value={`${sortBy}-${sortOrder}`}
@@ -431,7 +444,14 @@ export default function CoursesManagementPage() {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {filteredCourses.map((course) => (
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-12 text-center">
+                    <Loader2 className="w-8 h-8 animate-spin mx-auto text-blue-600" />
+                    <p className="mt-2 text-gray-500">Loading courses...</p>
+                  </td>
+                </tr>
+              ) : filteredCourses.map((course) => (
                 <tr key={course.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
@@ -472,11 +492,10 @@ export default function CoursesManagementPage() {
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                      course.isActive
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${course.isActive
                         ? 'bg-green-100 text-green-800'
                         : 'bg-gray-100 text-gray-800'
-                    }`}>
+                      }`}>
                       {course.isActive ? 'Active' : 'Inactive'}
                     </span>
                   </td>
@@ -503,10 +522,16 @@ export default function CoursesManagementPage() {
                         <Edit className="w-4 h-4" />
                       </Link>
                       <button
-                        className="text-red-600 hover:text-red-900"
+                        onClick={() => handleDeleteCourse(course.id!)}
+                        disabled={deleteMutation.isPending}
+                        className="text-red-600 hover:text-red-900 disabled:opacity-50"
                         title="Delete course"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        {deleteMutation.isPending ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-4 h-4" />
+                        )}
                       </button>
                     </div>
                   </td>

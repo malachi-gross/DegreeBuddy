@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import type { ProgramRequirementRule, CourseSelection, RequirementSectionType } from '../../../types/admin';
-import { COMMON_DEPARTMENTS } from '../../../lib/constants/admin';
-import { Search, Plus, Trash2, Copy, Settings, BookOpen } from 'lucide-react';
+import type { ProgramRequirementRule, CourseSelection, RequirementSectionType, AdminCourse } from '../../../types/admin';
+import { ALL_DEPARTMENTS } from '../../../lib/constants/admin';
+import { adminCourseApi } from '../../../lib/admin-api';
+import { Search, Trash2, Copy, Settings, BookOpen } from 'lucide-react';
 
 interface ProgramRequirementRuleBuilderProps {
   rules: ProgramRequirementRule[];
@@ -20,30 +21,33 @@ interface CourseSelectionModalProps {
   multiple?: boolean;
 }
 
-// Mock course search - replace with actual API call
+// Real course search using the API
 const searchCourses = async (query: string): Promise<CourseSelection[]> => {
-  await new Promise(resolve => setTimeout(resolve, 300));
+  try {
+    const courses = await adminCourseApi.getAll({
+      is_active: true, // Only get active courses
+    });
 
-  const mockCourses: CourseSelection[] = [
-    { courseId: 'comp-110', department: 'COMP', courseNumber: '110', courseName: 'Introduction to Programming', credits: 3, isRequired: true },
-    { courseId: 'comp-120', department: 'COMP', courseNumber: '120', courseName: 'Programming Fundamentals', credits: 3, isRequired: true },
-    { courseId: 'comp-130', department: 'COMP', courseNumber: '130', courseName: 'Discrete Mathematics', credits: 3, isRequired: true },
-    { courseId: 'comp-140', department: 'COMP', courseNumber: '140', courseName: 'Data Structures', credits: 3, isRequired: true },
-    { courseId: 'comp-150', department: 'COMP', courseNumber: '150', courseName: 'Computer Organization', credits: 3, isRequired: true },
-    { courseId: 'comp-210', department: 'COMP', courseNumber: '210', courseName: 'Data Structures and Analysis', credits: 3, isRequired: false },
-    { courseId: 'comp-283', department: 'COMP', courseNumber: '283', courseName: 'Discrete Structures', credits: 3, isRequired: false },
-    { courseId: 'comp-311', department: 'COMP', courseNumber: '311', courseName: 'Computer Organization', credits: 3, isRequired: false },
-    { courseId: 'math-231', department: 'MATH', courseNumber: '231', courseName: 'Calculus I', credits: 4, isRequired: false },
-    { courseId: 'math-232', department: 'MATH', courseNumber: '232', courseName: 'Calculus II', credits: 4, isRequired: false },
-    { courseId: 'math-233', department: 'MATH', courseNumber: '233', courseName: 'Calculus III', credits: 4, isRequired: false },
-    { courseId: 'stat-155', department: 'STAT', courseNumber: '155', courseName: 'Introduction to Statistics', credits: 3, isRequired: false },
-  ];
+    // Filter courses based on the search query
+    const filteredCourses = courses.filter((course: AdminCourse) =>
+      course.department.toLowerCase().includes(query.toLowerCase()) ||
+      course.courseNumber.toLowerCase().includes(query.toLowerCase()) ||
+      course.courseName.toLowerCase().includes(query.toLowerCase())
+    );
 
-  return mockCourses.filter(course =>
-    course.department.toLowerCase().includes(query.toLowerCase()) ||
-    course.courseNumber.includes(query) ||
-    course.courseName.toLowerCase().includes(query.toLowerCase())
-  );
+    // Transform API response to CourseSelection format
+    return filteredCourses.map((course: AdminCourse) => ({
+      courseId: course.id!,
+      department: course.department,
+      courseNumber: course.courseNumber,
+      courseName: course.courseName,
+      credits: course.credits,
+      isRequired: false, // Default to false, will be set by user
+    }));
+  } catch (error) {
+    console.error('Error searching courses:', error);
+    return [];
+  }
 };
 
 const CourseSelectionModal: React.FC<CourseSelectionModalProps> = ({
@@ -122,7 +126,7 @@ const CourseSelectionModal: React.FC<CourseSelectionModalProps> = ({
                   value={searchQuery}
                   onChange={(e) => handleSearch(e.target.value)}
                   placeholder="Search courses..."
-                  className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                  className="block w-full pl-12 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
                 />
                 <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
               </div>
@@ -167,11 +171,10 @@ const CourseSelectionModal: React.FC<CourseSelectionModalProps> = ({
                         key={course.courseId}
                         type="button"
                         onClick={() => toggleCourse(course)}
-                        className={`w-full text-left p-3 rounded-md border transition-colors ${
-                          isSelected
+                        className={`w-full text-left p-3 rounded-md border transition-colors ${isSelected
                             ? 'bg-blue-50 border-blue-200'
                             : 'bg-white border-gray-200 hover:bg-gray-50'
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center justify-between">
                           <div>
@@ -371,7 +374,7 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
                 className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
               >
                 <option value="">Any Department</option>
-                {COMMON_DEPARTMENTS.map(dept => (
+                {ALL_DEPARTMENTS.map(dept => (
                   <option key={dept} value={dept}>{dept}</option>
                 ))}
               </select>

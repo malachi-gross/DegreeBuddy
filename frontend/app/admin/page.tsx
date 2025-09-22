@@ -1,14 +1,47 @@
 'use client';
 
-import { Users, BookOpen, GraduationCap, Plus, BarChart3 } from 'lucide-react';
+import { Users, BookOpen, GraduationCap, Plus, BarChart3, Loader2 } from 'lucide-react';
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { adminStatsApi } from '../../lib/admin-api';
 
 export default function AdminDashboard() {
+  // Fetch real statistics from the API
+  const { data: courseStats } = useQuery({
+    queryKey: ['admin-course-stats'],
+    queryFn: adminStatsApi.getCourseStats,
+  });
+
+  const { data: programStats } = useQuery({
+    queryKey: ['admin-program-stats'],
+    queryFn: adminStatsApi.getProgramStats,
+  });
+
   const stats = [
-    { name: 'Total Courses', value: '1,247', icon: BookOpen, color: 'bg-blue-500' },
-    { name: 'Total Programs', value: '156', icon: GraduationCap, color: 'bg-green-500' },
-    { name: 'Active Students', value: '28,492', icon: Users, color: 'bg-purple-500' },
-    { name: 'Completion Rate', value: '87%', icon: BarChart3, color: 'bg-orange-500' },
+    {
+      name: 'Total Courses',
+      value: courseStats?.total?.toLocaleString() || <Loader2 className="w-5 h-5 animate-spin" />,
+      icon: BookOpen,
+      color: 'bg-blue-500'
+    },
+    {
+      name: 'Total Programs',
+      value: programStats?.total?.toLocaleString() || <Loader2 className="w-5 h-5 animate-spin" />,
+      icon: GraduationCap,
+      color: 'bg-green-500'
+    },
+    {
+      name: 'Departments',
+      value: courseStats?.departments?.toLocaleString() || <Loader2 className="w-5 h-5 animate-spin" />,
+      icon: BarChart3,
+      color: 'bg-purple-500'
+    },
+    {
+      name: 'Active Courses',
+      value: courseStats?.active?.toLocaleString() || <Loader2 className="w-5 h-5 animate-spin" />,
+      icon: BookOpen,
+      color: 'bg-orange-500'
+    },
   ];
 
   const quickActions = [
@@ -66,7 +99,9 @@ export default function AdminDashboard() {
               </div>
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-600">{stat.name}</p>
-                <p className="text-2xl font-bold text-gray-900">{stat.value}</p>
+                <div className="text-2xl font-bold text-gray-900">
+                  {typeof stat.value === 'string' ? stat.value : stat.value}
+                </div>
               </div>
             </div>
           </div>
