@@ -4,27 +4,31 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import type { CourseFormData, GenEdFulfillment, RequisiteRule } from '../../../../types/admin';
-import { ALL_DEPARTMENTS, COMMON_CREDIT_VALUES } from '../../../../lib/constants/admin';
+import type { CourseFormData } from '../../../../types/admin';
+import { COMMON_CREDIT_VALUES } from '../../../../lib/constants/admin';
 import { courseFormSchema, validateCourseForm } from '../../../../lib/validation/course';
 import { requisiteTreeToText } from '../../../../lib/utils/requisites';
 import { adminCourseApi } from '../../../../lib/admin-api';
 import GenEdSelector from '../../components/GenEdSelector';
 import RequisiteBuilder from '../../components/RequisiteBuilder';
 import DepartmentAutocomplete from '../../components/DepartmentAutocomplete';
+import AutofillButton, { type AutofillData } from './components/AutofillButton';
+import AutofillPreviewModal from './components/AutofillPreviewModal';
 import { Save, ArrowLeft, Eye, AlertCircle } from 'lucide-react';
 
 export default function NewCoursePage() {
   const router = useRouter();
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [autofillData, setAutofillData] = useState<AutofillData | null>(null);
+  const [showAutofillModal, setShowAutofillModal] = useState(false);
 
   const {
     register,
     handleSubmit,
     control,
     watch,
+    setValue,
     formState: { errors, isValid, isDirty }
   } = useForm<CourseFormData>({
     resolver: zodResolver(courseFormSchema),
@@ -42,6 +46,21 @@ export default function NewCoursePage() {
   });
 
   const formData = watch();
+
+  // Handle autofill data from UNC catalog
+  const handleAutofillData = (data: AutofillData) => {
+    setAutofillData(data);
+    setShowAutofillModal(true);
+  };
+
+  // Apply selected autofill changes to the form
+  const handleApplyAutofillChanges = (changes: Partial<CourseFormData>) => {
+    Object.entries(changes).forEach(([key, value]) => {
+      setValue(key as keyof CourseFormData, value, { shouldDirty: true, shouldValidate: true });
+    });
+    setShowAutofillModal(false);
+    setAutofillData(null);
+  };
 
   const onSubmit = async (data: CourseFormData) => {
     setIsSubmitting(true);
@@ -120,7 +139,7 @@ export default function NewCoursePage() {
           <div>
             <span className="text-sm font-medium text-gray-500">Requisites:</span>
             <div className="mt-1 space-y-1">
-              {formData.requisites.map((rule, index) => (
+              {formData.requisites.map((rule) => (
                 <div key={rule.id} className="text-sm text-gray-700">
                   <span className="font-medium capitalize">{rule.requisiteType.replace('_', ' ')}:</span>
                   <span className="ml-1 font-mono">{requisiteTreeToText(rule.expression) || 'No requirements defined'}</span>
@@ -213,6 +232,16 @@ export default function NewCoursePage() {
                   {errors.courseNumber && (
                     <p className="mt-1 text-sm text-red-600">{errors.courseNumber.message}</p>
                   )}
+
+                  {/* Autofill Button */}
+                  <div className="mt-3">
+                    <AutofillButton
+                      department={formData.department}
+                      courseNumber={formData.courseNumber}
+                      onAutofillData={handleAutofillData}
+                      disabled={isSubmitting}
+                    />
+                  </div>
                 </div>
 
                 <div className="sm:col-span-2">
@@ -375,6 +404,20 @@ export default function NewCoursePage() {
           </div>
         )}
       </div>
+
+      {/* Autofill Preview Modal */}
+      {autofillData && (
+        <AutofillPreviewModal
+          isOpen={showAutofillModal}
+          onClose={() => {
+            setShowAutofillModal(false);
+            setAutofillData(null);
+          }}
+          autofillData={autofillData}
+          currentFormData={formData}
+          onApplyChanges={handleApplyAutofillChanges}
+        />
+      )}
     </div>
   );
 }
