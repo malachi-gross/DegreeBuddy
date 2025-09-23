@@ -243,8 +243,8 @@ export default function NewProgramPage() {
               type="button"
               onClick={() => setIsPreviewMode(!isPreviewMode)}
               className={`flex items-center px-4 py-2 text-sm font-medium rounded-md border transition-colors ${isPreviewMode
-                  ? 'bg-blue-50 text-blue-700 border-blue-300'
-                  : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                ? 'bg-blue-50 text-blue-700 border-blue-300'
+                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
                 }`}
             >
               {isPreviewMode ? <EyeOff className="w-4 h-4 mr-2" /> : <Eye className="w-4 h-4 mr-2" />}
@@ -271,7 +271,7 @@ export default function NewProgramPage() {
                     type="text"
                     id="programName"
                     {...register('programName')}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
                     placeholder="e.g., Computer Science, English Literature"
                   />
                   {errors.programName && (
@@ -289,7 +289,7 @@ export default function NewProgramPage() {
                     render={({ field }) => (
                       <select
                         {...field}
-                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
                         onChange={(e) => {
                           const programType = e.target.value as ProgramType;
                           field.onChange(programType);
@@ -322,7 +322,7 @@ export default function NewProgramPage() {
                   <select
                     {...register('degreeType')}
                     disabled={formData.programType !== 'Major'}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm disabled:bg-gray-100"
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2 disabled:bg-gray-100"
                   >
                     {formData.programType !== 'Major' && <option value="">Not Applicable</option>}
                     <option value="B.A.">Bachelor of Arts (B.A.)</option>
@@ -343,7 +343,7 @@ export default function NewProgramPage() {
                     min={PROGRAM_TYPES[formData.programType]?.minCredits || 1}
                     max={PROGRAM_TYPES[formData.programType]?.maxCredits || 200}
                     {...register('totalCreditsRequired', { valueAsNumber: true })}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
                   />
                   <p className="mt-1 text-xs text-gray-500">
                     Recommended range: {PROGRAM_TYPES[formData.programType]?.minCredits}-{PROGRAM_TYPES[formData.programType]?.maxCredits} credits
@@ -361,7 +361,7 @@ export default function NewProgramPage() {
                     id="description"
                     rows={4}
                     {...register('description')}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
                     placeholder="Describe the program's objectives, career outcomes, and key features..."
                   />
                   {errors.description && (
@@ -458,7 +458,7 @@ export default function NewProgramPage() {
                                 type="text"
                                 value={section.title}
                                 onChange={(e) => updateSection(index, { ...section, title: e.target.value })}
-                                className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                                className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
                               />
                             </div>
                             <div>
@@ -470,7 +470,7 @@ export default function NewProgramPage() {
                                 value={section.description || ''}
                                 onChange={(e) => updateSection(index, { ...section, description: e.target.value })}
                                 placeholder="Describe what this section covers..."
-                                className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                                className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
                               />
                             </div>
                           </div>

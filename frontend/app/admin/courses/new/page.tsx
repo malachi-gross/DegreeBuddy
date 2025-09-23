@@ -226,7 +226,7 @@ export default function NewCoursePage() {
                     type="text"
                     id="courseNumber"
                     {...register('courseNumber')}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
                     placeholder="e.g., 101, 250A, 490"
                   />
                   {errors.courseNumber && (
@@ -252,7 +252,7 @@ export default function NewCoursePage() {
                     type="text"
                     id="courseName"
                     {...register('courseName')}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
                     placeholder="e.g., Introduction to Computer Science"
                   />
                   {errors.courseName && (
@@ -268,7 +268,7 @@ export default function NewCoursePage() {
                     id="courseDescription"
                     rows={4}
                     {...register('courseDescription')}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
                     placeholder="Detailed description of the course content, objectives, and learning outcomes..."
                   />
                   {errors.courseDescription && (
@@ -283,7 +283,7 @@ export default function NewCoursePage() {
                   <select
                     id="credits"
                     {...register('credits', { valueAsNumber: true })}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
                   >
                     {COMMON_CREDIT_VALUES.map(value => (
                       <option key={value} value={value}>{value}</option>
@@ -301,7 +301,7 @@ export default function NewCoursePage() {
                   <select
                     id="gradingStatus"
                     {...register('gradingStatus')}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
                   >
                     <option value="Letter Grade">Letter Grade</option>
                     <option value="Pass/Fail">Pass/Fail</option>

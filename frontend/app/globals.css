@@ -28,11 +28,13 @@ body {
 }
 
 html {
-  background-color: #f9fafb; /* bg-gray-50 equivalent */
+  background-color: #f9fafb;
+  /* bg-gray-50 equivalent */
 }
 
 body {
-  background-color: #f9fafb; /* bg-gray-50 equivalent */
+  background-color: #f9fafb;
+  /* bg-gray-50 equivalent */
 }
 
 /* Fix input text visibility */
@@ -47,10 +49,6 @@ select {
   /* Dark gray text */
   caret-color: #2563eb !important;
   /* Blue cursor */
-  padding-left: 6px !important;
-  /* Left padding */
-  padding-right: 6px !important;
-  /* Right padding */
 }
 
 input[type="text"]::placeholder,
