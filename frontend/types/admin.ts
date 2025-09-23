@@ -196,3 +196,60 @@ export interface ProgramValidationResult {
   totalCredits: number;
   sectionCredits: Record<string, number>;
 }
+
+// Activity Tracking Types
+export type ActivityActionType = 'create' | 'update' | 'delete' | 'activate' | 'deactivate' | 'bulk_operation';
+export type ActivityResourceType = 'course' | 'program' | 'department';
+
+export interface AdminActivity {
+  id: number;
+  action_type: ActivityActionType;
+  resource_type: ActivityResourceType;
+  resource_id: string;
+  resource_name: string;
+  description: string;
+  user_name: string;
+  user_id: string;
+  details?: Record<string, any>;
+  previous_values?: Record<string, any>;
+  new_values?: Record<string, any>;
+  created_at: string;
+}
+
+export interface ActivityFilters {
+  resource_type?: ActivityResourceType;
+  action_type?: ActivityActionType;
+  user_id?: string;
+  days_back?: number;
+  limit?: number;
+  offset?: number;
+}
+
+export interface ActivityResponse {
+  activities: AdminActivity[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface ActivityStats {
+  total_activities: number;
+  courses_created: number;
+  courses_updated: number;
+  programs_created: number;
+  programs_updated: number;
+  courses_activated: number;
+  courses_deactivated: number;
+  programs_activated: number;
+  programs_deactivated: number;
+}
+
+// Activity display helpers
+export interface ActivityDisplay {
+  icon: string;
+  iconColor: string;
+  backgroundColor: string;
+  title: string;
+  subtitle: string;
+  relativeTime: string;
+}

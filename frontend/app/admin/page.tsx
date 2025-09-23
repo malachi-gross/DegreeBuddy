@@ -1,9 +1,118 @@
 'use client';
 
-import { Users, BookOpen, GraduationCap, Plus, BarChart3, Loader2 } from 'lucide-react';
+import { Users, BookOpen, GraduationCap, Plus, BarChart3, Loader2, Activity } from 'lucide-react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { adminStatsApi } from '../../lib/admin-api';
+import { adminStatsApi, adminActivityApi } from '../../lib/admin-api';
+import { AdminActivity } from '../../types/admin';
+
+// Helper function to get activity display properties
+function getActivityDisplay(activity: AdminActivity) {
+  switch (activity.resource_type) {
+    case 'course':
+      switch (activity.action_type) {
+        case 'create':
+          return {
+            icon: BookOpen,
+            iconColor: 'text-green-600',
+            backgroundColor: 'bg-green-100',
+          };
+        case 'update':
+          return {
+            icon: BookOpen,
+            iconColor: 'text-blue-600',
+            backgroundColor: 'bg-blue-100',
+          };
+        case 'delete':
+          return {
+            icon: BookOpen,
+            iconColor: 'text-red-600',
+            backgroundColor: 'bg-red-100',
+          };
+        case 'activate':
+          return {
+            icon: BookOpen,
+            iconColor: 'text-green-600',
+            backgroundColor: 'bg-green-100',
+          };
+        case 'deactivate':
+          return {
+            icon: BookOpen,
+            iconColor: 'text-yellow-600',
+            backgroundColor: 'bg-yellow-100',
+          };
+        default:
+          return {
+            icon: BookOpen,
+            iconColor: 'text-gray-600',
+            backgroundColor: 'bg-gray-100',
+          };
+      }
+    case 'program':
+      switch (activity.action_type) {
+        case 'create':
+          return {
+            icon: GraduationCap,
+            iconColor: 'text-green-700',
+            backgroundColor: 'bg-green-100',
+          };
+        case 'update':
+          return {
+            icon: GraduationCap,
+            iconColor: 'text-blue-700',
+            backgroundColor: 'bg-blue-100',
+          };
+        case 'delete':
+          return {
+            icon: GraduationCap,
+            iconColor: 'text-red-700',
+            backgroundColor: 'bg-red-100',
+          };
+        case 'activate':
+          return {
+            icon: GraduationCap,
+            iconColor: 'text-green-700',
+            backgroundColor: 'bg-green-100',
+          };
+        case 'deactivate':
+          return {
+            icon: GraduationCap,
+            iconColor: 'text-yellow-700',
+            backgroundColor: 'bg-yellow-100',
+          };
+        default:
+          return {
+            icon: GraduationCap,
+            iconColor: 'text-gray-700',
+            backgroundColor: 'bg-gray-100',
+          };
+      }
+    default:
+      return {
+        icon: Activity,
+        iconColor: 'text-gray-600',
+        backgroundColor: 'bg-gray-100',
+      };
+  }
+}
+
+// Helper function to format relative time
+function formatRelativeTime(dateString: string) {
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffInMinutes = Math.floor((now.getTime() - date.getTime()) / (1000 * 60));
+
+  if (diffInMinutes < 1) return 'Just now';
+  if (diffInMinutes < 60) return `${diffInMinutes} minutes ago`;
+
+  const diffInHours = Math.floor(diffInMinutes / 60);
+  if (diffInHours < 24) return `${diffInHours} hours ago`;
+
+  const diffInDays = Math.floor(diffInHours / 24);
+  if (diffInDays < 7) return `${diffInDays} days ago`;
+
+  return date.toLocaleDateString();
+}
 
 export default function AdminDashboard() {
   // Fetch real statistics from the API
@@ -15,6 +124,12 @@ export default function AdminDashboard() {
   const { data: programStats } = useQuery({
     queryKey: ['admin-program-stats'],
     queryFn: adminStatsApi.getProgramStats,
+  });
+
+  // Fetch recent activities for dashboard
+  const { data: recentActivities } = useQuery({
+    queryKey: ['admin-recent-activities'],
+    queryFn: () => adminActivityApi.getRecentActivities(3),
   });
 
   const stats = [
@@ -141,41 +256,38 @@ export default function AdminDashboard() {
           <h2 className="text-lg font-semibold text-gray-900">Recent Activity</h2>
         </div>
         <div className="p-6">
-          <div className="space-y-4">
-            <div className="flex items-center py-3">
-              <div className="bg-blue-100 p-2 rounded-lg">
-                <BookOpen className="w-4 h-4 text-blue-600" />
-              </div>
-              <div className="ml-4 flex-1">
-                <p className="text-sm font-medium text-gray-900">
-                  COMP 550 "Algorithms and Analysis" was created
-                </p>
-                <p className="text-sm text-gray-500">2 hours ago</p>
-              </div>
+          {!recentActivities || recentActivities.length === 0 ? (
+            <div className="text-center py-8">
+              <Activity className="mx-auto h-8 w-8 text-gray-400 mb-3" />
+              <p className="text-sm text-gray-500">No recent activity</p>
+              <p className="text-xs text-gray-400 mt-1">
+                Activity will appear here as you create and manage courses and programs
+              </p>
             </div>
-            <div className="flex items-center py-3">
-              <div className="bg-green-100 p-2 rounded-lg">
-                <GraduationCap className="w-4 h-4 text-green-600" />
-              </div>
-              <div className="ml-4 flex-1">
-                <p className="text-sm font-medium text-gray-900">
-                  Computer Science Major requirements updated
-                </p>
-                <p className="text-sm text-gray-500">1 day ago</p>
-              </div>
+          ) : (
+            <div className="space-y-4">
+              {recentActivities.map((activity) => {
+                const display = getActivityDisplay(activity);
+                const Icon = display.icon;
+
+                return (
+                  <div key={activity.id} className="flex items-center py-3">
+                    <div className={`${display.backgroundColor} p-2 rounded-lg`}>
+                      <Icon className={`w-4 h-4 ${display.iconColor}`} />
+                    </div>
+                    <div className="ml-4 flex-1">
+                      <p className="text-sm font-medium text-gray-900">
+                        {activity.description}
+                      </p>
+                      <p className="text-sm text-gray-500">
+                        {formatRelativeTime(activity.created_at)}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            <div className="flex items-center py-3">
-              <div className="bg-purple-100 p-2 rounded-lg">
-                <BookOpen className="w-4 h-4 text-purple-600" />
-              </div>
-              <div className="ml-4 flex-1">
-                <p className="text-sm font-medium text-gray-900">
-                  MATH 232 prerequisites updated
-                </p>
-                <p className="text-sm text-gray-500">3 days ago</p>
-              </div>
-            </div>
-          </div>
+          )}
           <div className="mt-6">
             <Link
               href="/admin/activity"

@@ -1,6 +1,6 @@
 // Admin API functions for managing courses and programs
 import axios from 'axios';
-import { AdminCourse, AdminProgram, CourseFormData, ProgramFormData } from '@/types/admin';
+import { AdminCourse, AdminProgram, CourseFormData, ProgramFormData, AdminActivity, ActivityFilters, ActivityResponse, ActivityStats } from '@/types/admin';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -303,6 +303,45 @@ export const adminStatsApi = {
         majors: majors.length,
         minors: minors.length,
       };
+    } catch (error) {
+      handleApiError(error);
+    }
+  },
+};
+
+// Activity Tracking API
+export const adminActivityApi = {
+  getActivities: async (filters: ActivityFilters = {}): Promise<ActivityResponse> => {
+    try {
+      const params = new URLSearchParams();
+
+      if (filters.resource_type) params.append('resource_type', filters.resource_type);
+      if (filters.action_type) params.append('action_type', filters.action_type);
+      if (filters.user_id) params.append('user_id', filters.user_id);
+      if (filters.days_back) params.append('days_back', filters.days_back.toString());
+      if (filters.limit) params.append('limit', filters.limit.toString());
+      if (filters.offset) params.append('offset', filters.offset.toString());
+
+      const { data } = await adminApi.get(`/api/admin/activities?${params.toString()}`);
+      return data;
+    } catch (error) {
+      handleApiError(error);
+    }
+  },
+
+  getRecentActivities: async (limit: number = 10): Promise<AdminActivity[]> => {
+    try {
+      const { data } = await adminApi.get(`/api/admin/activities/recent?limit=${limit}`);
+      return data;
+    } catch (error) {
+      handleApiError(error);
+    }
+  },
+
+  getActivityStats: async (days_back: number = 30): Promise<ActivityStats> => {
+    try {
+      const { data } = await adminApi.get(`/api/admin/activities/stats?days_back=${days_back}`);
+      return data;
     } catch (error) {
       handleApiError(error);
     }

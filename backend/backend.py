@@ -80,7 +80,7 @@ class Program(BaseModel):
 class ProgramCreate(BaseModel):
     program_name: str
     program_type: str = Field(..., pattern="^(Major|Minor)$")
-    degree_type: Optional[str] = Field(None, pattern="^(B\.A\.|B\.S\.)$")
+    degree_type: Optional[str] = Field(None, pattern=r"^(B\.A\.|B\.S\.)$")
     description: str
     total_credits_required: int
     sections: List[Dict[str, Any]] = []
@@ -119,6 +119,105 @@ class PrerequisiteCheckResponse(BaseModel):
     can_take: bool
     missing_prerequisites: List[str]
     warnings: List[str]
+
+# Activity Tracking Models
+class AdminActivity(BaseModel):
+    id: int
+    action_type: str
+    resource_type: str
+    resource_id: str
+    resource_name: str
+    description: str
+    user_name: str
+    user_id: str
+    details: Optional[Dict[str, Any]] = None
+    previous_values: Optional[Dict[str, Any]] = None
+    new_values: Optional[Dict[str, Any]] = None
+    created_at: str
+
+class ActivityFilters(BaseModel):
+    resource_type: Optional[str] = None
+    action_type: Optional[str] = None
+    user_id: Optional[str] = None
+    days_back: Optional[int] = 30
+    limit: Optional[int] = 50
+    offset: Optional[int] = 0
+
+class ActivityStats(BaseModel):
+    total_activities: int
+    courses_created: int
+    courses_updated: int
+    programs_created: int
+    programs_updated: int
+    courses_activated: int
+    courses_deactivated: int
+    programs_activated: int
+    programs_deactivated: int
+
+# Activity logging helper function
+def log_activity(
+    action_type: str,
+    resource_type: str,
+    resource_id: str,
+    resource_name: str,
+    description: str,
+    user_name: str = "Admin User",
+    user_id: str = "admin",
+    details: Optional[Dict[str, Any]] = None,
+    previous_values: Optional[Dict[str, Any]] = None,
+    new_values: Optional[Dict[str, Any]] = None,
+    conn=None,
+    cur=None
+):
+    """Helper function to log admin activities"""
+    try:
+        import json
+        from datetime import datetime, date
+
+        def json_serial(obj):
+            """JSON serializer for objects not serializable by default json code"""
+            if isinstance(obj, (datetime, date)):
+                return obj.isoformat()
+            raise TypeError(f"Type {type(obj)} not serializable")
+
+        # Use provided connection/cursor or create new ones
+        if conn is not None and cur is not None:
+            # Use existing transaction
+            details_json = json.dumps(details, default=json_serial) if details else None
+            previous_values_json = json.dumps(previous_values, default=json_serial) if previous_values else None
+            new_values_json = json.dumps(new_values, default=json_serial) if new_values else None
+
+            cur.execute("""
+                SELECT log_admin_activity(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (
+                action_type, resource_type, resource_id, resource_name,
+                description, user_name, user_id,
+                details_json, previous_values_json, new_values_json
+            ))
+            # Don't commit here - let the calling function handle the transaction
+        else:
+            # Create new connection (backward compatibility)
+            with get_db_connection() as new_conn:
+                with new_conn.cursor() as new_cur:
+                    # Convert dictionaries to JSON strings
+                    details_json = json.dumps(details, default=json_serial) if details else None
+                    previous_values_json = json.dumps(previous_values, default=json_serial) if previous_values else None
+                    new_values_json = json.dumps(new_values, default=json_serial) if new_values else None
+
+                    new_cur.execute("""
+                        SELECT log_admin_activity(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """, (
+                        action_type, resource_type, resource_id, resource_name,
+                        description, user_name, user_id,
+                        details_json, previous_values_json, new_values_json
+                    ))
+                    new_conn.commit()
+    except Exception as e:
+        # Don't let activity logging failures break the main operation
+        print(f"Failed to log activity: {e}")
+        print(f"Activity details: action_type={action_type}, resource_type={resource_type}, resource_id={resource_id}")
+        import traceback
+        traceback.print_exc()
 
 # API Endpoints
 ## Course Endpoints
@@ -528,6 +627,29 @@ def create_course(course: CourseCreate):
             else:
                 new_course['requisites'] = []
 
+            # Log the activity
+            log_activity(
+                action_type='create',
+                resource_type='course',
+                resource_id=course_id,
+                resource_name=f"{course_id} \"{course.name}\"",
+                description=f"Created new course {course.department} {course.course_number}",
+                details={
+                    "department": course.department,
+                    "course_number": course.course_number,
+                    "credits": course.credits,
+                    "grading_status": course.grading_status,
+                    "gen_ed_fulfillments": course.gen_ed_fulfillments
+                },
+                new_values={
+                    "name": course.name,
+                    "description": course.description,
+                    "credits": course.credits,
+                    "grading_status": course.grading_status,
+                    "gen_ed_fulfillments": course.gen_ed_fulfillments
+                }
+            )
+
             conn.commit()
             return new_course
 
@@ -623,10 +745,10 @@ def get_course_for_admin(course_id: str):
 def update_course(course_id: str, course_update: CourseUpdate):
     with get_db_connection() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            # Get course ID first
-            cur.execute("SELECT id FROM courses WHERE course_id = %s", (course_id,))
-            course_record = cur.fetchone()
-            if not course_record:
+            # Get original course data for activity logging
+            cur.execute("SELECT * FROM courses WHERE course_id = %s", (course_id,))
+            original_course = cur.fetchone()
+            if not original_course:
                 raise HTTPException(status_code=404, detail="Course not found")
 
             # Build dynamic update query
@@ -660,7 +782,7 @@ def update_course(course_id: str, course_update: CourseUpdate):
             # Handle gen ed fulfillments update
             if 'gen_ed_fulfillments' in course_data:
                 # Remove existing gen ed fulfillments
-                cur.execute("DELETE FROM course_gen_ed_fulfillments WHERE course_id = %s", (course_record['id'],))
+                cur.execute("DELETE FROM course_gen_ed_fulfillments WHERE course_id = %s", (original_course['id'],))
 
                 # Add new gen ed fulfillments
                 for gen_ed_code in course_data['gen_ed_fulfillments']:
@@ -680,7 +802,7 @@ def update_course(course_id: str, course_update: CourseUpdate):
                     cur.execute("""
                         INSERT INTO course_gen_ed_fulfillments (course_id, gen_ed_category_id)
                         VALUES (%s, %s)
-                    """, (course_record['id'], gen_ed_cat['id']))
+                    """, (original_course['id'], gen_ed_cat['id']))
 
             # Parse prerequisites JSON for the updated course
             import json
@@ -693,6 +815,33 @@ def update_course(course_id: str, course_update: CourseUpdate):
             else:
                 updated_course['requisites'] = []
 
+            # Log the update activity
+            course_data = course_update.model_dump(exclude_unset=True)
+            if course_data:  # Only log if there were actual changes
+                changes = []
+                for field, new_value in course_data.items():
+                    # Handle special fields that aren't directly in the courses table
+                    if field in ['gen_ed_fulfillments', 'prerequisites']:
+                        # These fields are always considered changes if they're in the update data
+                        changes.append(field)
+                    elif field in original_course and original_course[field] != new_value:
+                        changes.append(field)
+
+                if changes:
+                    log_activity(
+                        action_type='update',
+                        resource_type='course',
+                        resource_id=course_id,
+                        resource_name=f"{course_id} \"{original_course['name']}\"",
+                        description=f"Updated course {original_course['department_id']} {original_course['course_number']}",
+                        details={
+                            "fields_modified": changes,
+                            "changes": course_data
+                        },
+                        previous_values={field: original_course.get(field) for field in changes if field in original_course},
+                        new_values={field: course_data[field] for field in changes}
+                    )
+
             conn.commit()
             return updated_course
 
@@ -700,11 +849,33 @@ def update_course(course_id: str, course_update: CourseUpdate):
 def delete_course(course_id: str):
     with get_db_connection() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("DELETE FROM courses WHERE course_id = %s RETURNING course_id", (course_id,))
-            deleted = cur.fetchone()
+            # Get course data before deletion for logging
+            cur.execute("""
+                SELECT c.*, d.code as department_code
+                FROM courses c
+                JOIN departments d ON c.department_id = d.id
+                WHERE c.course_id = %s
+            """, (course_id,))
+            course_to_delete = cur.fetchone()
 
-            if not deleted:
+            if not course_to_delete:
                 raise HTTPException(status_code=404, detail="Course not found")
+
+            cur.execute("DELETE FROM courses WHERE course_id = %s RETURNING course_id", (course_id,))
+            cur.fetchone()  # Verify deletion succeeded
+
+            # Log the deletion activity
+            log_activity(
+                action_type='delete',
+                resource_type='course',
+                resource_id=course_id,
+                resource_name=f"{course_id} \"{course_to_delete['name']}\"",
+                description=f"Deleted course {course_to_delete['department_code']} {course_to_delete['course_number']}",
+                details={
+                    "deleted_course_data": dict(course_to_delete)
+                },
+                previous_values=dict(course_to_delete)
+            )
 
             conn.commit()
             return {"message": "Course deleted successfully", "course_id": course_id}
@@ -731,6 +902,29 @@ def create_program(program: ProgramCreate):
             ))
 
             new_program = cur.fetchone()
+
+            # Log the activity
+            log_activity(
+                action_type='create',
+                resource_type='program',
+                resource_id=program_id,
+                resource_name=f"{program.program_name} ({program.program_type})",
+                description=f"Created new {program.program_type.lower()} \"{program.program_name}\"",
+                details={
+                    "program_type": program.program_type,
+                    "degree_type": program.degree_type,
+                    "total_credits": program.total_credits_required,
+                    "sections_count": len(program.sections)
+                },
+                new_values={
+                    "name": program.program_name,
+                    "program_type": program.program_type,
+                    "degree_type": program.degree_type,
+                    "description": program.description,
+                    "total_credits_required": program.total_credits_required
+                }
+            )
+
             conn.commit()
             return new_program
 
@@ -814,11 +1008,28 @@ def update_program(program_id: str, program_update: ProgramUpdate):
 def delete_program(program_id: str):
     with get_db_connection() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("DELETE FROM programs WHERE program_id = %s RETURNING program_id", (program_id,))
-            deleted = cur.fetchone()
+            # Get program data before deletion for logging
+            cur.execute("SELECT * FROM programs WHERE program_id = %s", (program_id,))
+            program_to_delete = cur.fetchone()
 
-            if not deleted:
+            if not program_to_delete:
                 raise HTTPException(status_code=404, detail="Program not found")
+
+            cur.execute("DELETE FROM programs WHERE program_id = %s RETURNING program_id", (program_id,))
+            cur.fetchone()  # Verify deletion succeeded
+
+            # Log the deletion activity
+            log_activity(
+                action_type='delete',
+                resource_type='program',
+                resource_id=program_id,
+                resource_name=f"{program_to_delete['name']} ({program_to_delete['program_type']})",
+                description=f"Deleted {program_to_delete['program_type'].lower()} \"{program_to_delete['name']}\"",
+                details={
+                    "deleted_program_data": dict(program_to_delete)
+                },
+                previous_values=dict(program_to_delete)
+            )
 
             conn.commit()
             return {"message": "Program deleted successfully", "program_id": program_id}
@@ -848,11 +1059,28 @@ def bulk_course_operations(request: BulkOperationRequest):
                 )
 
             affected = cur.fetchall()
+            affected_course_ids = [row['course_id'] for row in affected]
+
+            # Log bulk operation activity
+            if affected_course_ids:
+                log_activity(
+                    action_type='bulk_operation',
+                    resource_type='course',
+                    resource_id=f"bulk_{request.operation}",
+                    resource_name=", ".join(affected_course_ids),
+                    description=f"Bulk {request.operation}d {len(affected_course_ids)} courses",
+                    details={
+                        "operation": request.operation,
+                        "affected_courses": affected_course_ids,
+                        "count": len(affected_course_ids)
+                    }
+                )
+
             conn.commit()
 
             return {
                 "message": f"Successfully {request.operation}d {len(affected)} courses",
-                "affected_courses": [row['course_id'] for row in affected]
+                "affected_courses": affected_course_ids
             }
 
 @app.post("/api/admin/programs/bulk")
@@ -875,12 +1103,114 @@ def bulk_program_operations(request: BulkOperationRequest):
                 )
 
             affected = cur.fetchall()
+            affected_program_ids = [row['program_id'] for row in affected]
+
+            # Log bulk operation activity
+            if affected_program_ids:
+                log_activity(
+                    action_type='bulk_operation',
+                    resource_type='program',
+                    resource_id=f"bulk_{request.operation}",
+                    resource_name=", ".join(affected_program_ids),
+                    description=f"Bulk {request.operation}d {len(affected_program_ids)} programs",
+                    details={
+                        "operation": request.operation,
+                        "affected_programs": affected_program_ids,
+                        "count": len(affected_program_ids)
+                    }
+                )
+
             conn.commit()
 
             return {
                 "message": f"Successfully {request.operation}d {len(affected)} programs",
-                "affected_programs": [row['program_id'] for row in affected]
+                "affected_programs": affected_program_ids
             }
+
+# Activity Tracking Endpoints
+@app.get("/api/admin/activities")
+def get_activities(
+    resource_type: Optional[str] = None,
+    action_type: Optional[str] = None,
+    user_id: Optional[str] = None,
+    days_back: int = 30,
+    limit: int = 50,
+    offset: int = 0
+):
+    """Get admin activities with optional filtering"""
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            # Build WHERE conditions
+            conditions = ["created_at >= NOW() - INTERVAL '%s days'"]
+            params = [days_back]
+
+            if resource_type:
+                conditions.append("resource_type = %s")
+                params.append(resource_type)
+
+            if action_type:
+                conditions.append("action_type = %s")
+                params.append(action_type)
+
+            if user_id:
+                conditions.append("user_id = %s")
+                params.append(user_id)
+
+            where_clause = " AND ".join(conditions)
+
+            # Get total count
+            cur.execute(f"""
+                SELECT COUNT(*) as total
+                FROM admin_activities
+                WHERE {where_clause}
+            """, params)
+            total = cur.fetchone()['total']
+
+            # Get activities
+            params.extend([limit, offset])
+            cur.execute(f"""
+                SELECT
+                    id, action_type, resource_type, resource_id, resource_name,
+                    description, user_name, user_id, details,
+                    previous_values, new_values, created_at
+                FROM admin_activities
+                WHERE {where_clause}
+                ORDER BY created_at DESC
+                LIMIT %s OFFSET %s
+            """, params)
+
+            activities = cur.fetchall()
+
+            return {
+                "activities": activities,
+                "total": total,
+                "limit": limit,
+                "offset": offset
+            }
+
+@app.get("/api/admin/activities/recent")
+def get_recent_activities(limit: int = 10):
+    """Get recent activities for dashboard display"""
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("""
+                SELECT * FROM get_recent_activities(%s)
+            """, (limit,))
+
+            activities = cur.fetchall()
+            return activities
+
+@app.get("/api/admin/activities/stats")
+def get_activity_stats(days_back: int = 30):
+    """Get activity statistics for dashboard"""
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("""
+                SELECT * FROM get_activity_stats(%s)
+            """, (days_back,))
+
+            stats = cur.fetchone()
+            return stats
 
 if __name__ == "__main__":
     import uvicorn
