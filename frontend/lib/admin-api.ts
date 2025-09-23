@@ -105,9 +105,7 @@ export const adminCourseApi = {
         credits: courseData.credits.toString(),
         grading_status: courseData.gradingStatus,
         gen_ed_fulfillments: courseData.genEdFulfillments,
-        prerequisites: courseData.requisites ? {
-          rules: courseData.requisites
-        } : null,
+        requisites: courseData.requisites || null,
       };
 
       const { data } = await adminApi.post('/api/admin/courses', backendData);
@@ -127,7 +125,7 @@ export const adminCourseApi = {
       if (updates.credits !== undefined) backendUpdates.credits = updates.credits.toString();
       if (updates.gradingStatus !== undefined) backendUpdates.grading_status = updates.gradingStatus;
       if (updates.genEdFulfillments !== undefined) backendUpdates.gen_ed_fulfillments = updates.genEdFulfillments;
-      if (updates.requisites !== undefined) backendUpdates.prerequisites = updates.requisites ? { rules: updates.requisites } : null;
+      if (updates.requisites !== undefined) backendUpdates.requisites = updates.requisites || null;
 
       const { data } = await adminApi.put(`/api/admin/courses/${encodeURIComponent(courseId)}`, backendUpdates);
       return data;

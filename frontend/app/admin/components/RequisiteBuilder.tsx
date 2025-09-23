@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { RequisiteRule, RequisiteNode, CourseReference, RequisiteType, AdminCourse } from '../../../types/admin';
+import type { RequisiteRule, RequisiteNode, CourseReference, RequisiteType, AdminCourse, MinimumGrade } from '../../../types/admin';
 import {
   createCourseNode,
   createGroupNode,
@@ -247,15 +247,49 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
             </div>
 
             {node.course && (node.course.department || node.course.number) ? (
-              <div className="p-3 bg-white rounded-md border">
-                <div className="font-medium text-gray-900">
-                  {node.course.department} {node.course.number}
+              <div className="p-3 bg-white rounded-md border space-y-3">
+                <div>
+                  <div className="font-medium text-gray-900">
+                    {node.course.department} {node.course.number}
+                  </div>
+                  <div className="text-sm text-gray-600">{node.course.name}</div>
                 </div>
-                <div className="text-sm text-gray-600">{node.course.name}</div>
+
+                <div>
+                  <label htmlFor={`grade-${node.id}`} className="block text-sm font-medium text-gray-700 mb-1">
+                    Minimum Grade Required
+                  </label>
+                  <select
+                    id={`grade-${node.id}`}
+                    value={node.course.minimumGrade || ''}
+                    onChange={(e) => updateNode({
+                      course: {
+                        ...node.course!,
+                        minimumGrade: e.target.value as MinimumGrade || undefined
+                      }
+                    })}
+                    className="block w-full text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                  >
+                    <option value="">No minimum grade</option>
+                    <option value="A">A</option>
+                    <option value="A-">A-</option>
+                    <option value="B+">B+</option>
+                    <option value="B">B</option>
+                    <option value="B-">B-</option>
+                    <option value="C+">C+</option>
+                    <option value="C">C</option>
+                    <option value="C-">C-</option>
+                    <option value="D+">D+</option>
+                    <option value="D">D</option>
+                    <option value="D-">D-</option>
+                    <option value="F">F</option>
+                  </select>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => updateNode({ course: { id: '', department: '', number: '', name: '' } })}
-                  className="mt-2 text-xs text-blue-600 hover:text-blue-800"
+                  className="text-xs text-blue-600 hover:text-blue-800"
                 >
                   Change course
                 </button>

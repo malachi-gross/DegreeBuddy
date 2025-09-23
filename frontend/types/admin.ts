@@ -25,11 +25,15 @@ export interface GenEdOption {
 // Requisite System
 export type RequisiteType = 'prerequisite' | 'corequisite' | 'pre_or_corequisite';
 
+// Grade requirement types
+export type MinimumGrade = 'A' | 'A-' | 'B+' | 'B' | 'B-' | 'C+' | 'C' | 'C-' | 'D+' | 'D' | 'D-' | 'F';
+
 export interface CourseReference {
   id: string;
   department: string;
   number: string;
   name: string;
+  minimumGrade?: MinimumGrade; // Optional minimum grade requirement
 }
 
 export interface RequisiteNode {

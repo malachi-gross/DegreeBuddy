@@ -53,7 +53,7 @@ class CourseCreate(BaseModel):
     credits: str
     grading_status: str = "Letter Grade"
     gen_ed_fulfillments: List[str] = []
-    prerequisites: Optional[Dict[str, Any]] = None  # JSON structure for complex prerequisites
+    requisites: Optional[List[Dict[str, Any]]] = None  # New requisite rules structure
 
 class CourseUpdate(BaseModel):
     name: Optional[str] = None
@@ -61,7 +61,7 @@ class CourseUpdate(BaseModel):
     credits: Optional[str] = None
     grading_status: Optional[str] = None
     gen_ed_fulfillments: Optional[List[str]] = None
-    prerequisites: Optional[Dict[str, Any]] = None
+    requisites: Optional[List[Dict[str, Any]]] = None  # New requisite rules structure
     is_active: Optional[bool] = None
 
 class PrerequisiteGroup(BaseModel):
@@ -569,11 +569,11 @@ def create_course(course: CourseCreate):
             # Generate course_id
             course_id = f"{course.department.upper()} {course.course_number}"
 
-            # Create course with prerequisites stored as JSON
-            prerequisites_json = None
-            if course.prerequisites:
+            # Create course with requisites stored as JSON
+            requisites_json = None
+            if course.requisites:
                 import json
-                prerequisites_json = json.dumps(course.prerequisites)
+                requisites_json = json.dumps({"rules": course.requisites})
 
             cur.execute("""
                 INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status, requisites_note)
@@ -587,7 +587,7 @@ def create_course(course: CourseCreate):
                 course.description,
                 course.credits,
                 course.grading_status,
-                prerequisites_json
+                requisites_json
             ))
 
             new_course = cur.fetchone()
@@ -757,12 +757,12 @@ def update_course(course_id: str, course_update: CourseUpdate):
             course_data = course_update.model_dump(exclude_unset=True)
 
             for field, value in course_data.items():
-                if field == 'prerequisites':
-                    # Handle prerequisites separately
+                if field == 'requisites':
+                    # Handle requisites separately
                     import json
-                    prerequisites_json = json.dumps(value) if value else None
+                    requisites_json = json.dumps({"rules": value}) if value else None
                     update_fields.append("requisites_note = %s")
-                    params.append(prerequisites_json)
+                    params.append(requisites_json)
                 elif field != 'gen_ed_fulfillments':
                     update_fields.append(f"{field} = %s")
                     params.append(value)
@@ -821,7 +821,7 @@ def update_course(course_id: str, course_update: CourseUpdate):
                 changes = []
                 for field, new_value in course_data.items():
                     # Handle special fields that aren't directly in the courses table
-                    if field in ['gen_ed_fulfillments', 'prerequisites']:
+                    if field in ['gen_ed_fulfillments', 'requisites']:
                         # These fields are always considered changes if they're in the update data
                         changes.append(field)
                     elif field in original_course and original_course[field] != new_value:

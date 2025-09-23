@@ -10,7 +10,7 @@ export const createCourseNode = (course?: CourseReference): RequisiteNode => {
   return {
     id: generateNodeId(),
     type: 'course',
-    course: course || { id: '', department: '', number: '', name: '' }
+    course: course || { id: '', department: '', number: '', name: '', minimumGrade: undefined }
   };
 };
 
@@ -50,7 +50,11 @@ export const requisiteTreeToText = (node: RequisiteNode): string => {
     if (!node.course || !node.course.department || !node.course.number) {
       return '[Course not selected]';
     }
-    return `${node.course.department} ${node.course.number}`;
+    const courseId = `${node.course.department} ${node.course.number}`;
+    if (node.course.minimumGrade) {
+      return `${courseId} (${node.course.minimumGrade} or better)`;
+    }
+    return courseId;
   }
 
   if (node.type === 'group') {
@@ -103,6 +107,9 @@ export const validateRequisiteTree = (node: RequisiteNode): { isValid: boolean; 
         errors.push(`${path}: Course node missing course data`);
       } else if (!currentNode.course.department || !currentNode.course.number) {
         errors.push(`${path}: Course node has incomplete course data`);
+      } else if (currentNode.course.minimumGrade &&
+                 !['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'F'].includes(currentNode.course.minimumGrade)) {
+        errors.push(`${path}: Invalid minimum grade "${currentNode.course.minimumGrade}"`);
       }
     }
 
