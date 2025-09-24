@@ -14,9 +14,34 @@ const adminApi = axios.create({
 // Error handling helper
 const handleApiError = (error: any) => {
   if (error.response) {
-    throw new Error(error.response.data.detail || 'An error occurred');
+    // Handle different HTTP status codes with specific messages
+    const status = error.response.status;
+    const detail = error.response.data?.detail || 'An error occurred';
+
+    switch (status) {
+      case 409:
+        // Conflict - usually duplicate resource
+        throw new Error(detail);
+      case 400:
+        // Bad request - validation error
+        throw new Error(detail);
+      case 404:
+        // Not found
+        throw new Error('Resource not found');
+      case 500:
+        // Server error
+        throw new Error(detail || 'Server error occurred. Please try again.');
+      default:
+        throw new Error(detail);
+    }
   }
-  throw new Error(error.message || 'Network error');
+
+  // Network or other errors
+  if (error.code === 'ECONNABORTED') {
+    throw new Error('Request timed out. Please try again.');
+  }
+
+  throw new Error(error.message || 'Network error. Please check your connection and try again.');
 };
 
 // Department Management

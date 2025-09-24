@@ -554,104 +554,130 @@ def get_all_departments():
 def create_course(course: CourseCreate):
     with get_db_connection() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            # Get or create department
-            cur.execute("SELECT id FROM departments WHERE code = %s", (course.department.upper(),))
-            dept = cur.fetchone()
-
-            if not dept:
-                cur.execute("""
-                    INSERT INTO departments (code, name)
-                    VALUES (%s, %s)
-                    RETURNING id
-                """, (course.department.upper(), course.department.upper()))
+            try:
+                # Get or create department
+                cur.execute("SELECT id FROM departments WHERE code = %s", (course.department.upper(),))
                 dept = cur.fetchone()
 
-            # Generate course_id
-            course_id = f"{course.department.upper()} {course.course_number}"
+                if not dept:
+                    cur.execute("""
+                        INSERT INTO departments (code, name)
+                        VALUES (%s, %s)
+                        RETURNING id
+                    """, (course.department.upper(), course.department.upper()))
+                    dept = cur.fetchone()
 
-            # Create course with requisites stored as JSON
-            requisites_json = None
-            if course.requisites:
-                import json
-                requisites_json = json.dumps({"rules": course.requisites})
+                # Generate course_id
+                course_id = f"{course.department.upper()} {course.course_number}"
 
-            cur.execute("""
-                INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status, requisites_note)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                RETURNING *
-            """, (
-                dept['id'],
-                course.course_number,
-                course_id,
-                course.name,
-                course.description,
-                course.credits,
-                course.grading_status,
-                requisites_json
-            ))
+                # Create course with requisites stored as JSON
+                requisites_json = None
+                if course.requisites:
+                    import json
+                    requisites_json = json.dumps({"rules": course.requisites})
 
-            new_course = cur.fetchone()
+                cur.execute("""
+                    INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status, requisites_note)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    RETURNING *
+                """, (
+                    dept['id'],
+                    course.course_number,
+                    course_id,
+                    course.name,
+                    course.description,
+                    course.credits,
+                    course.grading_status,
+                    requisites_json
+                ))
 
-            # Handle gen ed fulfillments if provided
-            if course.gen_ed_fulfillments:
-                # First, get or create gen ed categories
-                for gen_ed_code in course.gen_ed_fulfillments:
-                    # Check if gen ed category exists
-                    cur.execute("SELECT id FROM gen_ed_categories WHERE category_code = %s", (gen_ed_code,))
-                    gen_ed_cat = cur.fetchone()
+                new_course = cur.fetchone()
 
-                    if not gen_ed_cat:
-                        # Create gen ed category if it doesn't exist
-                        cur.execute("""
-                            INSERT INTO gen_ed_categories (category_code, category_name)
-                            VALUES (%s, %s)
-                            RETURNING id
-                        """, (gen_ed_code, gen_ed_code))
+                # Handle gen ed fulfillments if provided
+                if course.gen_ed_fulfillments:
+                    # First, get or create gen ed categories
+                    for gen_ed_code in course.gen_ed_fulfillments:
+                        # Check if gen ed category exists
+                        cur.execute("SELECT id FROM gen_ed_categories WHERE category_code = %s", (gen_ed_code,))
                         gen_ed_cat = cur.fetchone()
 
-                    # Insert course gen ed fulfillment
-                    cur.execute("""
-                        INSERT INTO course_gen_ed_fulfillments (course_id, gen_ed_category_id)
-                        VALUES (%s, %s)
-                        ON CONFLICT (course_id, gen_ed_category_id) DO NOTHING
-                    """, (new_course['id'], gen_ed_cat['id']))
+                        if not gen_ed_cat:
+                            # Create gen ed category if it doesn't exist
+                            cur.execute("""
+                                INSERT INTO gen_ed_categories (category_code, category_name)
+                                VALUES (%s, %s)
+                                RETURNING id
+                            """, (gen_ed_code, gen_ed_code))
+                            gen_ed_cat = cur.fetchone()
 
-            # Parse prerequisites JSON for the returned course
-            import json
-            if new_course and new_course.get('requisites_note'):
-                try:
-                    prereq_data = json.loads(new_course['requisites_note'])
-                    new_course['requisites'] = prereq_data.get('rules', [])
-                except (json.JSONDecodeError, KeyError):
+                        # Insert course gen ed fulfillment
+                        cur.execute("""
+                            INSERT INTO course_gen_ed_fulfillments (course_id, gen_ed_category_id)
+                            VALUES (%s, %s)
+                            ON CONFLICT (course_id, gen_ed_category_id) DO NOTHING
+                        """, (new_course['id'], gen_ed_cat['id']))
+
+                # Parse prerequisites JSON for the returned course
+                import json
+                if new_course and new_course.get('requisites_note'):
+                    try:
+                        prereq_data = json.loads(new_course['requisites_note'])
+                        new_course['requisites'] = prereq_data.get('rules', [])
+                    except (json.JSONDecodeError, KeyError):
+                        new_course['requisites'] = []
+                else:
                     new_course['requisites'] = []
-            else:
-                new_course['requisites'] = []
 
-            # Log the activity
-            log_activity(
-                action_type='create',
-                resource_type='course',
-                resource_id=course_id,
-                resource_name=f"{course_id} \"{course.name}\"",
-                description=f"Created new course {course.department} {course.course_number}",
-                details={
-                    "department": course.department,
-                    "course_number": course.course_number,
-                    "credits": course.credits,
-                    "grading_status": course.grading_status,
-                    "gen_ed_fulfillments": course.gen_ed_fulfillments
-                },
-                new_values={
-                    "name": course.name,
-                    "description": course.description,
-                    "credits": course.credits,
-                    "grading_status": course.grading_status,
-                    "gen_ed_fulfillments": course.gen_ed_fulfillments
-                }
-            )
+                # Log the activity
+                log_activity(
+                    action_type='create',
+                    resource_type='course',
+                    resource_id=course_id,
+                    resource_name=f"{course_id} \"{course.name}\"",
+                    description=f"Created new course {course.department} {course.course_number}",
+                    details={
+                        "department": course.department,
+                        "course_number": course.course_number,
+                        "credits": course.credits,
+                        "grading_status": course.grading_status,
+                        "gen_ed_fulfillments": course.gen_ed_fulfillments
+                    },
+                    new_values={
+                        "name": course.name,
+                        "description": course.description,
+                        "credits": course.credits,
+                        "grading_status": course.grading_status,
+                        "gen_ed_fulfillments": course.gen_ed_fulfillments
+                    }
+                )
 
-            conn.commit()
-            return new_course
+                conn.commit()
+                return new_course
+
+            except Exception as e:
+                conn.rollback()
+                error_message = str(e)
+
+                # Check for duplicate course error
+                if "duplicate key value violates unique constraint" in error_message or "UNIQUE constraint failed" in error_message:
+                    course_id = f"{course.department.upper()} {course.course_number}"
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Course {course_id} already exists. Please choose a different course number or edit the existing course."
+                    )
+
+                # Check for other constraint violations
+                if "violates" in error_message and "constraint" in error_message:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Invalid course data. Please check your input and try again."
+                    )
+
+                # Generic database error
+                raise HTTPException(
+                    status_code=500,
+                    detail="Failed to create course. Please try again."
+                )
 
 @app.get("/api/admin/courses")
 def get_all_courses(

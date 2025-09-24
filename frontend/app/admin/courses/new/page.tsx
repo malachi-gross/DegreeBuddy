@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -22,6 +22,7 @@ export default function NewCoursePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [autofillData, setAutofillData] = useState<AutofillData | null>(null);
   const [showAutofillModal, setShowAutofillModal] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
     register,
@@ -47,6 +48,13 @@ export default function NewCoursePage() {
 
   const formData = watch();
 
+  // Clear submit error when user starts typing in key fields
+  const handleFieldChange = (field: 'department' | 'courseNumber') => {
+    if (submitError) {
+      setSubmitError(null);
+    }
+  };
+
   // Handle autofill data from UNC catalog
   const handleAutofillData = (data: AutofillData) => {
     setAutofillData(data);
@@ -64,11 +72,13 @@ export default function NewCoursePage() {
 
   const onSubmit = async (data: CourseFormData) => {
     setIsSubmitting(true);
+    setSubmitError(null); // Clear any previous errors
     try {
       // Validate the form data
       const validation = validateCourseForm(data);
       if (!validation.isValid) {
         console.error('Validation errors:', validation.errors);
+        setIsSubmitting(false);
         return;
       }
 
@@ -81,7 +91,9 @@ export default function NewCoursePage() {
       router.push('/admin/courses');
     } catch (error) {
       console.error('Error creating course:', error);
-      alert(error instanceof Error ? error.message : 'Failed to create course');
+      const errorMessage = error instanceof Error ? error.message : 'Failed to create course';
+      console.log('Setting submit error:', errorMessage);
+      setSubmitError(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -208,7 +220,10 @@ export default function NewCoursePage() {
                       render={({ field }) => (
                         <DepartmentAutocomplete
                           value={field.value}
-                          onChange={field.onChange}
+                          onChange={(value) => {
+                            field.onChange(value);
+                            handleFieldChange('department');
+                          }}
                           onBlur={field.onBlur}
                           error={errors.department?.message}
                           placeholder="e.g., COMP, MATH, HIST"
@@ -225,7 +240,9 @@ export default function NewCoursePage() {
                   <input
                     type="text"
                     id="courseNumber"
-                    {...register('courseNumber')}
+                    {...register('courseNumber', {
+                      onChange: () => handleFieldChange('courseNumber')
+                    })}
                     className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
                     placeholder="e.g., 101, 250A, 490"
                   />
@@ -342,6 +359,23 @@ export default function NewCoursePage() {
                 )}
               />
             </div>
+
+            {/* Submit Error Display */}
+            {submitError && (
+              <div className="bg-red-50 border border-red-200 rounded-md p-4">
+                <div className="flex">
+                  <AlertCircle className="h-5 w-5 text-red-400" />
+                  <div className="ml-3">
+                    <h3 className="text-sm font-medium text-red-800">
+                      Error creating course
+                    </h3>
+                    <div className="mt-2 text-sm text-red-700">
+                      {submitError}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Form Actions */}
             <div className="flex justify-between items-center pt-6 border-t border-gray-200">
