@@ -137,6 +137,7 @@ interface RequisiteNodeComponentProps {
   onRemove: () => void;
   onAddSibling: (type: 'course' | 'group') => void;
   showOperator: boolean;
+  parentOperator?: 'AND' | 'OR'; // The parent's operator for display between siblings
   usedCourses: string[];
 }
 
@@ -149,6 +150,7 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
   onRemove,
   onAddSibling,
   showOperator,
+  parentOperator,
   usedCourses
 }) => {
   const [isExpanded, setIsExpanded] = useState(true);
@@ -209,10 +211,7 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
         {/* Operator display for non-first siblings */}
         {showOperator && !isFirst && (
           <div className="text-center text-sm font-semibold text-gray-700 mb-3 py-1 px-3 bg-white rounded">
-            {node.type === 'group' && node.children && node.children.length > 0
-              ? node.operator || 'AND'
-              : 'AND'
-            }
+            {parentOperator || 'AND'}
           </div>
         )}
 
@@ -374,6 +373,7 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
                     isFirst={index === 0}
                     isLast={index === node.children!.length - 1}
                     showOperator={node.children!.length > 1}
+                    parentOperator={node.operator || 'AND'}
                     onUpdate={(updatedChild) => updateChild(index, updatedChild)}
                     onRemove={() => removeChild(index)}
                     onAddSibling={(type) => addChildSibling(index, type)}
@@ -532,6 +532,7 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
             isFirst={true}
             isLast={true}
             showOperator={false}
+            parentOperator={undefined} // Root level has no parent
             onUpdate={(updatedExpression) => updateRule(index, { ...rule, expression: updatedExpression })}
             onRemove={() => { }}
             onAddSibling={() => { }}

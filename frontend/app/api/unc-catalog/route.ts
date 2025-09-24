@@ -61,6 +61,26 @@ export async function POST(request: NextRequest) {
   }
 }
 
+// Helper function to extract all text content from HTML, including nested elements
+function extractTextContent(htmlString: string): string {
+  // Remove HTML tags but preserve the text content
+  let text = htmlString.replace(/<[^>]*>/g, '');
+
+  // Decode common HTML entities
+  text = text.replace(/&nbsp;/g, ' ')
+             .replace(/&amp;/g, '&')
+             .replace(/&lt;/g, '<')
+             .replace(/&gt;/g, '>')
+             .replace(/&quot;/g, '"')
+             .replace(/&#39;/g, "'")
+             .replace(/&apos;/g, "'");
+
+  // Clean up extra whitespace
+  text = text.replace(/\s+/g, ' ').trim();
+
+  return text;
+}
+
 // Server-side HTML parsing function
 function parseCourseHTML(html: string, department: string, courseNumber: string) {
   try {
@@ -95,14 +115,14 @@ function parseCourseHTML(html: string, department: string, courseNumber: string)
     const creditsNumberMatch = creditsText.match(/(\d+(?:\.\d+)?)/);
     const credits = creditsNumberMatch ? parseFloat(creditsNumberMatch[1]) : 3;
 
-    // Extract description
-    const descriptionMatch = courseBlock.match(/<p class="courseblockextra"[^>]*>\s*([^<]+)/);
-    const courseDescription = descriptionMatch ? descriptionMatch[1].trim() : '';
+    // Extract description - capture the entire <p> element including nested HTML
+    const descriptionMatch = courseBlock.match(/<p class="courseblockextra"[^>]*>(.*?)<\/p>/s);
+    const courseDescription = descriptionMatch ? extractTextContent(descriptionMatch[1]) : '';
 
-    // Extract grading status - match a broader section that includes the text after nested spans
-    const gradingMatch = courseBlock.match(/<span class="text detail-grading_status[^"]*"[^>]*>.*?<\/span>.*?<\/div>/s);
-    const gradingText = gradingMatch ? gradingMatch[0] : '';
-    // Look for "Pass/Fail" anywhere in the text, ignoring punctuation and HTML tags
+    // Extract grading status - match the entire grading status section
+    const gradingMatch = courseBlock.match(/<span class="text detail-grading_status[^"]*"[^>]*>.*?<\/div>/s);
+    const gradingText = gradingMatch ? extractTextContent(gradingMatch[0]) : '';
+    // Look for "Pass/Fail" anywhere in the text
     const gradingStatus = /pass\/fail/i.test(gradingText) ? 'Pass/Fail' as const : 'Letter Grade' as const;
 
 
