@@ -20,7 +20,8 @@ import {
   Download,
   Upload,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  RefreshCw
 } from 'lucide-react';
 
 export default function CoursesManagementPage() {
@@ -32,6 +33,12 @@ export default function CoursesManagementPage() {
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   const queryClient = useQueryClient();
+
+  // Refresh function to invalidate all course-related queries
+  const handleRefresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['admin-courses'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-course-stats'] });
+  };
 
   // Fetch courses
   const { data: courses = [], isLoading, error } = useQuery({
@@ -195,6 +202,13 @@ export default function CoursesManagementPage() {
             </p>
           </div>
           <div className="flex items-center space-x-3">
+            <button
+              onClick={handleRefresh}
+              className="flex items-center px-3 py-2 text-sm text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
+              title="Refresh course data"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
             <button className="flex items-center px-4 py-2 text-sm text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50">
               <Upload className="w-4 h-4 mr-2" />
               Import
