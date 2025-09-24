@@ -205,14 +205,6 @@ export default function ProgramsManagementPage() {
             </p>
           </div>
           <div className="flex items-center space-x-3">
-            <button className="flex items-center px-4 py-2 text-sm text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50">
-              <Upload className="w-4 h-4 mr-2" />
-              Import
-            </button>
-            <button className="flex items-center px-4 py-2 text-sm text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50">
-              <Download className="w-4 h-4 mr-2" />
-              Export
-            </button>
             <Link
               href="/admin/programs/new"
               className="flex items-center px-4 py-2 text-sm text-white bg-blue-600 rounded-md hover:bg-blue-700"
