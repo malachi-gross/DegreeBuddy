@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AdminCourse, CourseSearchFilters } from '../../../types/admin';
@@ -21,7 +21,9 @@ import {
   Upload,
   Loader2,
   AlertCircle,
-  RefreshCw
+  RefreshCw,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 
 export default function CoursesManagementPage() {
@@ -31,6 +33,8 @@ export default function CoursesManagementPage() {
   const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState<'name' | 'department' | 'updated'>('updated');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const coursesPerPage = 50;
 
   const queryClient = useQueryClient();
 
@@ -38,6 +42,7 @@ export default function CoursesManagementPage() {
   const handleRefresh = () => {
     queryClient.invalidateQueries({ queryKey: ['admin-courses'] });
     queryClient.invalidateQueries({ queryKey: ['admin-course-stats'] });
+    setCurrentPage(1); // Reset to first page on refresh
   };
 
   // Fetch courses
@@ -135,6 +140,31 @@ export default function CoursesManagementPage() {
     return filtered;
   }, [courses, searchQuery, filters, sortBy, sortOrder]);
 
+  // Pagination calculations
+  const totalCourses = filteredCourses.length;
+  const totalPages = Math.ceil(totalCourses / coursesPerPage);
+  const startIndex = (currentPage - 1) * coursesPerPage;
+  const endIndex = startIndex + coursesPerPage;
+  const paginatedCourses = filteredCourses.slice(startIndex, endIndex);
+
+  // Reset to first page when filters change
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, filters]);
+
+  // Pagination handlers
+  const goToPage = (page: number) => {
+    setCurrentPage(Math.max(1, Math.min(page, totalPages)));
+  };
+
+  const goToPrevPage = () => {
+    setCurrentPage(prev => Math.max(1, prev - 1));
+  };
+
+  const goToNextPage = () => {
+    setCurrentPage(prev => Math.min(totalPages, prev + 1));
+  };
+
   const handleSelectCourse = (courseId: string) => {
     setSelectedCourses(prev =>
       prev.includes(courseId)
@@ -145,9 +175,9 @@ export default function CoursesManagementPage() {
 
   const handleSelectAll = () => {
     setSelectedCourses(
-      selectedCourses.length === filteredCourses.length
-        ? []
-        : filteredCourses.map(course => course.id!)
+      selectedCourses.length === paginatedCourses.length && selectedCourses.every(id => paginatedCourses.some(course => course.id === id))
+        ? selectedCourses.filter(id => !paginatedCourses.some(course => course.id === id))
+        : [...selectedCourses, ...paginatedCourses.map(course => course.id!).filter(id => !selectedCourses.includes(id))]
     );
   };
 
@@ -401,7 +431,7 @@ export default function CoursesManagementPage() {
             <label className="flex items-center">
               <input
                 type="checkbox"
-                checked={selectedCourses.length === filteredCourses.length && filteredCourses.length > 0}
+                checked={paginatedCourses.length > 0 && paginatedCourses.every(course => selectedCourses.includes(course.id!))}
                 onChange={handleSelectAll}
                 className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
               />
@@ -410,7 +440,7 @@ export default function CoursesManagementPage() {
           </div>
           <div className="flex items-center space-x-4">
             <span className="text-sm text-gray-500">
-              {filteredCourses.length} of {courses.length} courses
+              Showing {startIndex + 1}-{Math.min(endIndex, totalCourses)} of {totalCourses} courses
             </span>
             <select
               value={`${sortBy}-${sortOrder}`}
@@ -463,7 +493,7 @@ export default function CoursesManagementPage() {
                     <p className="mt-2 text-gray-500">Loading courses...</p>
                   </td>
                 </tr>
-              ) : filteredCourses.map((course) => (
+              ) : paginatedCourses.map((course) => (
                 <tr key={course.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
@@ -552,6 +582,63 @@ export default function CoursesManagementPage() {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between px-4 py-3 border-t">
+            <div className="flex items-center text-sm text-gray-500">
+              Page {currentPage} of {totalPages}
+            </div>
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={goToPrevPage}
+                disabled={currentPage === 1}
+                className="flex items-center px-3 py-2 text-sm text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft className="w-4 h-4 mr-1" />
+                Previous
+              </button>
+
+              <div className="flex items-center space-x-1">
+                {[...Array(Math.min(5, totalPages))].map((_, i) => {
+                  let pageNumber;
+                  if (totalPages <= 5) {
+                    pageNumber = i + 1;
+                  } else if (currentPage <= 3) {
+                    pageNumber = i + 1;
+                  } else if (currentPage >= totalPages - 2) {
+                    pageNumber = totalPages - 4 + i;
+                  } else {
+                    pageNumber = currentPage - 2 + i;
+                  }
+
+                  return (
+                    <button
+                      key={pageNumber}
+                      onClick={() => goToPage(pageNumber)}
+                      className={`px-3 py-2 text-sm rounded-md ${
+                        currentPage === pageNumber
+                          ? 'bg-blue-600 text-white'
+                          : 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-50'
+                      }`}
+                    >
+                      {pageNumber}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                onClick={goToNextPage}
+                disabled={currentPage === totalPages}
+                className="flex items-center px-3 py-2 text-sm text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Next
+                <ChevronRight className="w-4 h-4 ml-1" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {filteredCourses.length === 0 && (
           <div className="text-center py-12">
