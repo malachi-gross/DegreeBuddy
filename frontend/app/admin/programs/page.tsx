@@ -493,7 +493,7 @@ export default function ProgramsManagementPage() {
                 <div className="flex items-center justify-between pt-4 border-t border-gray-100">
                   <div className="flex space-x-2">
                     <Link
-                      href={`/programs/${program.id}`}
+                      href={`/admin/programs/${program.id}/view`}
                       className="text-blue-600 hover:text-blue-900"
                       title="View program"
                     >
