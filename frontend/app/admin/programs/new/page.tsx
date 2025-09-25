@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
+import { useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type {
@@ -57,6 +58,7 @@ const createDefaultRequirement = (sectionTitle: string): ProgramRequirement => (
 
 export default function NewProgramPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
@@ -152,6 +154,10 @@ export default function NewProgramPage() {
       await adminProgramApi.create(data);
 
       console.log('Program created successfully:', data);
+
+      // Invalidate program-related queries to refresh the dashboard
+      queryClient.invalidateQueries({ queryKey: ['admin-programs'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-program-stats'] });
 
       // Redirect to program list
       router.push('/admin/programs');

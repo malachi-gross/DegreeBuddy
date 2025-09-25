@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
+import { useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { CourseFormData } from '../../../../types/admin';
 import { COMMON_CREDIT_VALUES } from '../../../../lib/constants/admin';
@@ -19,6 +20,7 @@ import { Save, ArrowLeft, Eye, AlertCircle } from 'lucide-react';
 
 export default function NewCoursePage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [autofillData, setAutofillData] = useState<AutofillData | null>(null);
@@ -87,6 +89,10 @@ export default function NewCoursePage() {
       await adminCourseApi.create(data);
 
       console.log('Course created successfully:', data);
+
+      // Invalidate course-related queries to refresh the dashboard
+      queryClient.invalidateQueries({ queryKey: ['admin-courses'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-course-stats'] });
 
       // Redirect to course list
       router.push('/admin/courses');
