@@ -380,9 +380,26 @@ export default function AdminActivityPage() {
 
             {/* Page numbers */}
             <div className="flex gap-1">
-              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                const pageNum = Math.max(1, Math.min(totalPages, currentPage - 2 + i));
-                return (
+              {(() => {
+                const maxPagesToShow = 5;
+                const halfRange = Math.floor(maxPagesToShow / 2);
+
+                // Calculate start and end page numbers
+                let startPage = Math.max(1, currentPage - halfRange);
+                let endPage = Math.min(totalPages, startPage + maxPagesToShow - 1);
+
+                // Adjust startPage if we're near the end
+                if (endPage - startPage + 1 < maxPagesToShow) {
+                  startPage = Math.max(1, endPage - maxPagesToShow + 1);
+                }
+
+                // Generate consecutive page numbers
+                const pageNumbers = [];
+                for (let i = startPage; i <= endPage; i++) {
+                  pageNumbers.push(i);
+                }
+
+                return pageNumbers.map((pageNum) => (
                   <button
                     key={pageNum}
                     onClick={() => handlePageChange(pageNum)}
@@ -393,8 +410,8 @@ export default function AdminActivityPage() {
                   >
                     {pageNum}
                   </button>
-                );
-              })}
+                ));
+              })()}
             </div>
 
             <button
