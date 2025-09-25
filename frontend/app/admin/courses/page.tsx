@@ -79,17 +79,74 @@ export default function CoursesManagementPage() {
     },
   });
 
+  // Enhanced search function for better department + course number matching
+  const searchCourse = (course: AdminCourse, query: string): { matches: boolean; score: number } => {
+    if (!query) return { matches: true, score: 0 };
+
+    const queryLower = query.toLowerCase().trim();
+    const department = course.department.toLowerCase();
+    const courseNumber = course.courseNumber;
+    const courseName = course.courseName.toLowerCase();
+
+    // Check for exact department + course number match (e.g., "COMP 210", "comp210", "COMP210")
+    const deptCoursePattern = /^([a-zA-Z]+)\s*(\d+[a-zA-Z]*)\s*$/;
+    const match = queryLower.match(deptCoursePattern);
+
+    if (match) {
+      const [, queryDept, queryCourseNum] = match;
+      // Exact match for department + course number
+      if (department === queryDept && courseNumber.toLowerCase() === queryCourseNum.toLowerCase()) {
+        return { matches: true, score: 100 }; // Highest priority
+      }
+
+      // Partial match for department + course number
+      if (department.includes(queryDept) && courseNumber.toLowerCase().includes(queryCourseNum.toLowerCase())) {
+        return { matches: true, score: 80 };
+      }
+    }
+
+    // Exact department match
+    if (department === queryLower) {
+      return { matches: true, score: 70 };
+    }
+
+    // Exact course number match
+    if (courseNumber.toLowerCase() === queryLower) {
+      return { matches: true, score: 65 };
+    }
+
+    // Course name starts with query
+    if (courseName.startsWith(queryLower)) {
+      return { matches: true, score: 60 };
+    }
+
+    // Department starts with query
+    if (department.startsWith(queryLower)) {
+      return { matches: true, score: 55 };
+    }
+
+    // Course number starts with query
+    if (courseNumber.toLowerCase().startsWith(queryLower)) {
+      return { matches: true, score: 50 };
+    }
+
+    // Contains matches (lower priority)
+    if (department.includes(queryLower) ||
+        courseNumber.toLowerCase().includes(queryLower) ||
+        courseName.includes(queryLower)) {
+      return { matches: true, score: 20 };
+    }
+
+    return { matches: false, score: 0 };
+  };
+
   // Filter and sort courses
   const filteredCourses = useMemo(() => {
-    const filtered = courses.filter(course => {
-      // Search filter
+    const filtered = courses.filter((course: AdminCourse) => {
+      // Search filter with enhanced matching
       if (searchQuery) {
-        const query = searchQuery.toLowerCase();
-        if (
-          !course.department.toLowerCase().includes(query) &&
-          !course.courseNumber.includes(query) &&
-          !course.courseName.toLowerCase().includes(query)
-        ) {
+        const searchResult = searchCourse(course, searchQuery);
+        if (!searchResult.matches) {
           return false;
         }
       }
@@ -117,8 +174,18 @@ export default function CoursesManagementPage() {
       return true;
     });
 
-    // Sort courses
-    filtered.sort((a, b) => {
+    // Sort courses with search relevance priority
+    filtered.sort((a: AdminCourse, b: AdminCourse) => {
+      // If there's a search query, prioritize by search score first
+      if (searchQuery) {
+        const scoreA = searchCourse(a, searchQuery).score;
+        const scoreB = searchCourse(b, searchQuery).score;
+        if (scoreA !== scoreB) {
+          return scoreB - scoreA; // Higher score first
+        }
+      }
+
+      // Then apply regular sorting
       let comparison = 0;
 
       switch (sortBy) {
@@ -176,8 +243,8 @@ export default function CoursesManagementPage() {
   const handleSelectAll = () => {
     setSelectedCourses(
       selectedCourses.length === paginatedCourses.length && selectedCourses.every(id => paginatedCourses.some(course => course.id === id))
-        ? selectedCourses.filter(id => !paginatedCourses.some(course => course.id === id))
-        : [...selectedCourses, ...paginatedCourses.map(course => course.id!).filter(id => !selectedCourses.includes(id))]
+        ? selectedCourses.filter(id => !paginatedCourses.some((course: AdminCourse) => course.id === id))
+        : [...selectedCourses, ...paginatedCourses.map((course: AdminCourse) => course.id!).filter((id: string) => !selectedCourses.includes(id))]
     );
   };
 
@@ -310,7 +377,7 @@ export default function CoursesManagementPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search courses by name, code, or department..."
+              placeholder="Search courses by name, code, department, or exact course (e.g., 'COMP 210')..."
               className="block w-full pl-12 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
             />
             <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
@@ -423,7 +490,7 @@ export default function CoursesManagementPage() {
             <label className="flex items-center">
               <input
                 type="checkbox"
-                checked={paginatedCourses.length > 0 && paginatedCourses.every(course => selectedCourses.includes(course.id!))}
+                checked={paginatedCourses.length > 0 && paginatedCourses.every((course: AdminCourse) => selectedCourses.includes(course.id!))}
                 onChange={handleSelectAll}
                 className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
               />
