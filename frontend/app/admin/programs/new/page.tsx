@@ -10,11 +10,13 @@ import type {
   ProgramRequirementSection,
   RequirementSectionType,
   ProgramType,
-  DegreeType
+  DegreeType,
+  ProgramRequirement
 } from '../../../../types/admin';
+import { createGroupNode, generateProgramNodeId } from '../../../../lib/utils/program-requirements';
 import { PROGRAM_TYPES, REQUIREMENT_SECTIONS } from '../../../../lib/constants/admin';
 import { adminProgramApi } from '../../../../lib/admin-api';
-import ProgramRequirementRuleBuilder from '../../components/ProgramRequirementRuleBuilder';
+import ProgramRequirementBuilder from '../../components/ProgramRequirementBuilder';
 import {
   Save,
   ArrowLeft,
@@ -47,6 +49,12 @@ const programFormSchema = z.object({
   sections: z.array(z.any()).min(1, 'At least one section is required'),
 });
 
+const createDefaultRequirement = (sectionTitle: string): ProgramRequirement => ({
+  id: `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+  name: `${sectionTitle} Requirements`,
+  expression: createGroupNode('AND', []),
+});
+
 export default function NewProgramPage() {
   const router = useRouter();
   const [isPreviewMode, setIsPreviewMode] = useState(false);
@@ -71,10 +79,16 @@ export default function NewProgramPage() {
       sections: [
         {
           id: `section_${Date.now()}`,
-          sectionType: 'Gateway Requirements',
-          title: 'Gateway Requirements',
-          description: '',
-          rules: [],
+          sectionType: 'Core Requirements',
+          title: 'Core Requirements',
+          requirements: [createDefaultRequirement('Core')],
+          isRequired: true,
+        },
+        {
+          id: `section_${Date.now() + 1}`,
+          sectionType: 'Additional Requirements',
+          title: 'Additional Requirements',
+          requirements: [createDefaultRequirement('Additional')],
           isRequired: true,
         }
       ],
@@ -91,8 +105,7 @@ export default function NewProgramPage() {
       id: generateSectionId(),
       sectionType,
       title: sectionType,
-      description: '',
-      rules: [],
+      requirements: [createDefaultRequirement(sectionType.replace(' Requirements', ''))],
       isRequired: true,
     };
 
@@ -208,7 +221,7 @@ export default function NewProgramPage() {
               <div key={section.id} className="border rounded-md p-3">
                 <div className="font-medium text-gray-900">{section.title}</div>
                 <div className="text-sm text-gray-600 mt-1">
-                  {section.rules?.length || 0} rule(s)
+                  {section.requirements?.length || 0} requirement(s)
                 </div>
               </div>
             ))}
@@ -461,24 +474,12 @@ export default function NewProgramPage() {
                                 className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
                               />
                             </div>
-                            <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">
-                                Section Description (optional)
-                              </label>
-                              <textarea
-                                rows={2}
-                                value={section.description || ''}
-                                onChange={(e) => updateSection(index, { ...section, description: e.target.value })}
-                                placeholder="Describe what this section covers..."
-                                className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
-                              />
-                            </div>
                           </div>
 
-                          <ProgramRequirementRuleBuilder
-                            rules={section.rules}
-                            onChange={(rules) => updateSection(index, { ...section, rules })}
-                            sectionType={section.sectionType}
+                          <ProgramRequirementBuilder
+                            requirements={section.requirements}
+                            onChange={(requirements) => updateSection(index, { ...section, requirements })}
+                            sectionTitle={section.title}
                           />
                         </div>
                       )}

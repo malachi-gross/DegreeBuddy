@@ -82,7 +82,11 @@ export type ProgramType = 'Major' | 'Minor';
 export type DegreeType = 'B.A.' | 'B.S.' | null;
 export type RequirementSectionType = 'Gateway Requirements' | 'Core Requirements' | 'Additional Requirements';
 
-// Program Requirement Rules
+// Program Requirement System (Tree-based structure similar to requisites)
+export type ProgramRequirementNodeType = 'course' | 'group' | 'level';
+export type ProgramRequirementOperator = 'AND' | 'OR' | 'CHOOSE_N';
+
+// Keep CourseSelection for backward compatibility and specific use cases
 export interface CourseSelection {
   courseId: string;
   department: string;
@@ -92,29 +96,37 @@ export interface CourseSelection {
   isRequired: boolean;
 }
 
-export interface ProgramRequirementRule {
+export interface ProgramRequirementNode {
   id: string;
-  type: 'specific_courses' | 'choose_from_list' | 'level_requirement' | 'credit_requirement';
+  type: ProgramRequirementNodeType;
 
-  // For specific courses
-  courses?: CourseSelection[];
+  // For group nodes
+  operator?: ProgramRequirementOperator;
+  selectCount?: number; // For CHOOSE_N operator
+  children?: ProgramRequirementNode[];
 
-  // For choose_from_list
-  selectCount?: number;
-  courseOptions?: CourseSelection[];
+  // For course nodes
+  course?: CourseReference;
 
-  // For level_requirement
+  // For level nodes
   minLevel?: number;
+  maxLevel?: number;
   courseCount?: number;
   department?: string;
-
-  // For credit_requirement
-  minCredits?: number;
-  maxCredits?: number;
+  excludeCourses?: string[]; // e.g., ["COMP 496", "COMP 690"]
+  minCredits?: number; // "three-or-more credit hour" requirement
 
   // Common fields
-  description: string;
+  description?: string;
   notes?: string;
+}
+
+export interface ProgramRequirement {
+  id: string;
+  name: string;
+  description?: string;
+  expression: ProgramRequirementNode;
+  totalCredits?: number;
 }
 
 export interface ProgramRequirementSection {
@@ -122,9 +134,24 @@ export interface ProgramRequirementSection {
   sectionType: RequirementSectionType;
   title: string;
   description?: string;
-  rules: ProgramRequirementRule[];
-  totalCredits?: number;
+  requirements: ProgramRequirement[]; // Changed from rules to requirements
   isRequired: boolean;
+}
+
+// Legacy interface for backward compatibility
+export interface ProgramRequirementRule {
+  id: string;
+  type: 'specific_courses' | 'choose_from_list' | 'level_requirement' | 'credit_requirement';
+  courses?: CourseSelection[];
+  selectCount?: number;
+  courseOptions?: CourseSelection[];
+  minLevel?: number;
+  courseCount?: number;
+  department?: string;
+  minCredits?: number;
+  maxCredits?: number;
+  description: string;
+  notes?: string;
 }
 
 export interface AdminProgram {

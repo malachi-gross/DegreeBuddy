@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { ProgramRequirementRule, CourseSelection, RequirementSectionType, AdminCourse } from '../../../types/admin';
 import { ALL_DEPARTMENTS } from '../../../lib/constants/admin';
 import { adminCourseApi } from '../../../lib/admin-api';
-import { Search, Trash2, Copy, Settings, BookOpen } from 'lucide-react';
+import { Search, Trash2, Copy, Settings } from 'lucide-react';
 
 interface ProgramRequirementRuleBuilderProps {
   rules: ProgramRequirementRule[];
@@ -13,20 +13,22 @@ interface ProgramRequirementRuleBuilderProps {
   error?: string;
 }
 
-interface CourseSelectionModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSelect: (courses: CourseSelection[]) => void;
-  selectedCourses: CourseSelection[];
-  multiple?: boolean;
-}
 
 // Real course search using the API
 const searchCourses = async (query: string): Promise<CourseSelection[]> => {
   try {
+    console.log('Searching for courses with query:', query);
     const courses = await adminCourseApi.getAll({
-      is_active: true, // Only get active courses
+      is_active: undefined, // Get all courses, not just active ones
     });
+
+    console.log('Got courses from API:', courses?.length || 0, 'courses');
+    console.log('First course sample:', courses?.[0]);
+
+    if (!courses || courses.length === 0) {
+      console.warn('No courses returned from API');
+      return [];
+    }
 
     // Filter courses based on the search query
     const filteredCourses = courses.filter((course: AdminCourse) =>
@@ -34,6 +36,8 @@ const searchCourses = async (query: string): Promise<CourseSelection[]> => {
       course.courseNumber.toLowerCase().includes(query.toLowerCase()) ||
       course.courseName.toLowerCase().includes(query.toLowerCase())
     );
+
+    console.log('Filtered courses:', filteredCourses.length, 'matches for query:', query);
 
     // Transform API response to CourseSelection format
     return filteredCourses.map((course: AdminCourse) => ({
@@ -50,178 +54,6 @@ const searchCourses = async (query: string): Promise<CourseSelection[]> => {
   }
 };
 
-const CourseSelectionModal: React.FC<CourseSelectionModalProps> = ({
-  isOpen,
-  onClose,
-  onSelect,
-  selectedCourses,
-  multiple = true
-}) => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<CourseSelection[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [tempSelected, setTempSelected] = useState<CourseSelection[]>(selectedCourses);
-
-  const handleSearch = async (query: string) => {
-    setSearchQuery(query);
-    if (query.trim().length < 2) {
-      setSearchResults([]);
-      return;
-    }
-
-    setIsSearching(true);
-    try {
-      const results = await searchCourses(query);
-      setSearchResults(results);
-    } catch (error) {
-      console.error('Error searching courses:', error);
-    } finally {
-      setIsSearching(false);
-    }
-  };
-
-  const toggleCourse = (course: CourseSelection) => {
-    if (multiple) {
-      const isSelected = tempSelected.some(c => c.courseId === course.courseId);
-      if (isSelected) {
-        setTempSelected(tempSelected.filter(c => c.courseId !== course.courseId));
-      } else {
-        setTempSelected([...tempSelected, course]);
-      }
-    } else {
-      setTempSelected([course]);
-    }
-  };
-
-  const handleConfirm = () => {
-    onSelect(tempSelected);
-    onClose();
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="flex min-h-screen items-end justify-center px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" onClick={onClose} />
-
-        <div className="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-2xl sm:w-full">
-          <div className="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-medium text-gray-900">Select Courses</h3>
-              <button
-                type="button"
-                onClick={onClose}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                ×
-              </button>
-            </div>
-
-            {/* Search */}
-            <div className="mb-4">
-              <div className="relative">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => handleSearch(e.target.value)}
-                  placeholder="Search courses..."
-                  className="block w-full pl-12 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
-                />
-                <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
-              </div>
-            </div>
-
-            {/* Selected Courses */}
-            {tempSelected.length > 0 && (
-              <div className="mb-4 p-3 bg-blue-50 rounded-md">
-                <h4 className="text-sm font-medium text-blue-900 mb-2">
-                  Selected ({tempSelected.length}):
-                </h4>
-                <div className="flex flex-wrap gap-2">
-                  {tempSelected.map((course) => (
-                    <span
-                      key={course.courseId}
-                      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
-                    >
-                      {course.department} {course.courseNumber}
-                      <button
-                        type="button"
-                        onClick={() => toggleCourse(course)}
-                        className="ml-1 inline-flex items-center justify-center w-4 h-4 text-blue-600 hover:text-blue-800"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Search Results */}
-            <div className="max-h-64 overflow-y-auto">
-              {isSearching ? (
-                <div className="text-center py-4 text-gray-500">Searching...</div>
-              ) : searchResults.length > 0 ? (
-                <div className="space-y-2">
-                  {searchResults.map((course) => {
-                    const isSelected = tempSelected.some(c => c.courseId === course.courseId);
-                    return (
-                      <button
-                        key={course.courseId}
-                        type="button"
-                        onClick={() => toggleCourse(course)}
-                        className={`w-full text-left p-3 rounded-md border transition-colors ${isSelected
-                            ? 'bg-blue-50 border-blue-200'
-                            : 'bg-white border-gray-200 hover:bg-gray-50'
-                          }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <div className="font-medium">
-                              {course.department} {course.courseNumber}
-                            </div>
-                            <div className="text-sm text-gray-600">{course.courseName}</div>
-                          </div>
-                          <div className="text-sm text-gray-500">
-                            {course.credits} credits
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : searchQuery.length >= 2 ? (
-                <div className="text-center py-4 text-gray-500">No courses found</div>
-              ) : (
-                <div className="text-center py-4 text-gray-500">
-                  Type at least 2 characters to search
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-            <button
-              type="button"
-              onClick={handleConfirm}
-              className="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm"
-            >
-              Confirm Selection
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
 
 interface RuleComponentProps {
   rule: ProgramRequirementRule;
@@ -231,17 +63,71 @@ interface RuleComponentProps {
 }
 
 const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove, onDuplicate }) => {
-  const [showCourseModal, setShowCourseModal] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<CourseSelection[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
 
   const updateRule = (updates: Partial<ProgramRequirementRule>) => {
     onChange({ ...rule, ...updates });
   };
 
-  const handleCourseSelection = (courses: CourseSelection[]) => {
+  const handleSearch = async (query: string) => {
+    console.log('Inline search called with query:', query);
+    setSearchQuery(query);
+    if (query.trim().length < 2) {
+      setSearchResults([]);
+      console.log('Query too short, clearing results');
+      return;
+    }
+
+    setIsSearching(true);
+    console.log('Starting inline search...');
+    try {
+      const results = await searchCourses(query);
+      console.log('Inline search completed, setting results:', results.length, 'courses');
+      setSearchResults(results);
+    } catch (error) {
+      console.error('Error searching courses:', error);
+    } finally {
+      setIsSearching(false);
+      console.log('Inline search finished');
+    }
+  };
+
+  const addCourse = (course: CourseSelection) => {
+    const currentCourses = rule.type === 'specific_courses'
+      ? rule.courses || []
+      : rule.courseOptions || [];
+
+    // Check if course is already added
+    if (currentCourses.some(c => c.courseId === course.courseId)) {
+      return;
+    }
+
+    const updatedCourses = [...currentCourses, course];
+
     if (rule.type === 'specific_courses') {
-      updateRule({ courses });
+      updateRule({ courses: updatedCourses });
     } else if (rule.type === 'choose_from_list') {
-      updateRule({ courseOptions: courses });
+      updateRule({ courseOptions: updatedCourses });
+    }
+
+    // Clear search after adding
+    setSearchQuery('');
+    setSearchResults([]);
+  };
+
+  const removeCourse = (courseId: string) => {
+    const currentCourses = rule.type === 'specific_courses'
+      ? rule.courses || []
+      : rule.courseOptions || [];
+
+    const updatedCourses = currentCourses.filter(c => c.courseId !== courseId);
+
+    if (rule.type === 'specific_courses') {
+      updateRule({ courses: updatedCourses });
+    } else if (rule.type === 'choose_from_list') {
+      updateRule({ courseOptions: updatedCourses });
     }
   };
 
@@ -254,28 +140,94 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Required Courses
               </label>
-              <button
-                type="button"
-                onClick={() => setShowCourseModal(true)}
-                className="flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50"
-              >
-                <BookOpen className="w-4 h-4 mr-2" />
-                {rule.courses && rule.courses.length > 0
-                  ? `${rule.courses.length} courses selected`
-                  : 'Select courses'
-                }
-              </button>
 
+              {/* Inline Course Search */}
+              <div className="border border-gray-300 rounded-lg p-4 bg-gray-50">
+                <div className="relative mb-3">
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => handleSearch(e.target.value)}
+                    placeholder="Search for courses to add..."
+                    className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+                  />
+                  <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
+                </div>
+
+                {/* Search Results */}
+                {searchQuery.length >= 2 && (
+                  <div className="max-h-48 overflow-y-auto mb-3">
+                    {isSearching ? (
+                      <div className="flex items-center justify-center py-4">
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+                        <span className="ml-2 text-sm text-gray-600">Searching...</span>
+                      </div>
+                    ) : searchResults.length > 0 ? (
+                      <div className="space-y-2">
+                        {searchResults.map((course) => (
+                          <button
+                            key={course.courseId}
+                            type="button"
+                            onClick={() => addCourse(course)}
+                            className="w-full text-left p-3 bg-white border border-gray-200 rounded-md hover:bg-gray-50 hover:border-gray-300 transition-colors"
+                          >
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <div className="font-medium text-sm text-gray-900">
+                                  {course.department} {course.courseNumber}
+                                </div>
+                                <div className="text-xs text-gray-600 truncate">{course.courseName}</div>
+                              </div>
+                              <div className="text-xs text-gray-500">
+                                {course.credits} credits
+                              </div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-4 text-sm text-gray-500">
+                        No courses found
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {searchQuery.length > 0 && searchQuery.length < 2 && (
+                  <div className="text-center py-2 text-xs text-gray-500">
+                    Type at least 2 characters to search
+                  </div>
+                )}
+              </div>
+
+              {/* Selected Courses */}
               {rule.courses && rule.courses.length > 0 && (
-                <div className="mt-3 space-y-2">
-                  {rule.courses.map((course, index) => (
-                    <div key={course.courseId} className="flex items-center justify-between p-2 bg-gray-50 rounded">
-                      <span className="text-sm">
-                        {course.department} {course.courseNumber}: {course.courseName}
-                      </span>
-                      <span className="text-xs text-gray-500">{course.credits} credits</span>
-                    </div>
-                  ))}
+                <div className="mt-3">
+                  <div className="text-sm font-medium text-gray-700 mb-2">
+                    Selected Courses ({rule.courses.length})
+                  </div>
+                  <div className="space-y-2">
+                    {rule.courses.map((course) => (
+                      <div key={course.courseId} className="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-md">
+                        <div>
+                          <div className="font-medium text-sm text-gray-900">
+                            {course.department} {course.courseNumber}
+                          </div>
+                          <div className="text-xs text-gray-600">{course.courseName}</div>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <span className="text-xs text-gray-500">{course.credits} credits</span>
+                          <button
+                            type="button"
+                            onClick={() => removeCourse(course.courseId)}
+                            className="text-red-600 hover:text-red-800 p-1"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -304,28 +256,94 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Course Options
               </label>
-              <button
-                type="button"
-                onClick={() => setShowCourseModal(true)}
-                className="flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50"
-              >
-                <BookOpen className="w-4 h-4 mr-2" />
-                {rule.courseOptions && rule.courseOptions.length > 0
-                  ? `${rule.courseOptions.length} options available`
-                  : 'Select course options'
-                }
-              </button>
 
+              {/* Inline Course Search */}
+              <div className="border border-gray-300 rounded-lg p-4 bg-gray-50">
+                <div className="relative mb-3">
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => handleSearch(e.target.value)}
+                    placeholder="Search for course options to add..."
+                    className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+                  />
+                  <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
+                </div>
+
+                {/* Search Results */}
+                {searchQuery.length >= 2 && (
+                  <div className="max-h-48 overflow-y-auto mb-3">
+                    {isSearching ? (
+                      <div className="flex items-center justify-center py-4">
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+                        <span className="ml-2 text-sm text-gray-600">Searching...</span>
+                      </div>
+                    ) : searchResults.length > 0 ? (
+                      <div className="space-y-2">
+                        {searchResults.map((course) => (
+                          <button
+                            key={course.courseId}
+                            type="button"
+                            onClick={() => addCourse(course)}
+                            className="w-full text-left p-3 bg-white border border-gray-200 rounded-md hover:bg-gray-50 hover:border-gray-300 transition-colors"
+                          >
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <div className="font-medium text-sm text-gray-900">
+                                  {course.department} {course.courseNumber}
+                                </div>
+                                <div className="text-xs text-gray-600 truncate">{course.courseName}</div>
+                              </div>
+                              <div className="text-xs text-gray-500">
+                                {course.credits} credits
+                              </div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-4 text-sm text-gray-500">
+                        No courses found
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {searchQuery.length > 0 && searchQuery.length < 2 && (
+                  <div className="text-center py-2 text-xs text-gray-500">
+                    Type at least 2 characters to search
+                  </div>
+                )}
+              </div>
+
+              {/* Selected Course Options */}
               {rule.courseOptions && rule.courseOptions.length > 0 && (
-                <div className="mt-3 space-y-2">
-                  {rule.courseOptions.map((course) => (
-                    <div key={course.courseId} className="flex items-center justify-between p-2 bg-gray-50 rounded">
-                      <span className="text-sm">
-                        {course.department} {course.courseNumber}: {course.courseName}
-                      </span>
-                      <span className="text-xs text-gray-500">{course.credits} credits</span>
-                    </div>
-                  ))}
+                <div className="mt-3">
+                  <div className="text-sm font-medium text-gray-700 mb-2">
+                    Course Options ({rule.courseOptions.length})
+                  </div>
+                  <div className="space-y-2">
+                    {rule.courseOptions.map((course) => (
+                      <div key={course.courseId} className="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-md">
+                        <div>
+                          <div className="font-medium text-sm text-gray-900">
+                            {course.department} {course.courseNumber}
+                          </div>
+                          <div className="text-xs text-gray-600">{course.courseName}</div>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <span className="text-xs text-gray-500">{course.credits} credits</span>
+                          <button
+                            type="button"
+                            onClick={() => removeCourse(course.courseId)}
+                            className="text-red-600 hover:text-red-800 p-1"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -490,13 +508,6 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
         </div>
       </div>
 
-      <CourseSelectionModal
-        isOpen={showCourseModal}
-        onClose={() => setShowCourseModal(false)}
-        onSelect={handleCourseSelection}
-        selectedCourses={rule.type === 'specific_courses' ? (rule.courses || []) : (rule.courseOptions || [])}
-        multiple={true}
-      />
     </div>
   );
 };
