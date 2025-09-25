@@ -42,20 +42,81 @@ interface ProgramRequirementNodeComponentProps {
 }
 
 
-// Course search using the API
+// Enhanced search function for better department + course number matching
+const searchCourse = (course: AdminCourse, query: string): { matches: boolean; score: number } => {
+  if (!query) return { matches: true, score: 0 };
+
+  const queryLower = query.toLowerCase().trim();
+  const department = course.department.toLowerCase();
+  const courseNumber = course.courseNumber;
+  const courseName = course.courseName.toLowerCase();
+
+  // Check for exact department + course number match (e.g., "COMP 210", "comp210", "COMP210")
+  const deptCoursePattern = /^([a-zA-Z]+)\s*(\d+[a-zA-Z]*)\s*$/;
+  const match = queryLower.match(deptCoursePattern);
+
+  if (match) {
+    const [, queryDept, queryCourseNum] = match;
+    // Exact match for department + course number
+    if (department === queryDept && courseNumber.toLowerCase() === queryCourseNum.toLowerCase()) {
+      return { matches: true, score: 100 }; // Highest priority
+    }
+
+    // Partial match for department + course number
+    if (department.includes(queryDept) && courseNumber.toLowerCase().includes(queryCourseNum.toLowerCase())) {
+      return { matches: true, score: 80 };
+    }
+  }
+
+  // Exact department match
+  if (department === queryLower) {
+    return { matches: true, score: 70 };
+  }
+
+  // Exact course number match
+  if (courseNumber.toLowerCase() === queryLower) {
+    return { matches: true, score: 65 };
+  }
+
+  // Partial department match
+  if (department.includes(queryLower)) {
+    return { matches: true, score: 60 };
+  }
+
+  // Partial course number match
+  if (courseNumber.toLowerCase().includes(queryLower)) {
+    return { matches: true, score: 55 };
+  }
+
+  // Course name match (full or partial)
+  if (courseName.includes(queryLower)) {
+    return { matches: true, score: 50 };
+  }
+
+  return { matches: false, score: 0 };
+};
+
+// Course search using the API with enhanced search
 const searchCourses = async (query: string): Promise<CourseReference[]> => {
   try {
     const courses = await adminCourseApi.getAll({
       is_active: true,
     });
 
-    const filteredCourses = courses.filter((course: AdminCourse) =>
-      course.department.toLowerCase().includes(query.toLowerCase()) ||
-      course.courseNumber.toLowerCase().includes(query.toLowerCase()) ||
-      course.courseName.toLowerCase().includes(query.toLowerCase())
-    );
+    // Apply enhanced search and scoring
+    const searchResults = courses
+      .map((course: AdminCourse) => {
+        const searchResult = searchCourse(course, query);
+        return {
+          course,
+          ...searchResult
+        };
+      })
+      .filter(result => result.matches)
+      .sort((a, b) => b.score - a.score) // Sort by score descending
+      .map(result => result.course);
 
-    return filteredCourses.map((course: AdminCourse) => ({
+    return searchResults.map((course: AdminCourse) => ({
       id: course.id!.toString(),
       department: course.department,
       number: course.courseNumber,
@@ -215,7 +276,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
               ) : (
                 <CourseSearch
                   onSelect={(course) => handleUpdateNode({ course })}
-                  placeholder="Search and select a course..."
+                  placeholder="Search courses by name, code, department, or exact course (e.g., 'COMP 210')..."
                 />
               )}
             </div>
