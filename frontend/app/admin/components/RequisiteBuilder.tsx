@@ -11,6 +11,7 @@ import {
 } from '../../../lib/utils/requisites';
 import { adminCourseApi } from '../../../lib/admin-api';
 import { Search, Plus, Trash2, Copy, Eye, EyeOff } from 'lucide-react';
+import RequisiteSimpleTree from '../../components/RequisiteSimpleTree';
 
 interface RequisiteBuilderProps {
   rules: RequisiteRule[];
@@ -397,6 +398,8 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
 };
 
 const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, error }) => {
+  const [showTextView, setShowTextView] = useState<Record<string, boolean>>({});
+
   const addRule = (type: RequisiteType) => {
     const newRule: RequisiteRule = {
       id: generateNodeId(),
@@ -541,12 +544,33 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
 
           {/* Live Preview */}
           <div className="mt-6 p-4 bg-gray-50 rounded-md border">
-            <div className="flex items-center gap-2 mb-2">
-              <Eye className="w-4 h-4 text-gray-600" />
-              <span className="text-sm font-medium text-gray-700">Preview:</span>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <Eye className="w-4 h-4 text-gray-600" />
+                <span className="text-sm font-medium text-gray-700">Preview:</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTextView(prev => ({
+                  ...prev,
+                  [rule.id]: !prev[rule.id]
+                }))}
+                className="text-xs text-gray-500 hover:text-gray-700 font-medium"
+              >
+                {showTextView[rule.id] ? 'Show tree' : 'Show text'}
+              </button>
             </div>
-            <div className="text-sm text-gray-900 font-mono bg-white p-3 rounded border">
-              {requisiteTreeToText(rule.expression) || 'No requirements defined'}
+            <div className="bg-white p-3 rounded border min-h-[3rem]">
+              {showTextView[rule.id] ? (
+                <div className="text-sm text-gray-900 font-mono">
+                  {requisiteTreeToText(rule.expression) || 'No requirements defined'}
+                </div>
+              ) : (
+                <RequisiteSimpleTree
+                  node={rule.expression}
+                  compact={true}
+                />
+              )}
             </div>
           </div>
         </div>

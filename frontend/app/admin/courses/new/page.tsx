@@ -8,6 +8,7 @@ import type { CourseFormData } from '../../../../types/admin';
 import { COMMON_CREDIT_VALUES } from '../../../../lib/constants/admin';
 import { courseFormSchema, validateCourseForm } from '../../../../lib/validation/course';
 import { requisiteTreeToText } from '../../../../lib/utils/requisites';
+import RequisiteTreeDisplay from '../../../components/RequisiteTreeDisplay';
 import { adminCourseApi } from '../../../../lib/admin-api';
 import GenEdSelector from '../../components/GenEdSelector';
 import RequisiteBuilder from '../../components/RequisiteBuilder';
@@ -150,11 +151,17 @@ export default function NewCoursePage() {
         {formData.requisites && formData.requisites.length > 0 && (
           <div>
             <span className="text-sm font-medium text-gray-500">Requisites:</span>
-            <div className="mt-1 space-y-1">
+            <div className="mt-3 space-y-3">
               {formData.requisites.map((rule) => (
-                <div key={rule.id} className="text-sm text-gray-700">
-                  <span className="font-medium capitalize">{rule.requisiteType.replace('_', ' ')}:</span>
-                  <span className="ml-1 font-mono">{requisiteTreeToText(rule.expression) || 'No requirements defined'}</span>
+                <div key={rule.id} className="border border-gray-200 rounded-lg p-3">
+                  <div className="flex items-center mb-2">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 capitalize">
+                      {rule.requisiteType.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <div className="bg-gray-50 rounded p-2">
+                    <RequisiteTreeDisplay node={rule.expression} />
+                  </div>
                 </div>
               ))}
             </div>

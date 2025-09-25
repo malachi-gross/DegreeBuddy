@@ -9,6 +9,7 @@ import type { CourseFormData } from '../../../../../types/admin';
 import { COMMON_CREDIT_VALUES } from '../../../../../lib/constants/admin';
 import { courseFormSchema } from '../../../../../lib/validation/course';
 import { requisiteTreeToText } from '../../../../../lib/utils/requisites';
+import RequisiteTreeDisplay from '../../../../components/RequisiteTreeDisplay';
 import { adminCourseApi } from '../../../../../lib/admin-api';
 import GenEdSelector from '../../../components/GenEdSelector';
 import RequisiteBuilder from '../../../components/RequisiteBuilder';
@@ -210,14 +211,20 @@ export default function EditCoursePage() {
             {watchedData.requisites && watchedData.requisites.length > 0 && (
               <div>
                 <span className="font-medium">Prerequisites:</span>
-                <p className="text-gray-600 mt-1">
-                  {watchedData.requisites.map((rule, index) => (
-                    <span key={rule.id}>
-                      {rule.requisiteType}: {requisiteTreeToText(rule.expression)}
-                      {index < watchedData.requisites.length - 1 && '; '}
-                    </span>
+                <div className="mt-3 space-y-4">
+                  {watchedData.requisites.map((rule) => (
+                    <div key={rule.id} className="border border-gray-200 rounded-lg p-3">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                          {rule.requisiteType.charAt(0).toUpperCase() + rule.requisiteType.slice(1)}
+                        </span>
+                      </div>
+                      <div className="bg-gray-50 rounded p-3">
+                        <RequisiteTreeDisplay node={rule.expression} />
+                      </div>
+                    </div>
                   ))}
-                </p>
+                </div>
               </div>
             )}
           </div>

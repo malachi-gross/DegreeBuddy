@@ -1,9 +1,11 @@
 'use client';
 
+import React from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { adminCourseApi } from '../../../../../lib/admin-api';
 import { requisiteTreeToText } from '../../../../../lib/utils/requisites';
+import RequisiteTreeDisplay from '../../../../components/RequisiteTreeDisplay';
 import { ArrowLeft, Edit, AlertCircle, Loader2, BookOpen, GraduationCap, Clock, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
 
@@ -11,6 +13,7 @@ export default function ViewCoursePage() {
   const router = useRouter();
   const params = useParams();
   const courseId = decodeURIComponent(params.courseId as string);
+  const [showTextView, setShowTextView] = React.useState<Record<string, boolean>>({});
 
   // Fetch course data
   const { data: course, isLoading, error } = useQuery({
@@ -170,16 +173,31 @@ export default function ViewCoursePage() {
       {course.requisites && course.requisites.length > 0 && (
         <div className="bg-white rounded-lg shadow-sm border p-6 mb-8">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Prerequisites</h3>
-          <div className="space-y-3">
+          <div className="space-y-6">
             {course.requisites.map((rule) => (
               <div key={rule.id} className="border border-gray-200 rounded-lg p-4">
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-4">
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                     {rule.requisiteType.charAt(0).toUpperCase() + rule.requisiteType.slice(1)}
                   </span>
+                  <button
+                    onClick={() => setShowTextView(prev => ({
+                      ...prev,
+                      [rule.id]: !prev[rule.id]
+                    }))}
+                    className="text-xs text-gray-500 hover:text-gray-700 font-medium"
+                  >
+                    {showTextView[rule.id] ? 'Show as tree' : 'Show as text'}
+                  </button>
                 </div>
-                <div className="text-gray-700">
-                  {requisiteTreeToText(rule.expression)}
+                <div className="bg-gray-50 rounded-lg p-4">
+                  {showTextView[rule.id] ? (
+                    <div className="text-gray-700 font-mono text-sm whitespace-pre-wrap">
+                      {requisiteTreeToText(rule.expression)}
+                    </div>
+                  ) : (
+                    <RequisiteTreeDisplay node={rule.expression} />
+                  )}
                 </div>
               </div>
             ))}
