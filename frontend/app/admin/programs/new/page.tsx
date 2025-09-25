@@ -468,20 +468,6 @@ export default function NewProgramPage() {
 
                       {isExpanded && (
                         <div className="p-4">
-                          <div className="space-y-4 mb-6">
-                            <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">
-                                Section Title
-                              </label>
-                              <input
-                                type="text"
-                                value={section.title}
-                                onChange={(e) => updateSection(index, { ...section, title: e.target.value })}
-                                className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
-                              />
-                            </div>
-                          </div>
-
                           <ProgramRequirementBuilder
                             requirements={section.requirements}
                             onChange={(requirements) => updateSection(index, { ...section, requirements })}
