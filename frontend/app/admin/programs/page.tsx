@@ -477,10 +477,6 @@ export default function ProgramsManagementPage() {
                     <span className="text-gray-500">Credits:</span>
                     <div className="font-medium">{program.totalCreditsRequired}</div>
                   </div>
-                  <div>
-                    <span className="text-gray-500">Sections:</span>
-                    <div className="font-medium">{program.requirements.length}</div>
-                  </div>
                 </div>
 
                 <div className="flex items-center justify-between text-sm text-gray-500 mb-4">

@@ -248,8 +248,8 @@ export default function EditCoursePage() {
               type="button"
               onClick={() => setIsPreviewMode(!isPreviewMode)}
               className={`flex items-center px-4 py-2 text-sm font-medium rounded-md border transition-colors ${isPreviewMode
-                  ? 'bg-blue-50 text-blue-700 border-blue-300'
-                  : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                ? 'bg-blue-50 text-blue-700 border-blue-300'
+                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
                 }`}
             >
               {isPreviewMode ? <EyeOff className="w-4 h-4 mr-2" /> : <Eye className="w-4 h-4 mr-2" />}
@@ -262,177 +262,177 @@ export default function EditCoursePage() {
       <div className={`grid grid-cols-1 gap-8 ${isPreviewMode ? 'lg:grid-cols-5' : 'lg:grid-cols-3'}`}>
         {/* Form */}
         <div className={`${isPreviewMode ? 'lg:col-span-3' : 'lg:col-span-3'}`}>
-        <form onSubmit={handleSubmit(onSubmit as any)} className="space-y-8">
-          {/* Basic Information */}
-          <div className="bg-white rounded-lg shadow-sm border p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-6">Basic Information</h2>
+          <form onSubmit={handleSubmit(onSubmit as any)} className="space-y-8">
+            {/* Basic Information */}
+            <div className="bg-white rounded-lg shadow-sm border p-6">
+              <h2 className="text-lg font-semibold text-gray-900 mb-6">Basic Information</h2>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Department */}
-              <div>
-                <label htmlFor="department" className="block text-sm font-medium text-gray-700 mb-2">
-                  Department <span className="text-red-500">*</span>
-                </label>
-                <Controller
-                  name="department"
-                  control={control}
-                  render={({ field }) => (
-                    <DepartmentAutocomplete
-                      value={field.value}
-                      onChange={field.onChange}
-                      error={errors.department?.message}
-                    />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Department */}
+                <div>
+                  <label htmlFor="department" className="block text-sm font-medium text-gray-700 mb-2">
+                    Department <span className="text-red-500">*</span>
+                  </label>
+                  <Controller
+                    name="department"
+                    control={control}
+                    render={({ field }) => (
+                      <DepartmentAutocomplete
+                        value={field.value}
+                        onChange={field.onChange}
+                        error={errors.department?.message}
+                      />
+                    )}
+                  />
+                </div>
+
+                {/* Course Number */}
+                <div>
+                  <label htmlFor="courseNumber" className="block text-sm font-medium text-gray-700 mb-2">
+                    Course Number <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    {...register('courseNumber')}
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    placeholder="e.g., 110, 232A, 550L"
+                  />
+                  {errors.courseNumber && (
+                    <p className="mt-1 text-sm text-red-600">{errors.courseNumber.message}</p>
                   )}
-                />
+                </div>
               </div>
 
-              {/* Course Number */}
-              <div>
-                <label htmlFor="courseNumber" className="block text-sm font-medium text-gray-700 mb-2">
-                  Course Number <span className="text-red-500">*</span>
+              {/* Course Name */}
+              <div className="mt-6">
+                <label htmlFor="courseName" className="block text-sm font-medium text-gray-700 mb-2">
+                  Course Name <span className="text-red-500">*</span>
                 </label>
                 <input
-                  {...register('courseNumber')}
+                  {...register('courseName')}
                   className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                  placeholder="e.g., 110, 232A, 550L"
+                  placeholder="e.g., Introduction to Computer Science"
                 />
-                {errors.courseNumber && (
-                  <p className="mt-1 text-sm text-red-600">{errors.courseNumber.message}</p>
+                {errors.courseName && (
+                  <p className="mt-1 text-sm text-red-600">{errors.courseName.message}</p>
                 )}
               </div>
-            </div>
 
-            {/* Course Name */}
-            <div className="mt-6">
-              <label htmlFor="courseName" className="block text-sm font-medium text-gray-700 mb-2">
-                Course Name <span className="text-red-500">*</span>
-              </label>
-              <input
-                {...register('courseName')}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                placeholder="e.g., Introduction to Computer Science"
-              />
-              {errors.courseName && (
-                <p className="mt-1 text-sm text-red-600">{errors.courseName.message}</p>
-              )}
-            </div>
-
-            {/* Course Description */}
-            <div className="mt-6">
-              <label htmlFor="courseDescription" className="block text-sm font-medium text-gray-700 mb-2">
-                Course Description
-              </label>
-              <textarea
-                {...register('courseDescription')}
-                rows={4}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                placeholder="Detailed description of the course content, objectives, and learning outcomes..."
-              />
-              {errors.courseDescription && (
-                <p className="mt-1 text-sm text-red-600">{errors.courseDescription.message}</p>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-              {/* Credits */}
-              <div>
-                <label htmlFor="credits" className="block text-sm font-medium text-gray-700 mb-2">
-                  Credits <span className="text-red-500">*</span>
+              {/* Course Description */}
+              <div className="mt-6">
+                <label htmlFor="courseDescription" className="block text-sm font-medium text-gray-700 mb-2">
+                  Course Description
                 </label>
-                <select
-                  {...register('credits', { valueAsNumber: true })}
+                <textarea
+                  {...register('courseDescription')}
+                  rows={4}
                   className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                >
-                  {COMMON_CREDIT_VALUES.map(credit => (
-                    <option key={credit} value={credit}>
-                      {credit} {credit === 1 ? 'Credit' : 'Credits'}
-                    </option>
-                  ))}
-                </select>
-                {errors.credits && (
-                  <p className="mt-1 text-sm text-red-600">{errors.credits.message}</p>
+                  placeholder="Detailed description of the course content, objectives, and learning outcomes..."
+                />
+                {errors.courseDescription && (
+                  <p className="mt-1 text-sm text-red-600">{errors.courseDescription.message}</p>
                 )}
               </div>
 
-              {/* Grading Status */}
-              <div>
-                <label htmlFor="gradingStatus" className="block text-sm font-medium text-gray-700 mb-2">
-                  Grading Status <span className="text-red-500">*</span>
-                </label>
-                <select
-                  {...register('gradingStatus')}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                >
-                  <option value="Letter Grade">Letter Grade</option>
-                  <option value="Pass/Fail">Pass/Fail</option>
-                </select>
-                {errors.gradingStatus && (
-                  <p className="mt-1 text-sm text-red-600">{errors.gradingStatus.message}</p>
-                )}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                {/* Credits */}
+                <div>
+                  <label htmlFor="credits" className="block text-sm font-medium text-gray-700 mb-2">
+                    Credits <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    {...register('credits', { valueAsNumber: true })}
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                  >
+                    {COMMON_CREDIT_VALUES.map(credit => (
+                      <option key={credit} value={credit}>
+                        {credit} {credit === 1 ? 'Credit' : 'Credits'}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.credits && (
+                    <p className="mt-1 text-sm text-red-600">{errors.credits.message}</p>
+                  )}
+                </div>
+
+                {/* Grading Status */}
+                <div>
+                  <label htmlFor="gradingStatus" className="block text-sm font-medium text-gray-700 mb-2">
+                    Grading Status <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    {...register('gradingStatus')}
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                  >
+                    <option value="Letter Grade">Letter Grade</option>
+                    <option value="Pass/Fail">Pass/Fail</option>
+                  </select>
+                  {errors.gradingStatus && (
+                    <p className="mt-1 text-sm text-red-600">{errors.gradingStatus.message}</p>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* General Education Requirements */}
-          <div className="bg-white rounded-lg shadow-sm border p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-6">General Education Requirements</h2>
-            <Controller
-              name="genEdFulfillments"
-              control={control}
-              render={({ field }) => (
-                <GenEdSelector
-                  selectedFulfillments={field.value}
-                  onChange={field.onChange}
-                  error={errors.genEdFulfillments?.message}
-                />
-              )}
-            />
-          </div>
+            {/* General Education Requirements */}
+            <div className="bg-white rounded-lg shadow-sm border p-6">
+              <h2 className="text-lg font-semibold text-gray-900 mb-6">General Education Requirements</h2>
+              <Controller
+                name="genEdFulfillments"
+                control={control}
+                render={({ field }) => (
+                  <GenEdSelector
+                    selectedFulfillments={field.value}
+                    onChange={field.onChange}
+                    error={errors.genEdFulfillments?.message}
+                  />
+                )}
+              />
+            </div>
 
-          {/* Prerequisites */}
-          <div className="bg-white rounded-lg shadow-sm border p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-6">Prerequisites</h2>
-            <Controller
-              name="requisites"
-              control={control}
-              render={({ field }) => (
-                <RequisiteBuilder
-                  rules={field.value}
-                  onChange={field.onChange}
-                  error={errors.requisites?.message}
-                />
-              )}
-            />
-          </div>
+            {/* Prerequisites */}
+            <div className="bg-white rounded-lg shadow-sm border p-6">
+              <h2 className="text-lg font-semibold text-gray-900 mb-6">Prerequisites</h2>
+              <Controller
+                name="requisites"
+                control={control}
+                render={({ field }) => (
+                  <RequisiteBuilder
+                    rules={field.value}
+                    onChange={field.onChange}
+                    error={errors.requisites?.message}
+                  />
+                )}
+              />
+            </div>
 
-          {/* Submit Buttons */}
-          <div className="flex items-center justify-end space-x-4 pt-6">
-            <button
-              type="button"
-              onClick={handleCancel}
-              className="px-6 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!isValid || isSubmitting}
-              className="flex items-center px-6 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Updating...
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4 mr-2" />
-                  Update Course
-                </>
-              )}
-            </button>
-          </div>
-        </form>
+            {/* Submit Buttons */}
+            <div className="flex items-center justify-end space-x-4 pt-6">
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="px-6 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!isValid || isSubmitting}
+                className="flex items-center px-6 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Updating...
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4 mr-2" />
+                    Update Course
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
         </div>
 
         {/* Preview Panel */}
