@@ -35,9 +35,8 @@ export default function CoursesPage() {
           <div className="space-y-1">
             <button
               onClick={() => setSelectedDept('')}
-              className={`w-full text-left px-3 py-2 rounded hover:bg-gray-100 ${
-                !selectedDept ? 'bg-blue-50 text-blue-700' : 'text-gray-700'
-              }`}
+              className={`w-full text-left px-3 py-2 rounded hover:bg-gray-100 ${!selectedDept ? 'bg-blue-50 text-blue-700' : 'text-gray-700'
+                }`}
             >
               All Departments
             </button>
@@ -45,11 +44,10 @@ export default function CoursesPage() {
               <button
                 key={dept.code}
                 onClick={() => setSelectedDept(dept.code)}
-                className={`w-full text-left px-3 py-2 rounded hover:bg-gray-100 ${
-                  selectedDept === dept.code
-                    ? 'bg-blue-50 text-blue-700'
-                    : 'text-gray-700'
-                }`}
+                className={`w-full text-left px-3 py-2 rounded hover:bg-gray-100 ${selectedDept === dept.code
+                  ? 'bg-blue-50 text-blue-700'
+                  : 'text-gray-700'
+                  }`}
               >
                 {dept.code} ({dept.course_count})
               </button>
@@ -60,12 +58,12 @@ export default function CoursesPage() {
         <div className="lg:col-span-3">
           {!selectedDept ? (
             <div>
-              <h2 className="text-xl font-semibold mb-4">Search Courses</h2>
+              <h2 className="text-xl font-semibold mb-4 text-gray-800">Search Courses</h2>
               <CourseSearch />
             </div>
           ) : (
             <div>
-              <h2 className="text-xl font-semibold mb-4">
+              <h2 className="text-xl font-semibold mb-4 text-gray-800">
                 {selectedDept} Courses
               </h2>
               {coursesLoading ? (

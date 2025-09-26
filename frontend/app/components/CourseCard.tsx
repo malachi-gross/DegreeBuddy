@@ -24,7 +24,7 @@ export function CourseCard({ course }: CourseCardProps) {
           <p className="text-gray-700">{course.name}</p>
         </div>
         {course.credits && (
-          <span className="inline-flex items-center px-2 py-1 text-sm bg-gray-100 rounded">
+          <span className="inline-flex items-center px-2 py-1 text-sm bg-gray-100 rounded text-gray-400">
             <Clock className="w-3 h-3 mr-1" />
             {formatCredits(course.credits)}
           </span>
