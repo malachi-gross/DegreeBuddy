@@ -7,6 +7,11 @@ export interface Course {
   department_code: string;
   gen_ed: string[] | null;
   grading_status: string | null;
+  requisites?: Array<{
+    id: string;
+    requisiteType: string;
+    expression: any;
+  }>;
 }
 
 export interface PrerequisiteGroup {

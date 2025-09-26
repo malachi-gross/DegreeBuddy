@@ -45,6 +45,7 @@ class Course(BaseModel):
     credits: Optional[str]
     description: Optional[str]
     department_code: str
+    requisites: Optional[List[Dict[str, Any]]] = []
 
 class CourseCreate(BaseModel):
     department: str
@@ -264,7 +265,7 @@ def search_courses(q: str, limit: int = 20):
             
             return results if results else []
 
-@app.get("/api/courses/{course_id}", response_model=Course)
+@app.get("/api/courses/{course_id}")
 def get_course(course_id: str):
     with get_db_connection() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -278,7 +279,18 @@ def get_course(course_id: str):
             course = cur.fetchone()
             if not course:
                 raise HTTPException(status_code=404, detail="Course not found")
-            
+
+            # Parse prerequisites JSON
+            import json
+            if course['requisites_note']:
+                try:
+                    prereq_data = json.loads(course['requisites_note'])
+                    course['requisites'] = prereq_data.get('rules', [])
+                except (json.JSONDecodeError, KeyError):
+                    course['requisites'] = []
+            else:
+                course['requisites'] = []
+
             return course
 
 @app.get("/api/courses/{course_id}/prerequisites")

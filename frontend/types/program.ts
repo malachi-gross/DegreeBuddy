@@ -4,8 +4,19 @@ export interface Program {
   name: string;
   program_type: 'major' | 'minor';
   degree_type: string | null;
-  total_hours: number | null;
+  total_credit_hours: number | null;
   url: string | null;
+  requirements?: Array<{
+    id: string;
+    title: string;
+    isRequired: boolean;
+    sectionType: string;
+    requirements: Array<{
+      id: string;
+      name: string;
+      expression: any;
+    }>;
+  }>;
 }
 
 export interface ProgramRequirement {

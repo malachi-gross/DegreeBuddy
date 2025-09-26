@@ -6,8 +6,21 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft, BookOpen, Clock, GraduationCap, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { courseApi } from '@/lib/api';
-import { PrerequisiteTree } from '@/app/components/PrerequisiteTree';
+import RequisiteTreeDisplay from '@/app/components/RequisiteTreeDisplay';
 import { formatCredits } from '@/lib/utils';
+
+const formatRequisiteType = (type: string): string => {
+  switch (type) {
+    case 'prerequisite':
+      return 'Prerequisite';
+    case 'corequisite':
+      return 'Corequisite';
+    case 'pre_or_corequisite':
+      return 'Pre or Corequisite';
+    default:
+      return type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
+  }
+};
 
 export default function CourseDetailPage() {
   const params = useParams();
@@ -18,13 +31,8 @@ export default function CourseDetailPage() {
     queryFn: () => courseApi.getCourse(courseId),
   });
 
-  const { data: prerequisites, isLoading: prereqLoading } = useQuery({
-    queryKey: ['prerequisites', courseId],
-    queryFn: () => courseApi.getPrerequisites(courseId),
-    enabled: !!course,
-  });
 
-  if (courseLoading || prereqLoading) {
+  if (courseLoading) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-8">
         <div className="flex items-center justify-center py-12">
@@ -111,17 +119,30 @@ export default function CourseDetailPage() {
 
         {course.description && (
           <div className="p-6 border-b">
-            <h3 className="text-lg font-semibold mb-2">Description</h3>
+            <h3 className="text-lg font-semibold mb-2 text-gray-800">Description</h3>
             <p className="text-gray-700 whitespace-pre-wrap">
               {course.description}
             </p>
           </div>
         )}
 
-        {prerequisites && (
+        {course.requisites && course.requisites.length > 0 && (
           <div className="p-6">
-            <h3 className="text-lg font-semibold mb-4">Requirements</h3>
-            <PrerequisiteTree prerequisites={prerequisites} />
+            <h3 className="text-lg font-semibold mb-4 text-gray-800">Requirements</h3>
+            <div className="space-y-4">
+              {course.requisites.map((rule) => (
+                <div key={rule.id} className="border border-gray-200 rounded-lg p-4">
+                  <div className="flex items-center mb-3">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                      {formatRequisiteType(rule.requisiteType)}
+                    </span>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-3">
+                    <RequisiteTreeDisplay node={rule.expression} />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
