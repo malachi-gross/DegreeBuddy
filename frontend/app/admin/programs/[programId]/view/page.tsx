@@ -126,7 +126,7 @@ export default function ViewProgramPage() {
               <div className="flex items-center space-x-2">
                 <BookOpen className="w-4 h-4 text-gray-500" />
                 <span className="text-sm text-gray-600">Total Credits:</span>
-                <span className="font-medium">{program.totalCreditsRequired}</span>
+                <span className="font-medium text-gray-700">{program.totalCreditsRequired}</span>
               </div>
               <div className="flex items-center space-x-2">
                 <Clock className="w-4 h-4 text-gray-500" />

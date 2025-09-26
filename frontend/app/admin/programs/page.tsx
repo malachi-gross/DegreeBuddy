@@ -475,7 +475,7 @@ export default function ProgramsManagementPage() {
                 <div className="grid grid-cols-2 gap-4 mb-4 text-sm">
                   <div>
                     <span className="text-gray-500">Credits:</span>
-                    <div className="font-medium">{program.totalCreditsRequired}</div>
+                    <div className="font-medium text-gray-400">{program.totalCreditsRequired}</div>
                   </div>
                 </div>
 

@@ -18,6 +18,7 @@ import { createGroupNode } from '../../../../../lib/utils/program-requirements';
 import { PROGRAM_TYPES, REQUIREMENT_SECTIONS } from '../../../../../lib/constants/admin';
 import { adminProgramApi } from '../../../../../lib/admin-api';
 import ProgramRequirementBuilder from '../../../components/ProgramRequirementBuilder';
+import ProgramRequirementDisplay from '../../../../components/ProgramRequirementDisplay';
 import {
   Save,
   ArrowLeft,
@@ -221,14 +222,10 @@ export default function EditProgramPage() {
   }
 
   const calculateTotalCredits = () => {
-    return formData.requirements.reduce((total, section) => {
-      return total + (section.rules || []).reduce((sectionTotal, rule) => {
-        if (rule.type === 'specific_courses' && rule.courses) {
-          return sectionTotal + rule.courses.reduce((sum, course) => sum + course.credits, 0);
-        }
-        if (rule.type === 'credit_requirement' && rule.minCredits) {
-          return sectionTotal + rule.minCredits;
-        }
+    return formData.requirements.reduce((total: number, section) => {
+      return total + (section.requirements || []).reduce((sectionTotal: number, requirement) => {
+        // For now, return 0 since we don't have direct credit calculation from requirements
+        // This would need to be implemented based on the actual requirement structure
         return sectionTotal;
       }, 0);
     }, 0);
@@ -263,25 +260,21 @@ export default function EditProgramPage() {
         <div className="grid grid-cols-2 gap-4">
           <div>
             <span className="text-sm font-medium text-gray-500">Required Credits:</span>
-            <div className="text-lg">{formData.totalCreditsRequired}</div>
+            <div className="text-lg text-gray-400">{formData.totalCreditsRequired}</div>
           </div>
           <div>
             <span className="text-sm font-medium text-gray-500">Estimated Credits:</span>
-            <div className="text-lg">{calculateTotalCredits()}</div>
+            <div className="text-lg text-gray-400">{calculateTotalCredits()}</div>
           </div>
         </div>
 
         <div>
-          <span className="text-sm font-medium text-gray-500">Sections:</span>
-          <div className="mt-2 space-y-3">
-            {formData.requirements.map((section, index) => (
-              <div key={section.id} className="border rounded-md p-3">
-                <div className="font-medium text-gray-900">{section.title}</div>
-                <div className="text-sm text-gray-600 mt-1">
-                  {section.requirements?.length || 0} requirement(s)
-                </div>
-              </div>
-            ))}
+          <span className="text-sm font-medium text-gray-500">Requirements:</span>
+          <div className="mt-4">
+            <ProgramRequirementDisplay
+              sections={formData.requirements}
+              className="text-sm"
+            />
           </div>
         </div>
       </div>
@@ -324,9 +317,14 @@ export default function EditProgramPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-        {/* Form */}
-        <div className={`${isPreviewMode ? 'lg:col-span-3' : 'lg:col-span-4'}`}>
+      {isPreviewMode ? (
+        /* Preview Mode */
+        <div className="max-w-4xl mx-auto">
+          <ProgramPreview />
+        </div>
+      ) : (
+        /* Edit Mode */
+        <div className="max-w-7xl mx-auto">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
             {/* Basic Information */}
             <div className="bg-white shadow rounded-lg p-6">
@@ -582,17 +580,7 @@ export default function EditProgramPage() {
             </div>
           </form>
         </div>
-
-        {/* Preview Panel */}
-        {isPreviewMode && (
-          <div className="lg:col-span-1">
-            <div className="sticky top-8">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">Program Preview</h3>
-              <ProgramPreview />
-            </div>
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }
