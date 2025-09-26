@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -53,19 +53,6 @@ interface AdminLayoutProps {
 export default function AdminLayout({ children }: AdminLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const pathname = usePathname();
-
-  // Set body background color for overscroll behavior
-  useEffect(() => {
-    // Apply background color to body and html elements
-    document.body.style.backgroundColor = '#f9fafb';
-    document.documentElement.style.backgroundColor = '#f9fafb';
-
-    // Cleanup function to reset on unmount
-    return () => {
-      document.body.style.backgroundColor = '';
-      document.documentElement.style.backgroundColor = '';
-    };
-  }, []);
 
   const isActive = (href: string) => {
     if (href === '/admin') {

@@ -5,6 +5,11 @@
   --foreground: #171717;
 }
 
+/* Set default background color for overscroll behavior */
+html, body {
+  background-color: #f9fafb; /* matches bg-gray-50 */
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
