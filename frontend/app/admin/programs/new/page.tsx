@@ -18,6 +18,7 @@ import { createGroupNode, generateProgramNodeId } from '../../../../lib/utils/pr
 import { PROGRAM_TYPES, REQUIREMENT_SECTIONS } from '../../../../lib/constants/admin';
 import { adminProgramApi } from '../../../../lib/admin-api';
 import ProgramRequirementBuilder from '../../components/ProgramRequirementBuilder';
+import ProgramRequirementDisplay from '../../../components/ProgramRequirementDisplay';
 import {
   Save,
   ArrowLeft,
@@ -221,16 +222,12 @@ export default function NewProgramPage() {
         </div>
 
         <div>
-          <span className="text-sm font-medium text-gray-500">Sections:</span>
-          <div className="mt-2 space-y-3">
-            {formData.requirements.map((section, index) => (
-              <div key={section.id} className="border rounded-md p-3">
-                <div className="font-medium text-gray-900">{section.title}</div>
-                <div className="text-sm text-gray-600 mt-1">
-                  {section.requirements?.length || 0} requirement(s)
-                </div>
-              </div>
-            ))}
+          <span className="text-sm font-medium text-gray-500">Requirements:</span>
+          <div className="mt-4">
+            <ProgramRequirementDisplay
+              sections={formData.requirements}
+              className="text-sm"
+            />
           </div>
         </div>
       </div>
@@ -273,9 +270,14 @@ export default function NewProgramPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-        {/* Form */}
-        <div className={`${isPreviewMode ? 'lg:col-span-3' : 'lg:col-span-4'}`}>
+      {isPreviewMode ? (
+        /* Preview Mode */
+        <div className="max-w-4xl mx-auto">
+          <ProgramPreview />
+        </div>
+      ) : (
+        /* Edit Mode */
+        <div className="max-w-7xl mx-auto">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
             {/* Basic Information */}
             <div className="bg-white shadow rounded-lg p-6">
@@ -531,17 +533,7 @@ export default function NewProgramPage() {
             </div>
           </form>
         </div>
-
-        {/* Preview Panel */}
-        {isPreviewMode && (
-          <div className="lg:col-span-1">
-            <div className="sticky top-8">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">Program Preview</h3>
-              <ProgramPreview />
-            </div>
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }
