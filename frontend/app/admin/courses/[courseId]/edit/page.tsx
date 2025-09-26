@@ -14,7 +14,7 @@ import { adminCourseApi } from '../../../../../lib/admin-api';
 import GenEdSelector from '../../../components/GenEdSelector';
 import RequisiteBuilder from '../../../components/RequisiteBuilder';
 import DepartmentAutocomplete from '../../../components/DepartmentAutocomplete';
-import { Save, ArrowLeft, Eye, AlertCircle, Loader2 } from 'lucide-react';
+import { Save, ArrowLeft, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
 
 export default function EditCoursePage() {
   const router = useRouter();
@@ -139,8 +139,79 @@ export default function EditCoursePage() {
     );
   }
 
+  const CoursePreview = () => (
+    <div className="bg-white rounded-lg shadow-sm border p-6">
+      <div className="space-y-6">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">
+            {watchedData.department && watchedData.courseNumber
+              ? `${watchedData.department} ${watchedData.courseNumber}`
+              : 'Course Code'}
+          </h2>
+          <h3 className="text-lg text-gray-700 mt-1">
+            {watchedData.courseName || 'Course Name'}
+          </h3>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <span className="text-sm font-medium text-gray-500">Credits:</span>
+            <div className="text-lg">{watchedData.credits}</div>
+          </div>
+          <div>
+            <span className="text-sm font-medium text-gray-500">Grading:</span>
+            <div className="text-lg">{watchedData.gradingStatus}</div>
+          </div>
+        </div>
+
+        <div>
+          <span className="text-sm font-medium text-gray-500">Description:</span>
+          <p className="mt-1 text-gray-900">
+            {watchedData.courseDescription || 'No description provided'}
+          </p>
+        </div>
+
+        {watchedData.genEdFulfillments && watchedData.genEdFulfillments.length > 0 && (
+          <div>
+            <span className="text-sm font-medium text-gray-500">General Education:</span>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {watchedData.genEdFulfillments.map((fulfillment) => (
+                <span
+                  key={fulfillment}
+                  className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
+                >
+                  {fulfillment}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {watchedData.requisites && watchedData.requisites.length > 0 && (
+          <div>
+            <span className="text-sm font-medium text-gray-500">Requisites:</span>
+            <div className="mt-3 space-y-3">
+              {watchedData.requisites.map((rule) => (
+                <div key={rule.id} className="border border-gray-200 rounded-lg p-3">
+                  <div className="flex items-center mb-2">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 capitalize">
+                      {rule.requisiteType.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <div className="bg-gray-50 rounded p-2">
+                    <RequisiteTreeDisplay node={rule.expression} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className={`${isPreviewMode ? 'max-w-7xl' : 'max-w-5xl'} mx-auto px-4 sm:px-6 lg:px-8 py-8`}>
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center justify-between">
@@ -163,73 +234,21 @@ export default function EditCoursePage() {
             <button
               type="button"
               onClick={() => setIsPreviewMode(!isPreviewMode)}
-              className={`flex items-center px-4 py-2 rounded-lg border transition-colors ${isPreviewMode
-                  ? 'bg-blue-50 border-blue-200 text-blue-700'
-                  : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+              className={`flex items-center px-4 py-2 text-sm font-medium rounded-md border transition-colors ${isPreviewMode
+                  ? 'bg-blue-50 text-blue-700 border-blue-300'
+                  : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
                 }`}
             >
-              <Eye className="w-4 h-4 mr-2" />
+              {isPreviewMode ? <EyeOff className="w-4 h-4 mr-2" /> : <Eye className="w-4 h-4 mr-2" />}
               {isPreviewMode ? 'Edit Mode' : 'Preview'}
             </button>
           </div>
         </div>
       </div>
 
-      {isPreviewMode ? (
-        <div className="bg-white rounded-lg shadow-sm border p-6">
-          <h2 className="text-xl font-semibold mb-4">Course Preview</h2>
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-lg font-medium">
-                {watchedData.department} {watchedData.courseNumber}: {watchedData.courseName}
-              </h3>
-              <p className="text-gray-600 mt-1">{watchedData.courseDescription}</p>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <span className="font-medium">Credits:</span> {watchedData.credits}
-              </div>
-              <div>
-                <span className="font-medium">Grading:</span> {watchedData.gradingStatus}
-              </div>
-            </div>
-            {watchedData.genEdFulfillments && watchedData.genEdFulfillments.length > 0 && (
-              <div>
-                <span className="font-medium">General Education:</span>
-                <div className="flex flex-wrap gap-2 mt-1">
-                  {watchedData.genEdFulfillments.map((genEd, index) => (
-                    <span
-                      key={index}
-                      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
-                    >
-                      {genEd}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-            {watchedData.requisites && watchedData.requisites.length > 0 && (
-              <div>
-                <span className="font-medium">Prerequisites:</span>
-                <div className="mt-3 space-y-4">
-                  {watchedData.requisites.map((rule) => (
-                    <div key={rule.id} className="border border-gray-200 rounded-lg p-3">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
-                          {rule.requisiteType.charAt(0).toUpperCase() + rule.requisiteType.slice(1)}
-                        </span>
-                      </div>
-                      <div className="bg-gray-50 rounded p-3">
-                        <RequisiteTreeDisplay node={rule.expression} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (
+      <div className={`grid grid-cols-1 gap-8 ${isPreviewMode ? 'lg:grid-cols-5' : 'lg:grid-cols-3'}`}>
+        {/* Form */}
+        <div className={`${isPreviewMode ? 'lg:col-span-3' : 'lg:col-span-3'}`}>
         <form onSubmit={handleSubmit(onSubmit as any)} className="space-y-8">
           {/* Basic Information */}
           <div className="bg-white rounded-lg shadow-sm border p-6">
@@ -401,7 +420,18 @@ export default function EditCoursePage() {
             </button>
           </div>
         </form>
-      )}
+        </div>
+
+        {/* Preview Panel */}
+        {isPreviewMode && (
+          <div className="lg:col-span-2">
+            <div className="sticky top-8">
+              <h3 className="text-lg font-medium text-gray-900 mb-4">Course Preview</h3>
+              <CoursePreview />
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
