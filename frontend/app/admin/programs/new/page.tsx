@@ -103,6 +103,15 @@ export default function NewProgramPage() {
 
   const generateSectionId = () => `section_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
+  const sortSectionsByOrder = (sections: ProgramRequirementSection[]) => {
+    const sectionOrder = ['Gateway Requirements', 'Core Requirements', 'Additional Requirements'];
+    return sections.sort((a, b) => {
+      const orderA = sectionOrder.indexOf(a.sectionType);
+      const orderB = sectionOrder.indexOf(b.sectionType);
+      return orderA - orderB;
+    });
+  };
+
   const addSection = (sectionType: RequirementSectionType) => {
     const newSection: ProgramRequirementSection = {
       id: generateSectionId(),
@@ -112,13 +121,14 @@ export default function NewProgramPage() {
       isRequired: true,
     };
 
-    setValue('requirements', [...formData.requirements, newSection]);
+    const updatedSections = [...formData.requirements, newSection];
+    setValue('requirements', sortSectionsByOrder(updatedSections));
   };
 
   const updateSection = (index: number, updatedSection: ProgramRequirementSection) => {
     const updatedSections = [...formData.requirements];
     updatedSections[index] = updatedSection;
-    setValue('requirements', updatedSections);
+    setValue('requirements', sortSectionsByOrder(updatedSections));
   };
 
   const removeSection = (index: number) => {
@@ -133,9 +143,8 @@ export default function NewProgramPage() {
       id: generateSectionId(),
       title: `${sectionToDuplicate.title} (Copy)`,
     };
-    const updatedSections = [...formData.requirements];
-    updatedSections.splice(index + 1, 0, duplicatedSection);
-    setValue('requirements', updatedSections);
+    const updatedSections = [...formData.requirements, duplicatedSection];
+    setValue('requirements', sortSectionsByOrder(updatedSections));
   };
 
   const toggleSectionExpansion = (sectionId: string) => {
@@ -171,14 +180,10 @@ export default function NewProgramPage() {
   };
 
   const calculateTotalCredits = () => {
-    return formData.requirements.reduce((total, section) => {
-      return total + (section.rules || []).reduce((sectionTotal, rule) => {
-        if (rule.type === 'specific_courses' && rule.courses) {
-          return sectionTotal + rule.courses.reduce((sum, course) => sum + course.credits, 0);
-        }
-        if (rule.type === 'credit_requirement' && rule.minCredits) {
-          return sectionTotal + rule.minCredits;
-        }
+    return formData.requirements.reduce((total: number, section) => {
+      return total + (section.requirements || []).reduce((sectionTotal: number, requirement) => {
+        // For now, return 0 since we don't have direct credit calculation from requirements
+        // This would need to be implemented based on the actual requirement structure
         return sectionTotal;
       }, 0);
     }, 0);
@@ -445,7 +450,7 @@ export default function NewProgramPage() {
                             <span className="font-medium text-gray-900">{section.title}</span>
                           </button>
                           <span className="text-sm text-gray-500">
-                            {section.rules?.length || 0} rule(s)
+                            {section.requirements?.length || 0} requirement(s)
                           </span>
                         </div>
                         <div className="flex items-center space-x-2">
