@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -54,6 +54,19 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const pathname = usePathname();
 
+  // Set body background color for overscroll behavior
+  useEffect(() => {
+    // Apply background color to body and html elements
+    document.body.style.backgroundColor = '#f9fafb';
+    document.documentElement.style.backgroundColor = '#f9fafb';
+
+    // Cleanup function to reset on unmount
+    return () => {
+      document.body.style.backgroundColor = '';
+      document.documentElement.style.backgroundColor = '';
+    };
+  }, []);
+
   const isActive = (href: string) => {
     if (href === '/admin') {
       return pathname === '/admin';
@@ -67,7 +80,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50" style={{ minHeight: '100vh' }}>
+    <div className="min-h-screen bg-gray-50" style={{ minHeight: '100vh', backgroundColor: '#f9fafb' }}>
       {/* Header */}
       <header className="bg-white shadow-sm border-b fixed top-0 left-0 right-0 z-40">
         <div className="flex items-center justify-between px-4 py-4">
