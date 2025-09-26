@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { adminProgramApi } from '../../../../../lib/admin-api';
 import { ArrowLeft, Edit, AlertCircle, Loader2, GraduationCap, Clock, CheckCircle, BookOpen } from 'lucide-react';
 import Link from 'next/link';
+import ProgramRequirementDisplay from '../../../../components/ProgramRequirementDisplay';
 
 export default function ViewProgramPage() {
   const router = useRouter();
@@ -131,8 +132,8 @@ export default function ViewProgramPage() {
                 <Clock className="w-4 h-4 text-gray-500" />
                 <span className="text-sm text-gray-600">Status:</span>
                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${program.isActive
-                    ? 'bg-green-100 text-green-800'
-                    : 'bg-red-100 text-red-800'
+                  ? 'bg-green-100 text-green-800'
+                  : 'bg-red-100 text-red-800'
                   }`}>
                   {program.isActive ? 'Active' : 'Inactive'}
                 </span>
@@ -153,35 +154,10 @@ export default function ViewProgramPage() {
       </div>
 
       {/* Program Requirements */}
-      {program.sections && program.sections.length > 0 && (
+      {program.requirements && program.requirements.length > 0 && (
         <div className="bg-white rounded-lg shadow-sm border p-6 mb-8">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Program Requirements</h3>
-          <div className="space-y-4">
-            {program.sections.map((section, index) => (
-              <div key={section.id} className="border border-gray-200 rounded-lg p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-lg font-medium text-gray-900">{section.title}</h4>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                    {section.sectionType}
-                  </span>
-                </div>
-                <div className="text-sm text-gray-600">
-                  {section.requirements?.length || 0} requirement(s) defined
-                </div>
-                {section.requirements && section.requirements.length > 0 && (
-                  <div className="mt-3 space-y-2">
-                    {section.requirements.map((requirement, reqIndex) => (
-                      <div key={requirement.id} className="bg-gray-50 rounded-md p-3">
-                        <div className="font-medium text-gray-900 text-sm">
-                          {requirement.name}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+          <h3 className="text-lg font-semibold text-gray-900 mb-6">Program Requirements</h3>
+          <ProgramRequirementDisplay sections={program.requirements} />
         </div>
       )}
 

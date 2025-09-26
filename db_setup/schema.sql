@@ -96,8 +96,11 @@ CREATE TABLE programs (
     name TEXT NOT NULL,
     program_type VARCHAR(20) NOT NULL, -- 'major', 'minor''
     degree_type VARCHAR(10), -- 'BA', 'BS', 'BSPH', etc.
-    total_hours INTEGER,
+    description TEXT,
+    total_credit_hours INTEGER,
+    sections JSONB,
     url TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW()
 );

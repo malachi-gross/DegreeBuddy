@@ -161,7 +161,7 @@ export interface AdminProgram {
   degreeType: DegreeType;
   description: string;
   totalCreditsRequired: number;
-  sections: ProgramRequirementSection[];
+  requirements: ProgramRequirementSection[];
   isActive: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -173,7 +173,7 @@ export interface ProgramFormData {
   degreeType: DegreeType;
   description: string;
   totalCreditsRequired: number;
-  sections: ProgramRequirementSection[];
+  requirements: ProgramRequirementSection[];
 }
 
 // Search and Filtering

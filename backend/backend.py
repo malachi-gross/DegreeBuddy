@@ -1,4 +1,5 @@
 import os
+import json
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import psycopg2
@@ -83,7 +84,7 @@ class ProgramCreate(BaseModel):
     degree_type: Optional[str] = Field(None, pattern=r"^(B\.A\.|B\.S\.)$")
     description: str
     total_credits_required: int
-    sections: List[Dict[str, Any]] = []
+    requirements: List[Dict[str, Any]] = []
 
 class ProgramUpdate(BaseModel):
     program_name: Optional[str] = None
@@ -91,7 +92,7 @@ class ProgramUpdate(BaseModel):
     degree_type: Optional[str] = None
     description: Optional[str] = None
     total_credits_required: Optional[int] = None
-    sections: Optional[List[Dict[str, Any]]] = None
+    requirements: Optional[List[Dict[str, Any]]] = None
     is_active: Optional[bool] = None
 
 class DepartmentCreate(BaseModel):
@@ -915,8 +916,8 @@ def create_program(program: ProgramCreate):
             program_id = program.program_name.lower().replace(' ', '-').replace('&', 'and')
 
             cur.execute("""
-                INSERT INTO programs (program_id, name, program_type, degree_type, description, total_credit_hours)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                INSERT INTO programs (program_id, name, program_type, degree_type, description, total_credit_hours, requirements)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 RETURNING *
             """, (
                 program_id,
@@ -924,7 +925,8 @@ def create_program(program: ProgramCreate):
                 program.program_type,
                 program.degree_type,
                 program.description,
-                program.total_credits_required
+                program.total_credits_required,
+                json.dumps(program.requirements) if program.requirements else None
             ))
 
             new_program = cur.fetchone()
@@ -940,7 +942,7 @@ def create_program(program: ProgramCreate):
                     "program_type": program.program_type,
                     "degree_type": program.degree_type,
                     "total_credits": program.total_credits_required,
-                    "sections_count": len(program.sections)
+                    "requirements_count": len(program.requirements)
                 },
                 new_values={
                     "name": program.program_name,
@@ -978,7 +980,27 @@ def get_all_programs(
             params.extend([limit, offset])
 
             cur.execute(query, params)
-            return cur.fetchall()
+            programs = cur.fetchall()
+
+            # Handle requirements for each program - JSONB is already parsed by PostgreSQL
+            for program in programs:
+                if program.get('requirements') is not None:
+                    # If it's already a list/dict (parsed by PostgreSQL), use it directly
+                    if isinstance(program['requirements'], (list, dict)):
+                        # Keep as is - already parsed
+                        pass
+                    # If it's a string, parse it
+                    elif isinstance(program['requirements'], str):
+                        try:
+                            program['requirements'] = json.loads(program['requirements'])
+                        except (json.JSONDecodeError, TypeError):
+                            program['requirements'] = []
+                    else:
+                        program['requirements'] = []
+                else:
+                    program['requirements'] = []
+
+            return programs
 
 @app.get("/api/admin/programs/{program_id}")
 def get_program_for_admin(program_id: str):
@@ -989,6 +1011,23 @@ def get_program_for_admin(program_id: str):
             program = cur.fetchone()
             if not program:
                 raise HTTPException(status_code=404, detail="Program not found")
+
+            # Handle requirements - JSONB is already parsed by PostgreSQL
+            if program.get('requirements') is not None:
+                # If it's already a list/dict (parsed by PostgreSQL), use it directly
+                if isinstance(program['requirements'], (list, dict)):
+                    # Keep as is - already parsed
+                    pass
+                # If it's a string, parse it
+                elif isinstance(program['requirements'], str):
+                    try:
+                        program['requirements'] = json.loads(program['requirements'])
+                    except (json.JSONDecodeError, TypeError):
+                        program['requirements'] = []
+                else:
+                    program['requirements'] = []
+            else:
+                program['requirements'] = []
 
             return program
 
@@ -1009,7 +1048,11 @@ def update_program(program_id: str, program_update: ProgramUpdate):
             }
 
             for field, value in update_data.items():
-                if field != 'sections':  # Handle sections separately if needed
+                if field == 'requirements':
+                    # Handle requirements JSON serialization
+                    update_fields.append("requirements = %s")
+                    params.append(json.dumps(value) if value else None)
+                else:
                     db_field = field_mapping.get(field, field)
                     update_fields.append(f"{db_field} = %s")
                     params.append(value)
@@ -1026,6 +1069,23 @@ def update_program(program_id: str, program_update: ProgramUpdate):
 
             if not updated_program:
                 raise HTTPException(status_code=404, detail="Program not found")
+
+            # Handle requirements - JSONB is already parsed by PostgreSQL
+            if updated_program.get('requirements') is not None:
+                # If it's already a list/dict (parsed by PostgreSQL), use it directly
+                if isinstance(updated_program['requirements'], (list, dict)):
+                    # Keep as is - already parsed
+                    pass
+                # If it's a string, parse it
+                elif isinstance(updated_program['requirements'], str):
+                    try:
+                        updated_program['requirements'] = json.loads(updated_program['requirements'])
+                    except (json.JSONDecodeError, TypeError):
+                        updated_program['requirements'] = []
+                else:
+                    updated_program['requirements'] = []
+            else:
+                updated_program['requirements'] = []
 
             conn.commit()
             return updated_program

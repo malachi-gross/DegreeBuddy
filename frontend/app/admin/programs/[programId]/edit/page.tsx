@@ -48,7 +48,7 @@ const programFormSchema = z.object({
     .min(1, 'Total credits must be at least 1')
     .max(200, 'Total credits cannot exceed 200'),
 
-  sections: z.array(z.any()).min(1, 'At least one section is required'),
+  requirements: z.array(z.any()).min(1, 'At least one section is required'),
 });
 
 const createDefaultRequirement = (sectionTitle: string): ProgramRequirement => ({
@@ -88,7 +88,7 @@ export default function EditProgramPage() {
       degreeType: 'B.A.',
       description: '',
       totalCreditsRequired: 120,
-      sections: [],
+      requirements: [],
     },
     mode: 'onChange'
   });
@@ -102,10 +102,10 @@ export default function EditProgramPage() {
         degreeType: program.degreeType,
         description: program.description,
         totalCreditsRequired: program.totalCreditsRequired,
-        sections: program.sections,
+        requirements: program.requirements,
       });
       // Expand all sections by default
-      const allSectionIds = new Set(program.sections.map(s => s.id));
+      const allSectionIds = new Set(program.requirements.map(s => s.id));
       setExpandedSections(allSectionIds);
     }
   }, [program, reset]);
@@ -123,30 +123,30 @@ export default function EditProgramPage() {
       isRequired: true,
     };
 
-    setValue('sections', [...formData.sections, newSection]);
+    setValue('requirements', [...formData.requirements, newSection]);
   };
 
   const updateSection = (index: number, updatedSection: ProgramRequirementSection) => {
-    const updatedSections = [...formData.sections];
+    const updatedSections = [...formData.requirements];
     updatedSections[index] = updatedSection;
-    setValue('sections', updatedSections);
+    setValue('requirements', updatedSections);
   };
 
   const removeSection = (index: number) => {
-    const updatedSections = formData.sections.filter((_, i) => i !== index);
-    setValue('sections', updatedSections);
+    const updatedSections = formData.requirements.filter((_, i) => i !== index);
+    setValue('requirements', updatedSections);
   };
 
   const duplicateSection = (index: number) => {
-    const sectionToDuplicate = formData.sections[index];
+    const sectionToDuplicate = formData.requirements[index];
     const duplicatedSection: ProgramRequirementSection = {
       ...sectionToDuplicate,
       id: generateSectionId(),
       title: `${sectionToDuplicate.title} (Copy)`,
     };
-    const updatedSections = [...formData.sections];
+    const updatedSections = [...formData.requirements];
     updatedSections.splice(index + 1, 0, duplicatedSection);
-    setValue('sections', updatedSections);
+    setValue('requirements', updatedSections);
   };
 
   const toggleSectionExpansion = (sectionId: string) => {
@@ -221,7 +221,7 @@ export default function EditProgramPage() {
   }
 
   const calculateTotalCredits = () => {
-    return formData.sections.reduce((total, section) => {
+    return formData.requirements.reduce((total, section) => {
       return total + (section.rules || []).reduce((sectionTotal, rule) => {
         if (rule.type === 'specific_courses' && rule.courses) {
           return sectionTotal + rule.courses.reduce((sum, course) => sum + course.credits, 0);
@@ -274,7 +274,7 @@ export default function EditProgramPage() {
         <div>
           <span className="text-sm font-medium text-gray-500">Sections:</span>
           <div className="mt-2 space-y-3">
-            {formData.sections.map((section, index) => (
+            {formData.requirements.map((section, index) => (
               <div key={section.id} className="border rounded-md p-3">
                 <div className="font-medium text-gray-900">{section.title}</div>
                 <div className="text-sm text-gray-600 mt-1">
@@ -456,7 +456,7 @@ export default function EditProgramPage() {
                       key={sectionType}
                       type="button"
                       onClick={() => addSection(sectionType)}
-                      disabled={formData.sections.some(s => s.sectionType === sectionType)}
+                      disabled={formData.requirements.some(s => s.sectionType === sectionType)}
                       className="px-3 py-2 text-sm bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       + {sectionType}
@@ -465,7 +465,7 @@ export default function EditProgramPage() {
                 </div>
               </div>
 
-              {formData.sections.length === 0 && (
+              {formData.requirements.length === 0 && (
                 <div className="text-center py-8 text-gray-500 border-2 border-dashed border-gray-300 rounded-lg">
                   <GraduationCap className="w-8 h-8 mx-auto mb-3 text-gray-400" />
                   <p className="text-lg font-medium">No sections defined</p>
@@ -474,7 +474,7 @@ export default function EditProgramPage() {
               )}
 
               <div className="space-y-6">
-                {formData.sections.map((section, index) => {
+                {formData.requirements.map((section, index) => {
                   const isExpanded = expandedSections.has(section.id);
 
                   return (

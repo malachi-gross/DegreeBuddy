@@ -479,7 +479,7 @@ export default function ProgramsManagementPage() {
                   </div>
                   <div>
                     <span className="text-gray-500">Sections:</span>
-                    <div className="font-medium">{program.sections.length}</div>
+                    <div className="font-medium">{program.requirements.length}</div>
                   </div>
                 </div>
 

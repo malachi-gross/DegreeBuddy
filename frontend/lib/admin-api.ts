@@ -200,7 +200,7 @@ export const adminProgramApi = {
         degreeType: program.degree_type as 'B.A.' | 'B.S.' | null,
         description: program.description || '',
         totalCreditsRequired: program.total_credit_hours || program.total_hours || 0,
-        sections: program.sections || [],
+        requirements: program.requirements || [],
         isActive: program.is_active,
         createdAt: program.created_at,
         updatedAt: program.updated_at,
@@ -221,7 +221,7 @@ export const adminProgramApi = {
         degreeType: data.degree_type as 'B.A.' | 'B.S.' | null,
         description: data.description || '',
         totalCreditsRequired: data.total_credit_hours || data.total_hours || 0,
-        sections: data.sections || [],
+        requirements: data.requirements || [],
         isActive: data.is_active,
         createdAt: data.created_at,
         updatedAt: data.updated_at,
@@ -240,7 +240,7 @@ export const adminProgramApi = {
         degree_type: programData.degreeType,
         description: programData.description,
         total_credits_required: programData.totalCreditsRequired,
-        sections: programData.sections,
+        requirements: programData.requirements,
       };
 
       const { data } = await adminApi.post('/api/admin/programs', backendData);
@@ -260,7 +260,7 @@ export const adminProgramApi = {
       if (updates.degreeType !== undefined) backendUpdates.degree_type = updates.degreeType;
       if (updates.description !== undefined) backendUpdates.description = updates.description;
       if (updates.totalCreditsRequired !== undefined) backendUpdates.total_credits_required = updates.totalCreditsRequired;
-      if (updates.sections !== undefined) backendUpdates.sections = updates.sections;
+      if (updates.requirements !== undefined) backendUpdates.requirements = updates.requirements;
 
       const { data } = await adminApi.put(`/api/admin/programs/${programId}`, backendUpdates);
       return data;
