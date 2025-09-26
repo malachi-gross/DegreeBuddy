@@ -179,15 +179,6 @@ export default function NewProgramPage() {
     }
   };
 
-  const calculateTotalCredits = () => {
-    return formData.requirements.reduce((total: number, section) => {
-      return total + (section.requirements || []).reduce((sectionTotal: number, requirement) => {
-        // For now, return 0 since we don't have direct credit calculation from requirements
-        // This would need to be implemented based on the actual requirement structure
-        return sectionTotal;
-      }, 0);
-    }, 0);
-  };
 
   const ProgramPreview = () => (
     <div className="bg-white rounded-lg shadow-sm border p-6">
@@ -215,15 +206,9 @@ export default function NewProgramPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <span className="text-sm font-medium text-gray-500">Required Credits:</span>
-            <div className="text-lg">{formData.totalCreditsRequired}</div>
-          </div>
-          <div>
-            <span className="text-sm font-medium text-gray-500">Estimated Credits:</span>
-            <div className="text-lg">{calculateTotalCredits()}</div>
-          </div>
+        <div>
+          <span className="text-sm font-medium text-gray-500">Required Credits:</span>
+          <div className="text-lg">{formData.totalCreditsRequired}</div>
         </div>
 
         <div>

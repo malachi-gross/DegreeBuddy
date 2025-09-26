@@ -16,7 +16,6 @@ import {
   updateNodeInTree,
   removeNodeFromTree,
   addNodeToGroup,
-  calculateEstimatedCredits,
 } from '../../../lib/utils/program-requirements';
 import { adminCourseApi } from '../../../lib/admin-api';
 import { ALL_DEPARTMENTS } from '../../../lib/constants/admin';
@@ -737,10 +736,6 @@ const ProgramRequirementBuilder: React.FC<ProgramRequirementBuilderProps> = ({
       )}
 
       <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-        <div className="mb-2 text-sm text-gray-600">
-          Estimated credits: {calculateEstimatedCredits(requirement.expression)}
-        </div>
-
         <ProgramRequirementNodeComponent
           node={requirement.expression}
           depth={0}
@@ -756,9 +751,6 @@ const ProgramRequirementBuilder: React.FC<ProgramRequirementBuilderProps> = ({
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
         <h4 className="text-sm font-medium text-blue-900 mb-2">{sectionTitle} Summary</h4>
         <div className="text-sm text-blue-800">
-          <div className="flex items-center justify-between mb-3">
-            <p className="font-medium">Estimated credits: {calculateEstimatedCredits(requirement.expression)}</p>
-          </div>
           <div className="bg-white rounded border p-3">
             <RequirementTreePreview node={requirement.expression} />
           </div>
