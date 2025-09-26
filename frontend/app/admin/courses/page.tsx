@@ -132,8 +132,8 @@ export default function CoursesManagementPage() {
 
     // Contains matches (lower priority)
     if (department.includes(queryLower) ||
-        courseNumber.toLowerCase().includes(queryLower) ||
-        courseName.includes(queryLower)) {
+      courseNumber.toLowerCase().includes(queryLower) ||
+      courseName.includes(queryLower)) {
       return { matches: true, score: 20 };
     }
 
@@ -293,7 +293,7 @@ export default function CoursesManagementPage() {
       <div className="mb-8">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Course Management</h1>
+            <h1 className="text-3xl font-bold text-gray-900">Courses Dashboard</h1>
             <p className="text-gray-600 mt-1">
               Manage and organize courses in your institution
             </p>
@@ -676,8 +676,8 @@ export default function CoursesManagementPage() {
                       key={pageNumber}
                       onClick={() => goToPage(pageNumber)}
                       className={`px-3 py-2 text-sm rounded-md ${currentPage === pageNumber
-                          ? 'bg-blue-600 text-white'
-                          : 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-50'
+                        ? 'bg-blue-600 text-white'
+                        : 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-50'
                         }`}
                     >
                       {pageNumber}

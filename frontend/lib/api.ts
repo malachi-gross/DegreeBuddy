@@ -2,6 +2,12 @@
 import axios from 'axios';
 import { Course, CoursePrerequisites, Department, SearchResult } from '@/types/course';
 import { Program, ProgramRequirements } from '@/types/program';
+import {
+  GenEdCategoryDB,
+  GenEdCategoryFormData,
+  GenEdCategoriesResponse,
+  GenEdCategoriesGroupedResponse
+} from '@/types/admin';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -55,5 +61,79 @@ export const programApi = {
     const { data } = await api.get(`/api/programs/${programId}`);
     return data;
   },
+};
 
+export const genEdApi = {
+  // Get all gen ed categories
+  getCategories: async (includeInactive: boolean = false): Promise<GenEdCategoryDB[]> => {
+    const { data } = await api.get('/api/gen-ed/categories', {
+      params: { include_inactive: includeInactive },
+    });
+    return data;
+  },
+
+  // Get gen ed categories grouped by category_group
+  getCategoriesGrouped: async (includeInactive: boolean = false): Promise<GenEdCategoriesGroupedResponse> => {
+    const { data } = await api.get('/api/gen-ed/categories/grouped', {
+      params: { include_inactive: includeInactive },
+    });
+    return data;
+  },
+
+  // Get a single gen ed category
+  getCategory: async (id: number): Promise<GenEdCategoryDB> => {
+    const { data } = await api.get(`/api/gen-ed/categories/${id}`);
+    return data;
+  },
+
+  // Create a new gen ed category
+  createCategory: async (categoryData: GenEdCategoryFormData): Promise<GenEdCategoryDB> => {
+    const { data } = await api.post('/api/gen-ed/categories', categoryData);
+    return data;
+  },
+
+  // Update an existing gen ed category
+  updateCategory: async (id: number, categoryData: Partial<GenEdCategoryFormData>): Promise<GenEdCategoryDB> => {
+    const { data } = await api.put(`/api/gen-ed/categories/${id}`, categoryData);
+    return data;
+  },
+
+  // Delete a gen ed category
+  deleteCategory: async (id: number): Promise<void> => {
+    await api.delete(`/api/gen-ed/categories/${id}`);
+  },
+
+  // Toggle active status of a gen ed category
+  toggleCategoryStatus: async (id: number): Promise<GenEdCategoryDB> => {
+    const { data } = await api.patch(`/api/gen-ed/categories/${id}/toggle-status`);
+    return data;
+  },
+
+  // Search gen ed categories
+  searchCategories: async (query: string, limit: number = 20): Promise<GenEdCategoryDB[]> => {
+    const { data } = await api.get('/api/gen-ed/categories/search', {
+      params: { q: query, limit },
+    });
+    return data;
+  },
+
+  // Get available category groups
+  getCategoryGroups: async (): Promise<string[]> => {
+    const { data } = await api.get('/api/gen-ed/category-groups');
+    return data;
+  },
+
+  // Bulk operations
+  bulkUpdateCategories: async (updates: Array<{ id: number; data: Partial<GenEdCategoryFormData> }>): Promise<GenEdCategoryDB[]> => {
+    const { data } = await api.post('/api/gen-ed/categories/bulk-update', { updates });
+    return data;
+  },
+
+  // Reorder categories within a group
+  reorderCategories: async (categoryGroup: string, categoryIds: number[]): Promise<void> => {
+    await api.post('/api/gen-ed/categories/reorder', {
+      category_group: categoryGroup,
+      category_ids: categoryIds,
+    });
+  },
 };

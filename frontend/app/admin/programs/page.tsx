@@ -199,7 +199,7 @@ export default function ProgramsManagementPage() {
       <div className="mb-8">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Program Management</h1>
+            <h1 className="text-3xl font-bold text-gray-900">Programs Dashboard</h1>
             <p className="text-gray-600 mt-1">
               Manage academic programs
             </p>

@@ -156,6 +156,31 @@ class ActivityStats(BaseModel):
     programs_activated: int
     programs_deactivated: int
 
+# Gen Ed Category Models
+class GenEdCategoryCreate(BaseModel):
+    category_code: str
+    category_name: str
+    description: Optional[str] = None
+    category_group: str
+    is_active: bool = True
+
+class GenEdCategoryUpdate(BaseModel):
+    category_code: Optional[str] = None
+    category_name: Optional[str] = None
+    description: Optional[str] = None
+    category_group: Optional[str] = None
+    is_active: Optional[bool] = None
+
+class GenEdCategory(BaseModel):
+    id: int
+    category_code: str
+    category_name: str
+    description: Optional[str]
+    category_group: str
+    is_active: bool
+    created_at: str
+    updated_at: Optional[str]
+
 # Activity logging helper function
 def log_activity(
     action_type: str,
@@ -1309,6 +1334,408 @@ def get_activity_stats(days_back: int = 30):
 
             stats = cur.fetchone()
             return stats
+
+# Gen Ed Category Management Endpoints
+@app.get("/api/gen-ed/categories")
+def get_gen_ed_categories(include_inactive: bool = False):
+    """Get all gen ed categories"""
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            query = "SELECT * FROM gen_ed_categories"
+            params = []
+
+            if not include_inactive:
+                query += " WHERE is_active = %s"
+                params.append(True)
+
+            query += """ ORDER BY
+                CASE category_group
+                    WHEN 'First-Year Foundations' THEN 1
+                    WHEN 'Focus Capacities' THEN 2
+                    WHEN 'Reflection and Integration' THEN 3
+                    WHEN 'Additional Requirements' THEN 4
+                    ELSE 5
+                END, category_code"""
+
+            cur.execute(query, params)
+            return cur.fetchall()
+
+@app.get("/api/gen-ed/categories/grouped")
+def get_gen_ed_categories_grouped(include_inactive: bool = False):
+    """Get gen ed categories grouped by category_group"""
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            query = """
+                SELECT
+                    category_group,
+                    json_agg(
+                        json_build_object(
+                            'id', id,
+                            'category_code', category_code,
+                            'category_name', category_name,
+                            'description', description,
+                            'category_group', category_group,
+                            'is_active', is_active,
+                            'created_at', created_at,
+                            'updated_at', updated_at
+                        ) ORDER BY category_code
+                    ) as categories
+                FROM gen_ed_categories
+            """
+            params = []
+
+            if not include_inactive:
+                query += " WHERE is_active = %s"
+                params.append(True)
+
+            query += """
+                GROUP BY category_group
+                ORDER BY
+                    CASE category_group
+                        WHEN 'First-Year Foundations' THEN 1
+                        WHEN 'Focus Capacities' THEN 2
+                        WHEN 'Reflection and Integration' THEN 3
+                        WHEN 'Additional Requirements' THEN 4
+                        ELSE 5
+                    END
+            """
+
+            cur.execute(query, params)
+            groups_data = cur.fetchall()
+
+            # Transform to the expected format
+            groups = []
+            total_categories = 0
+
+            for group_data in groups_data:
+                categories = group_data['categories']
+                groups.append({
+                    'category_group': group_data['category_group'],
+                    'categories': categories
+                })
+                total_categories += len(categories)
+
+            return {
+                'groups': groups,
+                'total': total_categories
+            }
+
+@app.get("/api/gen-ed/categories/{category_id}")
+def get_gen_ed_category(category_id: int):
+    """Get a single gen ed category"""
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SELECT * FROM gen_ed_categories WHERE id = %s", (category_id,))
+            category = cur.fetchone()
+
+            if not category:
+                raise HTTPException(status_code=404, detail="Gen ed category not found")
+
+            return category
+
+@app.post("/api/gen-ed/categories")
+def create_gen_ed_category(category: GenEdCategoryCreate):
+    """Create a new gen ed category"""
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            try:
+                cur.execute("""
+                    INSERT INTO gen_ed_categories
+                    (category_code, category_name, description, category_group, is_active)
+                    VALUES (%s, %s, %s, %s, %s)
+                    RETURNING *
+                """, (
+                    category.category_code.upper(),
+                    category.category_name,
+                    category.description,
+                    category.category_group,
+                    category.is_active
+                ))
+
+                new_category = cur.fetchone()
+
+                # Log the activity
+                log_activity(
+                    action_type='create',
+                    resource_type='gen_ed_category',
+                    resource_id=str(new_category['id']),
+                    resource_name=f"{category.category_code} - {category.category_name}",
+                    description=f"Created gen ed category {category.category_code}",
+                    details={
+                        "category_code": category.category_code,
+                        "category_group": category.category_group
+                    },
+                    new_values=dict(category),
+                    conn=conn,
+                    cur=cur
+                )
+
+                conn.commit()
+                return new_category
+
+            except psycopg2.IntegrityError:
+                conn.rollback()
+                raise HTTPException(status_code=400, detail="Category code already exists")
+
+@app.put("/api/gen-ed/categories/{category_id}")
+def update_gen_ed_category(category_id: int, category_update: GenEdCategoryUpdate):
+    """Update an existing gen ed category"""
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            # Get original category for logging
+            cur.execute("SELECT * FROM gen_ed_categories WHERE id = %s", (category_id,))
+            original_category = cur.fetchone()
+            if not original_category:
+                raise HTTPException(status_code=404, detail="Gen ed category not found")
+
+            # Build dynamic update query
+            update_fields = []
+            params = []
+            update_data = category_update.model_dump(exclude_unset=True)
+
+            for field, value in update_data.items():
+                if field == 'category_code' and value:
+                    value = value.upper()
+                update_fields.append(f"{field} = %s")
+                params.append(value)
+
+            if not update_fields:
+                raise HTTPException(status_code=400, detail="No fields to update")
+
+            update_fields.append("updated_at = NOW()")
+            query = f"UPDATE gen_ed_categories SET {', '.join(update_fields)} WHERE id = %s RETURNING *"
+            params.append(category_id)
+
+            try:
+                cur.execute(query, params)
+                updated_category = cur.fetchone()
+
+                # Log the activity
+                log_activity(
+                    action_type='update',
+                    resource_type='gen_ed_category',
+                    resource_id=str(category_id),
+                    resource_name=f"{updated_category['category_code']} - {updated_category['category_name']}",
+                    description=f"Updated gen ed category {updated_category['category_code']}",
+                    details={
+                        "fields_modified": list(update_data.keys()),
+                        "changes": update_data
+                    },
+                    previous_values={field: original_category.get(field) for field in update_data.keys()},
+                    new_values=update_data,
+                    conn=conn,
+                    cur=cur
+                )
+
+                conn.commit()
+                return updated_category
+
+            except psycopg2.IntegrityError:
+                conn.rollback()
+                raise HTTPException(status_code=400, detail="Category code already exists")
+
+@app.delete("/api/gen-ed/categories/{category_id}")
+def delete_gen_ed_category(category_id: int):
+    """Delete a gen ed category"""
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            # Get category data before deletion
+            cur.execute("SELECT * FROM gen_ed_categories WHERE id = %s", (category_id,))
+            category_to_delete = cur.fetchone()
+
+            if not category_to_delete:
+                raise HTTPException(status_code=404, detail="Gen ed category not found")
+
+            # Check if category is used by any courses
+            cur.execute("""
+                SELECT COUNT(*) as usage_count
+                FROM course_gen_ed_fulfillments
+                WHERE gen_ed_category_id = %s
+            """, (category_id,))
+            usage = cur.fetchone()
+
+            if usage['usage_count'] > 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Cannot delete category: it is used by {usage['usage_count']} course(s)"
+                )
+
+            cur.execute("DELETE FROM gen_ed_categories WHERE id = %s", (category_id,))
+
+            # Log the activity
+            log_activity(
+                action_type='delete',
+                resource_type='gen_ed_category',
+                resource_id=str(category_id),
+                resource_name=f"{category_to_delete['category_code']} - {category_to_delete['category_name']}",
+                description=f"Deleted gen ed category {category_to_delete['category_code']}",
+                details={
+                    "deleted_category_data": dict(category_to_delete)
+                },
+                previous_values=dict(category_to_delete),
+                conn=conn,
+                cur=cur
+            )
+
+            conn.commit()
+            return {"message": "Gen ed category deleted successfully", "id": category_id}
+
+@app.patch("/api/gen-ed/categories/{category_id}/toggle-status")
+def toggle_gen_ed_category_status(category_id: int):
+    """Toggle the active status of a gen ed category"""
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            # Get current status
+            cur.execute("SELECT * FROM gen_ed_categories WHERE id = %s", (category_id,))
+            category = cur.fetchone()
+
+            if not category:
+                raise HTTPException(status_code=404, detail="Gen ed category not found")
+
+            # Toggle status
+            new_status = not category['is_active']
+            cur.execute("""
+                UPDATE gen_ed_categories
+                SET is_active = %s, updated_at = NOW()
+                WHERE id = %s
+                RETURNING *
+            """, (new_status, category_id))
+
+            updated_category = cur.fetchone()
+
+            # Log the activity
+            action_type = 'activate' if new_status else 'deactivate'
+            log_activity(
+                action_type=action_type,
+                resource_type='gen_ed_category',
+                resource_id=str(category_id),
+                resource_name=f"{category['category_code']} - {category['category_name']}",
+                description=f"{'Activated' if new_status else 'Deactivated'} gen ed category {category['category_code']}",
+                details={
+                    "previous_status": category['is_active'],
+                    "new_status": new_status
+                },
+                previous_values={"is_active": category['is_active']},
+                new_values={"is_active": new_status},
+                conn=conn,
+                cur=cur
+            )
+
+            conn.commit()
+            return updated_category
+
+@app.get("/api/gen-ed/categories/search")
+def search_gen_ed_categories(q: str, limit: int = 20):
+    """Search gen ed categories"""
+    if not q or len(q) < 1:
+        return []
+
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            search_pattern = f"%{q}%"
+            cur.execute("""
+                SELECT * FROM gen_ed_categories
+                WHERE
+                    category_code ILIKE %s OR
+                    category_name ILIKE %s OR
+                    description ILIKE %s OR
+                    category_group ILIKE %s
+                ORDER BY
+                    CASE WHEN category_code ILIKE %s THEN 1 ELSE 2 END,
+                    CASE category_group
+                        WHEN 'First-Year Foundations' THEN 1
+                        WHEN 'Focus Capacities' THEN 2
+                        WHEN 'Reflection and Integration' THEN 3
+                        WHEN 'Additional Requirements' THEN 4
+                        ELSE 5
+                    END, category_code
+                LIMIT %s
+            """, (search_pattern, search_pattern, search_pattern, search_pattern, f"{q}%", limit))
+
+            return cur.fetchall()
+
+@app.get("/api/gen-ed/category-groups")
+def get_gen_ed_category_groups():
+    """Get available category groups"""
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("""
+                SELECT category_group
+                FROM gen_ed_categories
+                GROUP BY category_group
+                ORDER BY
+                    CASE category_group
+                        WHEN 'First-Year Foundations' THEN 1
+                        WHEN 'Focus Capacities' THEN 2
+                        WHEN 'Reflection and Integration' THEN 3
+                        WHEN 'Additional Requirements' THEN 4
+                        ELSE 5
+                    END
+            """)
+
+            groups = cur.fetchall()
+            return [group['category_group'] for group in groups]
+
+@app.post("/api/gen-ed/categories/bulk-update")
+def bulk_update_gen_ed_categories(updates: dict):
+    """Bulk update gen ed categories"""
+    update_list = updates.get('updates', [])
+
+    if not update_list:
+        raise HTTPException(status_code=400, detail="No updates provided")
+
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            updated_categories = []
+
+            for update_item in update_list:
+                category_id = update_item.get('id')
+                update_data = update_item.get('data', {})
+
+                if not category_id or not update_data:
+                    continue
+
+                # Build update query for this category
+                update_fields = []
+                params = []
+
+                for field, value in update_data.items():
+                    if field == 'category_code' and value:
+                        value = value.upper()
+                    update_fields.append(f"{field} = %s")
+                    params.append(value)
+
+                if update_fields:
+                    update_fields.append("updated_at = NOW()")
+                    query = f"UPDATE gen_ed_categories SET {', '.join(update_fields)} WHERE id = %s RETURNING *"
+                    params.append(category_id)
+
+                    cur.execute(query, params)
+                    updated_category = cur.fetchone()
+                    if updated_category:
+                        updated_categories.append(updated_category)
+
+            # Log bulk operation
+            if updated_categories:
+                category_ids = [str(cat['id']) for cat in updated_categories]
+                log_activity(
+                    action_type='bulk_operation',
+                    resource_type='gen_ed_category',
+                    resource_id=f"bulk_update",
+                    resource_name=", ".join([cat['category_code'] for cat in updated_categories]),
+                    description=f"Bulk updated {len(updated_categories)} gen ed categories",
+                    details={
+                        "operation": "bulk_update",
+                        "affected_categories": category_ids,
+                        "count": len(updated_categories)
+                    },
+                    conn=conn,
+                    cur=cur
+                )
+
+            conn.commit()
+            return updated_categories
+
 
 if __name__ == "__main__":
     import uvicorn

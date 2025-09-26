@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import type { GenEdFulfillment, GenEdCategory } from '../../../types/admin';
-import { GROUPED_GEN_ED_OPTIONS, getGenEdLabel } from '../../../lib/constants/admin';
-import { X, ChevronDown, ChevronUp } from 'lucide-react';
+import { genEdApi } from '../../../lib/api';
+import { X, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react';
 
 interface GenEdSelectorProps {
   selectedFulfillments: GenEdFulfillment[];
@@ -12,11 +13,46 @@ interface GenEdSelectorProps {
 }
 
 export default function GenEdSelector({ selectedFulfillments, onChange, error }: GenEdSelectorProps) {
-  const [expandedCategories, setExpandedCategories] = useState<Set<GenEdCategory>>(
+  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(
     new Set(['First-Year Foundations', 'Focus Capacities'])
   );
 
-  const toggleCategory = (category: GenEdCategory) => {
+  // Fetch gen ed categories from API
+  const { data: categoriesResponse, isLoading, error: apiError } = useQuery({
+    queryKey: ['gen-ed-categories-grouped'],
+    queryFn: () => genEdApi.getCategoriesGrouped(),
+  });
+
+  // Transform API data to match the original structure
+  const groupedGenEdOptions = useMemo(() => {
+    if (!categoriesResponse?.groups) return {};
+
+    const grouped: Record<string, Array<{ value: string; label: string; category: string }>> = {};
+
+    categoriesResponse.groups.forEach(group => {
+      grouped[group.category_group] = group.categories
+        .filter(cat => cat.is_active)
+        .sort((a, b) => a.category_code.localeCompare(b.category_code))
+        .map(category => ({
+          value: category.category_code,
+          label: category.category_name,
+          category: category.category_group,
+        }));
+    });
+
+    return grouped;
+  }, [categoriesResponse]);
+
+  // Get helper function for gen ed label
+  const getGenEdLabel = (value: string): string => {
+    for (const groupOptions of Object.values(groupedGenEdOptions)) {
+      const option = groupOptions.find(opt => opt.value === value);
+      if (option) return option.label;
+    }
+    return value;
+  };
+
+  const toggleCategory = (category: string) => {
     const newExpanded = new Set(expandedCategories);
     if (newExpanded.has(category)) {
       newExpanded.delete(category);
@@ -38,19 +74,60 @@ export default function GenEdSelector({ selectedFulfillments, onChange, error }:
     onChange(selectedFulfillments.filter(item => item !== fulfillment));
   };
 
-  const categoryColors = {
-    'First-Year Foundations': 'bg-blue-50 border-blue-200',
-    'Focus Capacities': 'bg-green-50 border-green-200',
-    'Reflection and Integration': 'bg-purple-50 border-purple-200',
-    'Additional Requirements': 'bg-orange-50 border-orange-200'
+  const getCategoryColors = (group: string) => {
+    const colors = {
+      'First-Year Foundations': 'bg-blue-50 border-blue-200',
+      'Focus Capacities': 'bg-green-50 border-green-200',
+      'Reflection and Integration': 'bg-purple-50 border-purple-200',
+      'Additional Requirements': 'bg-orange-50 border-orange-200'
+    };
+    return colors[group as keyof typeof colors] || 'bg-gray-50 border-gray-200';
   };
 
-  const checkboxColors = {
-    'First-Year Foundations': 'text-blue-600 focus:ring-blue-500',
-    'Focus Capacities': 'text-green-600 focus:ring-green-500',
-    'Reflection and Integration': 'text-purple-600 focus:ring-purple-500',
-    'Additional Requirements': 'text-orange-600 focus:ring-orange-500'
+  const getCheckboxColors = (group: string) => {
+    const colors = {
+      'First-Year Foundations': 'text-blue-600 focus:ring-blue-500',
+      'Focus Capacities': 'text-green-600 focus:ring-green-500',
+      'Reflection and Integration': 'text-purple-600 focus:ring-purple-500',
+      'Additional Requirements': 'text-orange-600 focus:ring-orange-500'
+    };
+    return colors[group as keyof typeof colors] || 'text-gray-600 focus:ring-gray-500';
   };
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-medium text-gray-900">General Education Fulfillments</h3>
+          <div className="h-4 w-16 bg-gray-200 animate-pulse rounded"></div>
+        </div>
+        <div className="space-y-3">
+          {[1, 2, 3, 4].map(i => (
+            <div key={i} className="h-16 bg-gray-200 animate-pulse rounded-lg"></div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // Error state
+  if (apiError) {
+    return (
+      <div className="space-y-4">
+        <h3 className="text-lg font-medium text-gray-900">General Education Fulfillments</h3>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-red-600" />
+          <div>
+            <h4 className="font-medium text-red-800">Failed to load gen ed categories</h4>
+            <p className="text-sm text-red-600">
+              {apiError instanceof Error ? apiError.message : 'An unexpected error occurred'}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -93,18 +170,17 @@ export default function GenEdSelector({ selectedFulfillments, onChange, error }:
 
       {/* Category Sections */}
       <div className="space-y-3">
-        {Object.entries(GROUPED_GEN_ED_OPTIONS).map(([category, options]) => {
-          const isExpanded = expandedCategories.has(category as GenEdCategory);
-          const categoryKey = category as GenEdCategory;
+        {Object.entries(groupedGenEdOptions).map(([category, options]) => {
+          const isExpanded = expandedCategories.has(category);
 
           return (
             <div
               key={category}
-              className={`border rounded-lg ${categoryColors[categoryKey]}`}
+              className={`border rounded-lg ${getCategoryColors(category)}`}
             >
               <button
                 type="button"
-                onClick={() => toggleCategory(categoryKey)}
+                onClick={() => toggleCategory(category)}
                 className="w-full flex items-center justify-between p-4 text-left"
               >
                 <div>
@@ -132,9 +208,9 @@ export default function GenEdSelector({ selectedFulfillments, onChange, error }:
                       >
                         <input
                           type="checkbox"
-                          checked={selectedFulfillments.includes(option.value)}
-                          onChange={() => handleToggleFulfillment(option.value)}
-                          className={`mt-0.5 h-4 w-4 rounded border-gray-300 ${checkboxColors[categoryKey]}`}
+                          checked={selectedFulfillments.includes(option.value as GenEdFulfillment)}
+                          onChange={() => handleToggleFulfillment(option.value as GenEdFulfillment)}
+                          className={`mt-0.5 h-4 w-4 rounded border-gray-300 ${getCheckboxColors(category)}`}
                         />
                         <div className="flex-1">
                           <div className="text-sm font-medium text-gray-900">
@@ -158,7 +234,7 @@ export default function GenEdSelector({ selectedFulfillments, onChange, error }:
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => setExpandedCategories(new Set(Object.keys(GROUPED_GEN_ED_OPTIONS) as GenEdCategory[]))}
+          onClick={() => setExpandedCategories(new Set(Object.keys(groupedGenEdOptions)))}
           className="text-xs px-3 py-1 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200"
         >
           Expand All

@@ -230,7 +230,7 @@ export interface ProgramValidationResult {
 
 // Activity Tracking Types
 export type ActivityActionType = 'create' | 'update' | 'delete' | 'activate' | 'deactivate' | 'bulk_operation';
-export type ActivityResourceType = 'course' | 'program' | 'department';
+export type ActivityResourceType = 'course' | 'program' | 'department' | 'gen_ed_category';
 
 export interface AdminActivity {
   id: number;
@@ -283,4 +283,46 @@ export interface ActivityDisplay {
   title: string;
   subtitle: string;
   relativeTime: string;
+}
+
+// ============================================================================
+// GEN ED DATABASE TYPES
+// ============================================================================
+
+// Database representation of gen ed categories
+export interface GenEdCategoryDB {
+  id: number;
+  category_code: string;
+  category_name: string;
+  description?: string;
+  category_group: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at?: string;
+}
+
+// Form data for creating/editing gen ed categories
+export interface GenEdCategoryFormData {
+  category_code: string;
+  category_name: string;
+  description?: string;
+  category_group: string;
+  is_active: boolean;
+}
+
+// Grouped gen ed categories for display
+export interface GenEdCategoryGroup {
+  category_group: string;
+  categories: GenEdCategoryDB[];
+}
+
+// Gen ed API response types
+export interface GenEdCategoriesResponse {
+  categories: GenEdCategoryDB[];
+  total: number;
+}
+
+export interface GenEdCategoriesGroupedResponse {
+  groups: GenEdCategoryGroup[];
+  total: number;
 }

@@ -13,7 +13,8 @@ import {
   Menu,
   X,
   ChevronLeft,
-  Activity
+  Activity,
+  Award
 } from 'lucide-react';
 
 const navigation = [
@@ -34,6 +35,14 @@ const navigation = [
       { name: 'Create Program', href: '/admin/programs/new' },
     ]
   },
+  {
+    name: 'General Education',
+    icon: Award,
+    children: [
+      { name: 'All Requirements', href: '/admin/gen-ed' },
+      { name: 'Create Requirement', href: '/admin/gen-ed/new' },
+    ]
+  },
   { name: 'Activity', href: '/admin/activity', icon: Activity },
 ];
 
@@ -50,7 +59,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       return pathname === '/admin';
     }
     // For exact matching of navigation items
-    if (href === '/admin/courses' || href === '/admin/programs') {
+    if (href === '/admin/courses' || href === '/admin/programs' || href === '/admin/gen-ed') {
       return pathname === href;
     }
     // For child pages, match the specific route
