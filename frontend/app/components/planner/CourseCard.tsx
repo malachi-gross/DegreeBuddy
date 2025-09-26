@@ -5,8 +5,9 @@ import { PlannedCourse } from '@/types/planner';
 import { useSchedule } from '@/contexts/ScheduleContext';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, X, AlertCircle } from 'lucide-react';
+import { GripVertical, X, AlertCircle, CheckCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { findCourseRequirementMatches } from '@/lib/requirementTracking';
 
 interface CourseCardProps {
   course: PlannedCourse;
@@ -14,7 +15,10 @@ interface CourseCardProps {
 }
 
 export function CourseCard({ course, semesterId }: CourseCardProps) {
-  const { removeCourse } = useSchedule();
+  const { removeCourse, selectedPrograms } = useSchedule();
+
+  const requirementMatches = findCourseRequirementMatches(course.course_id, selectedPrograms);
+  const hasRequirementMatch = requirementMatches.length > 0;
   
   const {
     attributes,
@@ -57,14 +61,25 @@ export function CourseCard({ course, semesterId }: CourseCardProps) {
           {course.prereqsMet === false && (
             <AlertCircle className="w-4 h-4 text-red-500" title="Missing prerequisites" />
           )}
+          {hasRequirementMatch && (
+            <CheckCircle className="w-4 h-4 text-green-500" title="Fulfills program requirements" />
+          )}
         </div>
         <p className="text-xs text-gray-600 truncate">{course.name}</p>
-        <p className="text-xs text-gray-500">{course.credits} credits</p>
+        <div className="flex items-center justify-between">
+          <p className="text-xs text-gray-500">{course.credits} credits</p>
+          {hasRequirementMatch && (
+            <span className="text-xs text-green-600 font-medium">
+              +{requirementMatches.length} req{requirementMatches.length !== 1 ? 's' : ''}
+            </span>
+          )}
+        </div>
       </div>
 
       <button
         onClick={() => removeCourse(semesterId, course.course_id)}
-        className="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-red-600 transition-all"
+        className="opacity-0 group-hover:opacity-100 p-1 text-gray-500 hover:text-red-600 transition-all rounded hover:bg-red-50 ml-auto"
+        title="Remove course from semester"
       >
         <X className="w-4 h-4" />
       </button>

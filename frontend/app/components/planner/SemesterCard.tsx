@@ -4,7 +4,7 @@
 import { Semester } from '@/types/planner';
 import { useSchedule } from '@/contexts/ScheduleContext';
 import { Calendar, Trash2, AlertCircle } from 'lucide-react';
-import { CourseCard } from '../CourseCard';
+import { CourseCard } from './CourseCard';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { cn } from '@/lib/utils';

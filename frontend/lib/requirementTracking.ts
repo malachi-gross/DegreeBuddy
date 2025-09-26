@@ -1,0 +1,481 @@
+import { Program } from '@/types/program';
+import { PlannedCourse } from '@/types/planner';
+
+export interface RequirementProgress {
+  id: string;
+  title: string;
+  isRequired: boolean;
+  sectionType: string;
+  totalRequirements: number;
+  completedRequirements: number;
+  requirements: RequirementItemProgress[];
+}
+
+export interface RequirementItemProgress {
+  id: string;
+  name: string;
+  isCompleted: boolean;
+  courseOptions: CourseOption[];
+  expression: any;
+  completedCourses: string[];
+  requiredCount?: number;
+  completedCount: number;
+}
+
+export interface CourseOption {
+  courseId: string;
+  courseName?: string;
+  credits?: string;
+  isCompleted: boolean;
+  isRequired: boolean;
+}
+
+export interface CourseRequirementMatch {
+  courseId: string;
+  requirementIds: string[];
+  requirementTitles: string[];
+}
+
+export function calculateRequirementProgress(
+  programs: Program[],
+  completedCourses: string[]
+): RequirementProgress[] {
+  const progress: RequirementProgress[] = [];
+
+  for (const program of programs) {
+    if (!program.requirements) continue;
+
+    for (const section of program.requirements) {
+      const requirementProgress: RequirementProgress = {
+        id: section.id,
+        title: section.title,
+        isRequired: section.isRequired,
+        sectionType: section.sectionType,
+        totalRequirements: section.requirements.length,
+        completedRequirements: 0,
+        requirements: []
+      };
+
+      for (const requirement of section.requirements) {
+        // Debug log to see the structure
+        console.log('Processing requirement:', requirement.name, requirement.expression);
+
+        let courseOptions = extractCourseOptionsFromExpression(requirement.expression, completedCourses);
+
+        // If no courses found but we have an expression, create a placeholder
+        if (courseOptions.length === 0 && requirement.expression) {
+          console.warn('No courses extracted for requirement:', requirement.name, requirement.expression);
+          // Try to extract any course IDs from the expression string or object
+          const courseIds = extractCourseIdsFromAnyFormat(requirement.expression);
+          courseOptions = courseIds.map(courseId => ({
+            courseId,
+            courseName: courseId, // Fallback to course ID as name
+            credits: '3',
+            isCompleted: completedCourses.includes(courseId),
+            isRequired: true
+          }));
+        }
+
+        const completedCourseIds = courseOptions.filter(opt => opt.isCompleted).map(opt => opt.courseId);
+        const isCompleted = evaluateRequirement(requirement.expression, completedCourses);
+        const requiredCount = getRequiredCountFromExpression(requirement.expression);
+        const completedCount = completedCourseIds.length;
+
+        requirementProgress.requirements.push({
+          id: requirement.id,
+          name: requirement.name,
+          isCompleted,
+          courseOptions,
+          expression: requirement.expression,
+          completedCourses: completedCourseIds,
+          requiredCount,
+          completedCount
+        });
+
+        if (isCompleted) {
+          requirementProgress.completedRequirements++;
+        }
+      }
+
+      progress.push(requirementProgress);
+    }
+  }
+
+  return progress;
+}
+
+export function findCourseRequirementMatches(
+  courseId: string,
+  programs: Program[]
+): CourseRequirementMatch[] {
+  const matches: CourseRequirementMatch[] = [];
+
+  for (const program of programs) {
+    if (!program.requirements) continue;
+
+    const requirementIds: string[] = [];
+    const requirementTitles: string[] = [];
+
+    for (const section of program.requirements) {
+      for (const requirement of section.requirements) {
+        if (courseMatchesRequirement(courseId, requirement.expression)) {
+          requirementIds.push(requirement.id);
+          requirementTitles.push(`${section.title}: ${requirement.name}`);
+        }
+      }
+    }
+
+    if (requirementIds.length > 0) {
+      matches.push({
+        courseId,
+        requirementIds,
+        requirementTitles
+      });
+    }
+  }
+
+  return matches;
+}
+
+function evaluateRequirement(expression: any, completedCourses: string[]): boolean {
+  if (!expression) return false;
+
+  switch (expression.type) {
+    case 'course':
+      const courseId = expression.course?.id || expression.course_id || expression.courseId;
+      return courseId ? completedCourses.includes(courseId) : false;
+
+    case 'group':
+      switch (expression.operator) {
+        case 'AND':
+          return expression.children?.every((child: any) =>
+            evaluateRequirement(child, completedCourses)
+          ) || false;
+
+        case 'OR':
+          return expression.children?.some((child: any) =>
+            evaluateRequirement(child, completedCourses)
+          ) || false;
+
+        case 'CHOOSE_N':
+          const validChoices = expression.children?.filter((child: any) =>
+            evaluateRequirement(child, completedCourses)
+          ) || [];
+          return validChoices.length >= (expression.selectCount || 1);
+
+        default:
+          // Default to AND behavior
+          return expression.children?.every((child: any) =>
+            evaluateRequirement(child, completedCourses)
+          ) || false;
+      }
+
+    case 'level':
+      // Level requirements are harder to evaluate without course catalog data
+      // For now, return false (not completed)
+      return false;
+
+    case 'and':
+      return expression.children?.every((child: any) =>
+        evaluateRequirement(child, completedCourses)
+      ) || false;
+
+    case 'or':
+      return expression.children?.some((child: any) =>
+        evaluateRequirement(child, completedCourses)
+      ) || false;
+
+    case 'count':
+      const validOptions = expression.children?.filter((child: any) =>
+        evaluateRequirement(child, completedCourses)
+      ) || [];
+      return validOptions.length >= (expression.min || 1);
+
+    case 'credits':
+      const creditOptions = expression.children?.filter((child: any) =>
+        evaluateRequirement(child, completedCourses)
+      ) || [];
+      const totalCredits = creditOptions.reduce((sum: number, option: any) => {
+        const credits = extractCreditsFromExpression(option);
+        return sum + credits;
+      }, 0);
+      return totalCredits >= (expression.min || 0);
+
+    default:
+      return false;
+  }
+}
+
+function courseMatchesRequirement(courseId: string, expression: any): boolean {
+  if (!expression) return false;
+
+  switch (expression.type) {
+    case 'course':
+      const exprCourseId = expression.course?.id || expression.course_id || expression.courseId;
+      return exprCourseId === courseId;
+
+    case 'group':
+    case 'and':
+    case 'or':
+    case 'count':
+    case 'credits':
+      return expression.children?.some((child: any) =>
+        courseMatchesRequirement(courseId, child)
+      ) || false;
+
+    case 'level':
+      // Check if courseId matches the department and level criteria
+      const dept = expression.department;
+      const minLevel = expression.minLevel;
+      if (courseId.startsWith(dept + ' ')) {
+        const courseNumber = parseInt(courseId.split(' ')[1]);
+        return courseNumber >= minLevel;
+      }
+      return false;
+
+    default:
+      return false;
+  }
+}
+
+function extractCoursesFromExpression(expression: any): string[] {
+  if (!expression) return [];
+
+  switch (expression.type) {
+    case 'course':
+      const courseId = expression.course?.id || expression.course_id || expression.courseId;
+      return courseId ? [courseId] : [];
+
+    case 'group':
+    case 'and':
+    case 'or':
+    case 'count':
+    case 'credits':
+      return expression.children?.flatMap((child: any) =>
+        extractCoursesFromExpression(child)
+      ) || [];
+
+    case 'level':
+      // Level requirements don't specify specific courses
+      return [];
+
+    default:
+      return [];
+  }
+}
+
+function extractCourseOptionsFromExpression(expression: any, completedCourses: string[]): CourseOption[] {
+  if (!expression) return [];
+
+  // Handle different expression formats
+  switch (expression.type) {
+    case 'course':
+      // Handle the actual data structure from the API
+      const courseId = expression.course?.id || expression.course_id || expression.courseId;
+      const courseName = expression.course?.name || expression.name || expression.courseName;
+      const credits = expression.course?.credits || expression.credits || '3';
+
+      if (courseId) {
+        return [{
+          courseId,
+          courseName,
+          credits,
+          isCompleted: completedCourses.includes(courseId),
+          isRequired: true
+        }];
+      }
+      return [];
+
+    case 'group':
+      // Handle 'group' type with operator
+      const groupOptions = expression.children?.flatMap((child: any) =>
+        extractCourseOptionsFromExpression(child, completedCourses)
+      ) || [];
+
+      // Mark requirement status based on operator
+      switch (expression.operator) {
+        case 'AND':
+          return groupOptions.map(option => ({ ...option, isRequired: true }));
+        case 'OR':
+        case 'CHOOSE_N':
+          return groupOptions.map(option => ({ ...option, isRequired: false }));
+        default:
+          return groupOptions;
+      }
+
+    case 'level':
+      // Handle level requirements (e.g., "5 courses at 400+ level")
+      return [{
+        courseId: `${expression.department} ${expression.minLevel}+`,
+        courseName: `${expression.courseCount} courses at ${expression.minLevel}+ level in ${expression.department}`,
+        credits: String(expression.minCredits || 3),
+        isCompleted: false, // Can't easily determine completion for level requirements
+        isRequired: false
+      }];
+
+    case 'and':
+      const andOptions = expression.children?.flatMap((child: any) =>
+        extractCourseOptionsFromExpression(child, completedCourses)
+      ) || [];
+      return andOptions.map(option => ({ ...option, isRequired: true }));
+
+    case 'or':
+    case 'count':
+    case 'credits':
+      const options = expression.children?.flatMap((child: any) =>
+        extractCourseOptionsFromExpression(child, completedCourses)
+      ) || [];
+
+      // For OR/COUNT/CREDITS, mark all as not strictly required (user can choose)
+      return options.map(option => ({
+        ...option,
+        isRequired: false
+      }));
+
+    default:
+      // If no type is specified, check if this looks like a course object
+      if (expression.course_id || expression.courseId || expression.course?.id) {
+        const courseId = expression.course?.id || expression.course_id || expression.courseId;
+        return [{
+          courseId,
+          courseName: expression.course?.name || expression.name || expression.courseName || courseId,
+          credits: expression.course?.credits || expression.credits || '3',
+          isCompleted: completedCourses.includes(courseId),
+          isRequired: true
+        }];
+      }
+
+      // If expression has children but no type, recursively process children
+      if (expression.children) {
+        return expression.children.flatMap((child: any) =>
+          extractCourseOptionsFromExpression(child, completedCourses)
+        );
+      }
+
+      console.warn('Unknown expression format:', expression);
+      return [];
+  }
+}
+
+function getRequiredCountFromExpression(expression: any): number | undefined {
+  if (!expression) return undefined;
+
+  switch (expression.type) {
+    case 'course':
+      return 1;
+
+    case 'group':
+      switch (expression.operator) {
+        case 'AND':
+          return expression.children?.length || 0;
+        case 'OR':
+          return 1;
+        case 'CHOOSE_N':
+          return expression.selectCount || 1;
+        default:
+          return expression.children?.length || 0;
+      }
+
+    case 'level':
+      return expression.courseCount || 1;
+
+    case 'and':
+      return expression.children?.length || 0;
+
+    case 'or':
+      return 1;
+
+    case 'count':
+      return expression.min || 1;
+
+    case 'credits':
+      return undefined; // Credits-based, not count-based
+
+    default:
+      return undefined;
+  }
+}
+
+function extractCreditsFromExpression(expression: any): number {
+  if (!expression) return 0;
+
+  switch (expression.type) {
+    case 'course':
+      return parseInt(expression.credits) || 3;
+
+    case 'and':
+      return expression.children?.reduce((sum: number, child: any) =>
+        sum + extractCreditsFromExpression(child), 0
+      ) || 0;
+
+    case 'or':
+    case 'count':
+    case 'credits':
+      return expression.children?.map((child: any) =>
+        extractCreditsFromExpression(child)
+      ).sort((a: number, b: number) => b - a)[0] || 0;
+
+    default:
+      return 0;
+  }
+}
+
+export function getRecommendedCourses(
+  programs: Program[],
+  completedCourses: string[],
+  plannedCourses: PlannedCourse[]
+): string[] {
+  const allCourses = [...completedCourses, ...plannedCourses.map(c => c.course_id)];
+  const recommended: Set<string> = new Set();
+
+  for (const program of programs) {
+    if (!program.requirements) continue;
+
+    for (const section of program.requirements) {
+      for (const requirement of section.requirements) {
+        if (!evaluateRequirement(requirement.expression, allCourses)) {
+          const availableCourses = extractCoursesFromExpression(requirement.expression);
+          for (const courseId of availableCourses) {
+            if (!allCourses.includes(courseId)) {
+              recommended.add(courseId);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return Array.from(recommended);
+}
+
+function extractCourseIdsFromAnyFormat(expression: any): string[] {
+  const courseIds: string[] = [];
+
+  function traverse(obj: any): void {
+    if (!obj) return;
+
+    // Check if this object has course ID fields
+    if (obj.course_id || obj.courseId) {
+      courseIds.push(obj.course_id || obj.courseId);
+    }
+
+    // If it's a string that looks like a course ID
+    if (typeof obj === 'string' && /^[A-Z]{3,4}\s*\d{3}/.test(obj)) {
+      courseIds.push(obj);
+    }
+
+    // Recursively check all properties
+    if (typeof obj === 'object') {
+      Object.values(obj).forEach(value => {
+        if (Array.isArray(value)) {
+          value.forEach(traverse);
+        } else {
+          traverse(value);
+        }
+      });
+    }
+  }
+
+  traverse(expression);
+  return [...new Set(courseIds)]; // Remove duplicates
+}
