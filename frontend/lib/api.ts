@@ -1,6 +1,7 @@
 // lib/api.ts
 import axios from 'axios';
 import { Course, CoursePrerequisites, Department, SearchResult } from '@/types/course';
+import { Program, ProgramRequirements } from '@/types/program';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -18,11 +19,6 @@ export const courseApi = {
     return data;
   },
 
-  // Get course prerequisites
-  getPrerequisites: async (courseId: string): Promise<CoursePrerequisites> => {
-    const { data } = await api.get(`/api/courses/${encodeURIComponent(courseId)}/prerequisites`);
-    return data;
-  },
 
   // Search courses
   searchCourses: async (query: string, limit: number = 20): Promise<SearchResult[]> => {
@@ -60,9 +56,4 @@ export const programApi = {
     return data;
   },
 
-  // Get program requirements
-  getProgramRequirements: async (programId: string): Promise<ProgramRequirements> => {
-    const { data } = await api.get(`/api/programs/${programId}/requirements`);
-    return data;
-  },
 };

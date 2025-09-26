@@ -9,15 +9,25 @@ import { useSchedule } from '@/contexts/ScheduleContext';
 import { useDebounce } from '@/lib/hooks';
 import { PlannedCourse } from '@/types/planner';
 import { cn } from '@/lib/utils';
+import { findCourseRequirementMatches } from '@/lib/requirementTracking';
+import { ValidationModal } from '@/app/components/ValidationModal';
+import { CourseValidationResult } from '@/contexts/ScheduleContext';
 
 interface CourseSelectorProps {
   onAddCourse?: (course: PlannedCourse) => void;
+  targetSemesterId?: string;
 }
 
-export function CourseSelector({ onAddCourse }: CourseSelectorProps) {
+export function CourseSelector({ onAddCourse, targetSemesterId }: CourseSelectorProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedQuery = useDebounce(searchQuery, 300);
-  const { schedule } = useSchedule();
+  const [validationModal, setValidationModal] = useState<{
+    isOpen: boolean;
+    validation: CourseValidationResult | null;
+    course: PlannedCourse | null;
+  }>({ isOpen: false, validation: null, course: null });
+
+  const { schedule, selectedPrograms, addCourseWithValidation } = useSchedule();
 
   const { data: courses, isLoading } = useQuery({
     queryKey: ['courses', 'search', debouncedQuery],
@@ -30,7 +40,7 @@ export function CourseSelector({ onAddCourse }: CourseSelectorProps) {
     schedule.semesters.flatMap(sem => sem.courses.map(c => c.course_id))
   );
 
-  const handleAddCourse = (course: any) => {
+  const handleAddCourse = async (course: any) => {
     const plannedCourse: PlannedCourse = {
       course_id: course.course_id,
       name: course.name,
@@ -38,8 +48,41 @@ export function CourseSelector({ onAddCourse }: CourseSelectorProps) {
       department_code: course.department_code,
     };
 
-    if (onAddCourse) {
-      onAddCourse(plannedCourse);
+    // If we have a target semester, validate before adding
+    if (targetSemesterId) {
+      try {
+        const validation = await addCourseWithValidation(targetSemesterId, plannedCourse);
+
+        if (validation.isValid || validation.errors.length === 0) {
+          // Course was added successfully, call onAddCourse if provided
+          if (onAddCourse) {
+            onAddCourse(plannedCourse);
+          }
+        }
+
+        // Show validation modal for both success and failure
+        setValidationModal({
+          isOpen: true,
+          validation,
+          course: plannedCourse
+        });
+      } catch (error) {
+        console.error('Error adding course:', error);
+        setValidationModal({
+          isOpen: true,
+          validation: {
+            isValid: false,
+            errors: ['An error occurred while adding the course. Please try again.'],
+            warnings: []
+          },
+          course: plannedCourse
+        });
+      }
+    } else {
+      // No validation, just add the course
+      if (onAddCourse) {
+        onAddCourse(plannedCourse);
+      }
     }
   };
 
@@ -51,7 +94,7 @@ export function CourseSelector({ onAddCourse }: CourseSelectorProps) {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search for courses to add..."
-          className="w-full px-4 py-2 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full pr-4 py-2 pl-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
         {isLoading && (
@@ -63,21 +106,37 @@ export function CourseSelector({ onAddCourse }: CourseSelectorProps) {
         <div className="space-y-2 max-h-[400px] overflow-y-auto">
           {courses.map((course) => {
             const isScheduled = scheduledCourseIds.has(course.course_id);
-            
+            const requirementMatches = findCourseRequirementMatches(course.course_id, selectedPrograms);
+            const hasRequirementMatch = requirementMatches.length > 0;
+
             return (
               <div
                 key={course.course_id}
                 className={cn(
                   'flex items-center justify-between p-3 bg-white border rounded-lg',
-                  isScheduled && 'opacity-50'
+                  isScheduled && 'opacity-50',
+                  hasRequirementMatch && 'border-blue-300 bg-blue-50'
                 )}
               >
                 <div className="flex-1 min-w-0">
-                  <div className="font-medium text-sm">{course.course_id}</div>
+                  <div className="flex items-center gap-2">
+                    <div className="font-medium text-sm">{course.course_id}</div>
+                    {hasRequirementMatch && (
+                      <span className="px-2 py-0.5 text-xs bg-blue-100 text-blue-800 rounded-full">
+                        Fulfills Requirements
+                      </span>
+                    )}
+                  </div>
                   <div className="text-xs text-gray-600 truncate">{course.name}</div>
                   <div className="text-xs text-gray-500">
                     {course.credits} credits • {course.department_code}
                   </div>
+                  {hasRequirementMatch && (
+                    <div className="text-xs text-blue-600 mt-1">
+                      {requirementMatches.flatMap(match => match.requirementTitles).slice(0, 2).join(', ')}
+                      {requirementMatches.flatMap(match => match.requirementTitles).length > 2 && '...'}
+                    </div>
+                  )}
                 </div>
                 <button
                   onClick={() => handleAddCourse(course)}
@@ -86,7 +145,9 @@ export function CourseSelector({ onAddCourse }: CourseSelectorProps) {
                     'p-2 rounded transition-colors',
                     isScheduled
                       ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                      : 'bg-blue-500 text-white hover:bg-blue-600'
+                      : hasRequirementMatch
+                      ? 'bg-blue-500 text-white hover:bg-blue-600'
+                      : 'bg-gray-500 text-white hover:bg-gray-600'
                   )}
                   title={isScheduled ? 'Already in schedule' : 'Add to schedule'}
                 >
@@ -97,6 +158,13 @@ export function CourseSelector({ onAddCourse }: CourseSelectorProps) {
           })}
         </div>
       )}
+
+      <ValidationModal
+        isOpen={validationModal.isOpen}
+        onClose={() => setValidationModal({ isOpen: false, validation: null, course: null })}
+        validation={validationModal.validation}
+        courseId={validationModal.course?.course_id}
+      />
     </div>
   );
 }

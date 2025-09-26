@@ -19,8 +19,65 @@
   }
 }
 
+html,
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+  min-height: 100%;
+}
+
+html {
+  background-color: #ffffff;
+  /* bg-gray-50 equivalent */
+}
+
+body {
+  background-color: #f9fafb;
+  /* bg-gray-50 equivalent */
+}
+
+/* Fix input text visibility */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="search"],
+textarea,
+select {
+  color: #1f2937 !important;
+  /* Dark gray text */
+  caret-color: #2563eb !important;
+  /* Blue cursor */
+}
+
+input[type="text"]::placeholder,
+input[type="email"]::placeholder,
+input[type="password"]::placeholder,
+input[type="number"]::placeholder,
+input[type="search"]::placeholder,
+textarea::placeholder {
+  color: #9ca3af !important;
+  /* Medium gray placeholder */
+}
+
+/* Ensure focus states are visible */
+input:focus,
+textarea:focus,
+select:focus {
+  color: #111827 !important;
+  /* Even darker on focus */
+  caret-color: #1d4ed8 !important;
+  /* Darker blue cursor on focus */
+}
+
+/* Make sure cursor is always visible and blinking */
+input,
+textarea {
+  cursor: text !important;
+}
+
+input:focus,
+textarea:focus {
+  cursor: text !important;
 }

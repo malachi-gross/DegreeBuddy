@@ -11,14 +11,17 @@ import { Program } from '@/types/program';
 export default function ProgramsPage() {
   const [filter, setFilter] = useState<'all' | 'major' | 'minor'>('all');
 
-  const { data: programs, isLoading } = useQuery({
-    queryKey: ['programs', filter],
-    queryFn: () => programApi.getPrograms(filter === 'all' ? undefined : filter),
+  const { data: allPrograms, isLoading } = useQuery({
+    queryKey: ['programs'],
+    queryFn: () => programApi.getPrograms(),
   });
 
-  const filteredPrograms = programs || [];
-  const majors = filteredPrograms.filter(p => p.program_type === 'major');
-  const minors = filteredPrograms.filter(p => p.program_type === 'minor');
+  const programs = allPrograms || [];
+  const majors = programs.filter(p => p.program_type === 'Major');
+  const minors = programs.filter(p => p.program_type === 'Minor');
+
+  const filteredPrograms = filter === 'all' ? programs :
+                          filter === 'major' ? majors : minors;
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
@@ -81,7 +84,7 @@ export default function ProgramsPage() {
 }
 
 function ProgramCard({ program }: { program: Program }) {
-  const Icon = program.program_type === 'major' ? GraduationCap : Award;
+  const Icon = program.program_type === 'Major' ? GraduationCap : Award;
   
   return (
     <Link
@@ -91,7 +94,7 @@ function ProgramCard({ program }: { program: Program }) {
       <div className="flex items-start justify-between mb-3">
         <Icon className="w-8 h-8 text-blue-600" />
         <span className={`text-sm px-2 py-1 rounded-full ${
-          program.program_type === 'major'
+          program.program_type === 'Major'
             ? 'bg-blue-100 text-blue-700'
             : 'bg-purple-100 text-purple-700'
         }`}>

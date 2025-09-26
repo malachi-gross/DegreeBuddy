@@ -3,16 +3,33 @@
 
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { Semester, PlannedCourse, Schedule } from '@/types/planner';
+import { Program } from '@/types/program';
+import { validateCoursePrerequisites, preloadScheduleCourses } from '@/lib/courseCache';
+import { TransferCredit } from '@/app/components/TransferCreditManager';
+
+export interface CourseValidationResult {
+  isValid: boolean;
+  errors: string[];
+  warnings: string[];
+}
 
 interface ScheduleContextType {
   schedule: Schedule;
+  selectedPrograms: Program[];
+  transferCredits: TransferCredit[];
   addSemester: () => void;
   removeSemester: (semesterId: string) => void;
   addCourse: (semesterId: string, course: PlannedCourse) => void;
+  addCourseWithValidation: (semesterId: string, course: PlannedCourse) => Promise<CourseValidationResult>;
   removeCourse: (semesterId: string, courseId: string) => void;
   moveCourse: (fromSemesterId: string, toSemesterId: string, courseId: string) => void;
   getCompletedCourses: (beforeSemesterId?: string) => string[];
   getTotalCredits: (semesterId: string) => number;
+  addProgram: (program: Program) => void;
+  removeProgram: (programId: string) => void;
+  validateCourseAddition: (semesterId: string, courseId: string) => Promise<CourseValidationResult>;
+  addTransferCredit: (credit: TransferCredit) => void;
+  removeTransferCredit: (creditId: string) => void;
 }
 
 const ScheduleContext = createContext<ScheduleContextType | undefined>(undefined);
@@ -38,6 +55,9 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
     createdAt: new Date(),
     updatedAt: new Date(),
   });
+
+  const [selectedPrograms, setSelectedPrograms] = useState<Program[]>([]);
+  const [transferCredits, setTransferCredits] = useState<TransferCredit[]>([]);
 
   const addSemester = useCallback(() => {
     const lastSemester = schedule.semesters[schedule.semesters.length - 1];
@@ -128,17 +148,20 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
   const getCompletedCourses = useCallback(
     (beforeSemesterId?: string): string[] => {
       const completedCourses: string[] = [];
-      
+
+      // Include transfer/placement credits as completed courses
+      completedCourses.push(...transferCredits.map(credit => credit.course_id));
+
       for (const semester of schedule.semesters) {
         if (beforeSemesterId && semester.id === beforeSemesterId) {
           break;
         }
         completedCourses.push(...semester.courses.map((c) => c.course_id));
       }
-      
+
       return completedCourses;
     },
-    [schedule.semesters]
+    [schedule.semesters, transferCredits]
   );
 
   const getTotalCredits = useCallback((semesterId: string): number => {
@@ -151,17 +174,86 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
     }, 0);
   }, [schedule.semesters]);
 
+  const addProgram = useCallback((program: Program) => {
+    setSelectedPrograms((prev) => [...prev, program]);
+  }, []);
+
+  const removeProgram = useCallback((programId: string) => {
+    setSelectedPrograms((prev) => prev.filter((p) => p.program_id !== programId));
+  }, []);
+
+  const validateCourseAddition = useCallback(async (
+    semesterId: string,
+    courseId: string
+  ): Promise<CourseValidationResult> => {
+    try {
+      const validation = await validateCoursePrerequisites(courseId, semesterId, schedule.semesters, transferCredits);
+      return validation;
+    } catch (error) {
+      console.error('Error validating course prerequisites:', error);
+      return {
+        isValid: false,
+        errors: ['Unable to validate course prerequisites. Please try again.'],
+        warnings: []
+      };
+    }
+  }, [schedule.semesters, transferCredits]);
+
+  const addCourseWithValidation = useCallback(async (
+    semesterId: string,
+    course: PlannedCourse
+  ): Promise<CourseValidationResult> => {
+    // Check if course is already in schedule
+    const existingCourse = schedule.semesters.some(sem =>
+      sem.courses.some(c => c.course_id === course.course_id)
+    );
+
+    if (existingCourse) {
+      return {
+        isValid: false,
+        errors: [`${course.course_id} is already in your schedule`],
+        warnings: []
+      };
+    }
+
+    // Validate prerequisites
+    const validation = await validateCourseAddition(semesterId, course.course_id);
+
+    // If validation passes or only has warnings, add the course
+    if (validation.isValid || validation.errors.length === 0) {
+      addCourse(semesterId, course);
+    }
+
+    return validation;
+  }, [schedule.semesters, validateCourseAddition, addCourse]);
+
+  const addTransferCredit = useCallback((credit: TransferCredit) => {
+    setTransferCredits((prev) => [...prev, credit]);
+  }, []);
+
+  const removeTransferCredit = useCallback((creditId: string) => {
+    setTransferCredits((prev) => prev.filter(credit => credit.id !== creditId));
+  }, []);
+
   return (
     <ScheduleContext.Provider
       value={{
         schedule,
+        selectedPrograms,
+        transferCredits,
         addSemester,
         removeSemester,
         addCourse,
+        addCourseWithValidation,
         removeCourse,
         moveCourse,
         getCompletedCourses,
         getTotalCredits,
+        addProgram,
+        removeProgram,
+        validateCourseAddition,
+        addTransferCredit,
+        removeTransferCredit,
       }}
     >
       {children}
