@@ -13,6 +13,19 @@ import { adminCourseApi } from '../../../lib/admin-api';
 import { Search, Plus, Trash2, Copy, Eye, EyeOff } from 'lucide-react';
 import RequisiteSimpleTree from '../../components/RequisiteSimpleTree';
 
+const formatRequisiteType = (type: string): string => {
+  switch (type) {
+    case 'prerequisite':
+      return 'Prerequisite';
+    case 'corequisite':
+      return 'Corequisite';
+    case 'pre_or_corequisite':
+      return 'Pre or Corequisite';
+    default:
+      return type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
+  }
+};
+
 interface RequisiteBuilderProps {
   rules: RequisiteRule[];
   onChange: (rules: RequisiteRule[]) => void;
@@ -504,8 +517,8 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
         <div key={rule.id} className="border border-gray-300 rounded-lg p-6 bg-white shadow-sm">
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-4">
-              <h4 className="text-lg font-medium text-gray-900 capitalize">
-                {rule.requisiteType.replace('_', ' ')}
+              <h4 className="text-lg font-medium text-gray-900">
+                {formatRequisiteType(rule.requisiteType)}
               </h4>
               <span className="text-sm px-3 py-1 bg-gray-100 text-gray-700 rounded-full">
                 Rule {index + 1}

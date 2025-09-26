@@ -9,6 +9,19 @@ import RequisiteTreeDisplay from '../../../../components/RequisiteTreeDisplay';
 import { ArrowLeft, Edit, AlertCircle, Loader2, BookOpen, GraduationCap, Clock, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
 
+const formatRequisiteType = (type: string): string => {
+  switch (type) {
+    case 'prerequisite':
+      return 'Prerequisite';
+    case 'corequisite':
+      return 'Corequisite';
+    case 'pre_or_corequisite':
+      return 'Pre or Corequisite';
+    default:
+      return type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
+  }
+};
+
 export default function ViewCoursePage() {
   const router = useRouter();
   const params = useParams();
@@ -178,7 +191,7 @@ export default function ViewCoursePage() {
               <div key={rule.id} className="border border-gray-200 rounded-lg p-4">
                 <div className="flex items-center justify-between mb-4">
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                    {rule.requisiteType.charAt(0).toUpperCase() + rule.requisiteType.slice(1)}
+                    {formatRequisiteType(rule.requisiteType)}
                   </span>
                   <button
                     onClick={() => setShowTextView(prev => ({

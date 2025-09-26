@@ -18,6 +18,19 @@ import AutofillButton, { type AutofillData } from './components/AutofillButton';
 import AutofillPreviewModal from './components/AutofillPreviewModal';
 import { Save, ArrowLeft, Eye, AlertCircle } from 'lucide-react';
 
+const formatRequisiteType = (type: string): string => {
+  switch (type) {
+    case 'prerequisite':
+      return 'Prerequisite';
+    case 'corequisite':
+      return 'Corequisite';
+    case 'pre_or_corequisite':
+      return 'Pre or Corequisite';
+    default:
+      return type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
+  }
+};
+
 export default function NewCoursePage() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -161,8 +174,8 @@ export default function NewCoursePage() {
               {formData.requisites.map((rule) => (
                 <div key={rule.id} className="border border-gray-200 rounded-lg p-3">
                   <div className="flex items-center mb-2">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 capitalize">
-                      {rule.requisiteType.replace('_', ' ')}
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                      {formatRequisiteType(rule.requisiteType)}
                     </span>
                   </div>
                   <div className="bg-gray-50 rounded p-2">
