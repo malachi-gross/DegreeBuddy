@@ -2,7 +2,7 @@ export interface Program {
   id: number;
   program_id: string;
   name: string;
-  program_type: 'major' | 'minor';
+  program_type: 'Major' | 'Minor';
   degree_type: string | null;
   total_credit_hours: number | null;
   url: string | null;

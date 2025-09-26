@@ -65,7 +65,7 @@ export default function ProgramDetailPage() {
               <div className="flex items-center gap-4 text-gray-600">
                 <span className="flex items-center">
                   <GraduationCap className="w-5 h-5 mr-1" />
-                  {program.program_type === 'major' ? 'Major' : 'Minor'}
+                  {program.program_type}
                 </span>
                 {program.degree_type && (
                   <span>{program.degree_type}</span>
@@ -84,7 +84,7 @@ export default function ProgramDetailPage() {
         {program.requirements && program.requirements.length > 0 && (
           <div className="p-6">
             <h2 className="text-xl font-semibold mb-6 text-gray-800">Requirements</h2>
-            <ProgramRequirementDisplay sections={program.requirements} />
+            <ProgramRequirementDisplay sections={program.requirements as any} />
           </div>
         )}
       </div>
