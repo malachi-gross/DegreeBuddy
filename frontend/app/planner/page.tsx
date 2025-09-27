@@ -10,10 +10,12 @@ import { CourseCard } from '@/app/components/planner/CourseCard';
 import { CourseSelector } from '@/app/components/planner/CourseSearch';
 import { ProgramSelector } from '@/app/components/ProgramSelector';
 import { RequirementProgress } from '@/app/components/RequirementProgress';
+import { GenEdProgress } from '@/app/components/GenEdProgress';
 import { CreditTracker } from '@/app/components/CreditTracker';
 import { TransferCreditManager } from '@/app/components/TransferCreditManager';
 import { PlannedCourse } from '@/types/planner';
 import { calculateRequirementProgress } from '@/lib/requirementTracking';
+import { useGenEdRequirements } from '@/lib/useGenEdRequirements';
 
 function PlannerContent() {
   const { schedule, selectedPrograms, addSemester, moveCourse, addCourseWithValidation, addProgram, removeProgram, getCompletedCourses } = useSchedule();
@@ -23,6 +25,7 @@ function PlannerContent() {
 
   const completedCourses = getCompletedCourses();
   const requirementProgress = calculateRequirementProgress(selectedPrograms, completedCourses);
+  const { genEdProgress } = useGenEdRequirements(completedCourses);
 
   const handleDragStart = (event: any) => {
     const { active } = event;
@@ -120,10 +123,18 @@ function PlannerContent() {
             {/* Transfer Credits */}
             <TransferCreditManager />
 
-            {/* Requirements */}
+            {/* General Education Requirements */}
+            <div>
+              <GenEdProgress
+                progress={genEdProgress}
+                onAddCourse={handleAddCourseFromRequirement}
+              />
+            </div>
+
+            {/* Program Requirements */}
             {selectedPrograms.length > 0 ? (
               <div>
-                <h2 className="text-xl font-semibold text-gray-900 mb-4">Requirements</h2>
+                <h2 className="text-xl font-semibold text-gray-900 mb-4">Program Requirements</h2>
                 <RequirementProgress
                   programs={selectedPrograms}
                   progress={requirementProgress}
@@ -132,7 +143,7 @@ function PlannerContent() {
               </div>
             ) : (
               <div className="bg-gray-50 p-6 rounded-lg border-2 border-dashed border-gray-300 text-center">
-                <p className="text-gray-600">Select a program to see requirements</p>
+                <p className="text-gray-600">Select a program to see program-specific requirements</p>
               </div>
             )}
           </div>

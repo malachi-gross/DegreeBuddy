@@ -6,6 +6,7 @@ export interface Course {
   description: string | null;
   department_code: string;
   gen_ed: string[] | null;
+  gen_ed_fulfillments?: string[] | null;
   grading_status: string | null;
   requisites?: Array<{
     id: string;

@@ -295,10 +295,17 @@ def get_course(course_id: str):
     with get_db_connection() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("""
-                SELECT c.*, d.code as department_code
+                SELECT c.*, d.code as department_code,
+                       COALESCE(
+                           ARRAY_AGG(gec.category_code) FILTER (WHERE gec.category_code IS NOT NULL),
+                           ARRAY[]::text[]
+                       ) as gen_ed_fulfillments
                 FROM courses c
                 JOIN departments d ON c.department_id = d.id
+                LEFT JOIN course_gen_ed_fulfillments cgef ON c.id = cgef.course_id
+                LEFT JOIN gen_ed_categories gec ON cgef.gen_ed_category_id = gec.id
                 WHERE c.course_id = %s
+                GROUP BY c.id, d.code
             """, (course_id,))
             
             course = cur.fetchone()

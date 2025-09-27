@@ -14,6 +14,8 @@ import { adminCourseApi } from '../../../../../lib/admin-api';
 import GenEdSelector from '../../../components/GenEdSelector';
 import RequisiteBuilder from '../../../components/RequisiteBuilder';
 import DepartmentAutocomplete from '../../../components/DepartmentAutocomplete';
+import AutofillButton, { type AutofillData } from '../../new/components/AutofillButton';
+import AutofillPreviewModal from '../../new/components/AutofillPreviewModal';
 import { Save, ArrowLeft, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
 
 const formatRequisiteType = (type: string): string => {
@@ -36,6 +38,8 @@ export default function EditCoursePage() {
 
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [autofillData, setAutofillData] = useState<AutofillData | null>(null);
+  const [showAutofillModal, setShowAutofillModal] = useState(false);
 
   // Fetch existing course data
   const { data: course, isLoading, error } = useQuery({
@@ -49,6 +53,7 @@ export default function EditCoursePage() {
     control,
     watch,
     reset,
+    setValue,
     formState: { errors, isValid, isDirty }
   } = useForm<CourseFormData>({
     resolver: zodResolver(courseFormSchema),
@@ -81,6 +86,21 @@ export default function EditCoursePage() {
   }, [course, reset]);
 
   const watchedData = watch();
+
+  // Handle autofill data from UNC catalog
+  const handleAutofillData = (data: AutofillData) => {
+    setAutofillData(data);
+    setShowAutofillModal(true);
+  };
+
+  // Apply selected autofill changes to the form
+  const handleApplyAutofillChanges = (changes: Partial<CourseFormData>) => {
+    Object.entries(changes).forEach(([field, value]) => {
+      setValue(field as keyof CourseFormData, value, { shouldDirty: true });
+    });
+    setShowAutofillModal(false);
+    setAutofillData(null);
+  };
 
   const onSubmit = async (data: CourseFormData) => {
     setIsSubmitting(true);
@@ -299,6 +319,16 @@ export default function EditCoursePage() {
                   {errors.courseNumber && (
                     <p className="mt-1 text-sm text-red-600">{errors.courseNumber.message}</p>
                   )}
+
+                  {/* Autofill Button */}
+                  <div className="mt-3">
+                    <AutofillButton
+                      department={watchedData.department}
+                      courseNumber={watchedData.courseNumber}
+                      onAutofillData={handleAutofillData}
+                      disabled={isSubmitting}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -445,6 +475,20 @@ export default function EditCoursePage() {
           </div>
         )}
       </div>
+
+      {/* Autofill Preview Modal */}
+      {autofillData && (
+        <AutofillPreviewModal
+          isOpen={showAutofillModal}
+          onClose={() => {
+            setShowAutofillModal(false);
+            setAutofillData(null);
+          }}
+          autofillData={autofillData}
+          currentFormData={watchedData}
+          onApplyChanges={handleApplyAutofillChanges}
+        />
+      )}
     </div>
   );
 }

@@ -1,0 +1,163 @@
+'use client';
+
+import { GraduationCap, CheckCircle, Circle, ChevronDown, ChevronRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { useState } from 'react';
+import { GenEdProgress as GenEdProgressType, GenEdRequirement } from '@/types/gen-ed';
+
+interface GenEdProgressProps {
+  progress: GenEdProgressType;
+  onAddCourse?: (courseId: string) => void;
+}
+
+export function GenEdProgress({ progress, onAddCourse }: GenEdProgressProps) {
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set(['First-Year Foundations']));
+
+  const toggleGroup = (groupName: string) => {
+    const newExpanded = new Set(expandedGroups);
+    if (newExpanded.has(groupName)) {
+      newExpanded.delete(groupName);
+    } else {
+      newExpanded.add(groupName);
+    }
+    setExpandedGroups(newExpanded);
+  };
+
+  if (progress.totalRequirements === 0) {
+    return (
+      <div className="bg-white p-6 rounded-lg border">
+        <div className="text-center py-8">
+          <GraduationCap className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-gray-900 mb-2">
+            General Education Requirements
+          </h3>
+          <p className="text-gray-600">
+            Loading requirements...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const progressPercentage = progress.totalRequirements > 0
+    ? (progress.completedRequirements / progress.totalRequirements) * 100
+    : 0;
+
+  // Define the group order
+  const groupOrder = [
+    'First-Year Foundations',
+    'Focus Capacities',
+    'Reflection and Integration',
+    'Additional Requirements'
+  ];
+
+  return (
+    <div className="bg-white p-6 rounded-lg border">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-3">
+          <GraduationCap className="w-6 h-6 text-green-600" />
+          <div>
+            <h3 className="font-semibold text-gray-900">General Education</h3>
+            <p className="text-sm text-gray-600">University Requirements</p>
+          </div>
+        </div>
+        <div className="text-right">
+          <div className="text-2xl font-bold text-gray-900">
+            {Math.round(progressPercentage)}%
+          </div>
+          <div className="text-sm text-gray-600">
+            {progress.completedRequirements} of {progress.totalRequirements} requirements
+          </div>
+        </div>
+      </div>
+
+      <div className="w-full bg-gray-200 rounded-full h-2 mb-6">
+        <div
+          className="h-2 rounded-full transition-all duration-300 bg-green-600"
+          style={{ width: `${progressPercentage}%` }}
+        />
+      </div>
+
+      <div className="space-y-4">
+        {groupOrder.map((groupName) => {
+          const groupRequirements = progress.groupedCategories[groupName] || [];
+          if (groupRequirements.length === 0) return null;
+
+          const isExpanded = expandedGroups.has(groupName);
+          const groupCompleted = groupRequirements.filter(req => req.isCompleted).length;
+          const groupTotal = groupRequirements.length;
+
+          return (
+            <div key={groupName} className="border-l-4 border-green-200 pl-4">
+              <button
+                onClick={() => toggleGroup(groupName)}
+                className="w-full flex items-center justify-between mb-2 text-left hover:bg-gray-50 p-2 rounded -ml-2"
+              >
+                <div className="flex items-center gap-2">
+                  {isExpanded ? (
+                    <ChevronDown className="w-4 h-4 text-gray-400" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-gray-400" />
+                  )}
+                  <h4 className="font-medium text-gray-900">{groupName}</h4>
+                </div>
+                <span className="text-sm text-gray-600">
+                  {groupCompleted}/{groupTotal}
+                </span>
+              </button>
+
+              {isExpanded && (
+                <div className="space-y-3 ml-6">
+                  {groupRequirements.map((requirement) => (
+                    <GenEdRequirementItem
+                      key={requirement.id}
+                      requirement={requirement}
+                      onAddCourse={onAddCourse}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+interface GenEdRequirementItemProps {
+  requirement: GenEdRequirement;
+  onAddCourse?: (courseId: string) => void;
+}
+
+function GenEdRequirementItem({ requirement, onAddCourse }: GenEdRequirementItemProps) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        {requirement.isCompleted ? (
+          <CheckCircle className="w-4 h-4 text-green-600" />
+        ) : (
+          <Circle className="w-4 h-4 text-gray-400" />
+        )}
+        <span className={cn(
+          'text-sm font-medium',
+          requirement.isCompleted ? 'text-gray-900' : 'text-gray-700'
+        )}>
+          {requirement.categoryName}
+        </span>
+      </div>
+
+      {requirement.fulfillingCourses.length > 0 && (
+        <div className="ml-6 text-xs text-green-600">
+          Fulfilled by: {requirement.fulfillingCourses.join(', ')}
+        </div>
+      )}
+
+      {!requirement.isCompleted && (
+        <div className="ml-6 text-xs text-gray-500">
+          <p>{requirement.categoryCode}: Search for courses that fulfill this requirement</p>
+        </div>
+      )}
+    </div>
+  );
+}
