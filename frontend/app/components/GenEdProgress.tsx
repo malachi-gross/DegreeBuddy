@@ -153,9 +153,18 @@ function GenEdRequirementItem({ requirement, onAddCourse }: GenEdRequirementItem
         </div>
       )}
 
-      {!requirement.isCompleted && (
-        <div className="ml-6 text-xs text-gray-500">
-          <p>{requirement.categoryCode}: Search for courses that fulfill this requirement</p>
+      {!requirement.isCompleted && onAddCourse && (
+        <div className="ml-6 flex items-center justify-between">
+          <div className="text-xs text-gray-500">
+            <p>{requirement.categoryCode}: Search for courses that fulfill this requirement</p>
+          </div>
+          <button
+            onClick={() => onAddCourse(`search:${requirement.categoryCode}`)}
+            className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+            title="Search for courses"
+          >
+            Search Courses
+          </button>
         </div>
       )}
     </div>

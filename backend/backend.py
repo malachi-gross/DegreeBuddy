@@ -253,41 +253,62 @@ def read_root():
     return {"message": "UNC Course API", "version": "1.0"}
 
 @app.get("/api/courses/search")
-def search_courses(q: str, limit: int = 20):
+def search_courses(q: str, limit: int = 20, gen_ed: Optional[str] = None):
     if not q or len(q) < 1:
         return []
-    
+
     with get_db_connection() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            # Use the full-text search that we know works
-            cur.execute("""
-                SELECT c.*, d.code as department_code
+            # Build base query with optional gen ed filtering
+            base_joins = """
                 FROM courses c
                 JOIN departments d ON c.department_id = d.id
-                WHERE c.search_vector @@ plainto_tsquery('english', %s)
-                ORDER BY ts_rank(c.search_vector, plainto_tsquery('english', %s)) DESC
+            """
+
+            gen_ed_join = ""
+            gen_ed_where = ""
+            params = []
+
+            if gen_ed:
+                gen_ed_join = """
+                    JOIN course_gen_ed_fulfillments cgef ON c.id = cgef.course_id
+                    JOIN gen_ed_categories gec ON cgef.gen_ed_category_id = gec.id
+                """
+                gen_ed_where = " AND gec.category_code = %s"
+                params.append(gen_ed)
+
+            # Use the full-text search that we know works
+            query = f"""
+                SELECT DISTINCT c.*, d.code as department_code,
+                       ts_rank(c.search_vector, plainto_tsquery('english', %s)) as rank_score
+                {base_joins}
+                {gen_ed_join}
+                WHERE c.search_vector @@ plainto_tsquery('english', %s){gen_ed_where}
+                ORDER BY rank_score DESC
                 LIMIT %s
-            """, (q, q, limit))
-            
+            """
+
+            cur.execute(query, (q, q, *params, limit))
             results = cur.fetchall()
-            
+
             # If no results with full-text, try simple ILIKE as fallback
             if not results:
                 search_pattern = f"%{q}%"
-                cur.execute("""
-                    SELECT c.*, d.code as department_code
-                    FROM courses c
-                    JOIN departments d ON c.department_id = d.id
-                    WHERE 
-                        c.course_id ILIKE %s OR 
-                        c.name ILIKE %s OR 
-                        d.code ILIKE %s
+                fallback_query = f"""
+                    SELECT DISTINCT c.*, d.code as department_code
+                    {base_joins}
+                    {gen_ed_join}
+                    WHERE
+                        (c.course_id ILIKE %s OR
+                         c.name ILIKE %s OR
+                         d.code ILIKE %s){gen_ed_where}
                     ORDER BY c.course_id
                     LIMIT %s
-                """, (search_pattern, search_pattern, search_pattern, limit))
-                
+                """
+
+                cur.execute(fallback_query, (search_pattern, search_pattern, search_pattern, *params, limit))
                 results = cur.fetchall()
-            
+
             return results if results else []
 
 @app.get("/api/courses/{course_id}")

@@ -36,7 +36,8 @@ export function RequirementCourseCard({
       },
       programId,
       requirementId
-    }
+    },
+    disabled: course.isCompleted
   });
 
   const style = transform ? {
@@ -54,11 +55,11 @@ export function RequirementCourseCard({
           : course.isRequired
           ? 'bg-red-50 border-red-200 hover:bg-red-100'
           : 'bg-gray-50 border-gray-200 hover:bg-gray-100',
-        isDragging && 'opacity-50 shadow-lg',
+        isDragging && 'opacity-50 shadow-lg ring-2 ring-blue-300',
         !course.isCompleted && 'cursor-grab active:cursor-grabbing'
       )}
-      {...attributes}
-      {...listeners}
+      {...(!course.isCompleted ? attributes : {})}
+      {...(!course.isCompleted ? listeners : {})}
     >
       <div className="flex items-center gap-2">
         {course.isCompleted ? (

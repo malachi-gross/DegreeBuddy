@@ -16,9 +16,10 @@ import { CourseValidationResult } from '@/contexts/ScheduleContext';
 interface CourseSelectorProps {
   onAddCourse?: (course: PlannedCourse) => void;
   targetSemesterId?: string;
+  genEdFilter?: string;
 }
 
-export function CourseSelector({ onAddCourse, targetSemesterId }: CourseSelectorProps) {
+export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: CourseSelectorProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedQuery = useDebounce(searchQuery, 300);
   const [validationModal, setValidationModal] = useState<{
@@ -30,8 +31,8 @@ export function CourseSelector({ onAddCourse, targetSemesterId }: CourseSelector
   const { schedule, selectedPrograms, addCourseWithValidation } = useSchedule();
 
   const { data: courses, isLoading } = useQuery({
-    queryKey: ['courses', 'search', debouncedQuery],
-    queryFn: () => courseApi.searchCourses(debouncedQuery),
+    queryKey: ['courses', 'search', debouncedQuery, genEdFilter],
+    queryFn: () => courseApi.searchCourses(debouncedQuery, 20, genEdFilter),
     enabled: debouncedQuery.length > 2,
   });
 
@@ -93,7 +94,7 @@ export function CourseSelector({ onAddCourse, targetSemesterId }: CourseSelector
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search for courses to add..."
+          placeholder={genEdFilter ? `Search courses that fulfill ${genEdFilter}...` : "Search for courses to add..."}
           className="w-full pr-4 py-2 pl-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />

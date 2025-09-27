@@ -22,6 +22,7 @@ function PlannerContent() {
   const [showCourseSelector, setShowCourseSelector] = useState(false);
   const [selectedSemesterId, setSelectedSemesterId] = useState<string | null>(null);
   const [activeCourse, setActiveCourse] = useState<PlannedCourse | null>(null);
+  const [genEdFilter, setGenEdFilter] = useState<string | undefined>(undefined);
 
   const completedCourses = getCompletedCourses();
   const requirementProgress = calculateRequirementProgress(selectedPrograms, completedCourses);
@@ -77,17 +78,44 @@ function PlannerContent() {
     // This callback is triggered when course is successfully added via validation
     setShowCourseSelector(false);
     setSelectedSemesterId(null);
+    setGenEdFilter(undefined);
   };
 
   const openCourseSelector = (semesterId: string) => {
+    setGenEdFilter(undefined); // Clear any gen ed filter for regular course search
     setSelectedSemesterId(semesterId);
     setShowCourseSelector(true);
   };
 
-  const handleAddCourseFromRequirement = (courseId: string) => {
-    // For now, just open the course selector - in a real app you'd add the course directly
-    // This could be enhanced to auto-add to the next available semester
-    console.log('Adding course from requirement:', courseId);
+  const handleAddCourseFromRequirement = async (courseId: string) => {
+    // Check if this is a search request
+    if (courseId.startsWith('search:')) {
+      const genEdCode = courseId.replace('search:', '');
+      // For gen ed searches, open the course selector with gen ed filter
+      setGenEdFilter(genEdCode);
+      setShowCourseSelector(true);
+      setSelectedSemesterId(schedule.semesters[0]?.id || null);
+      return;
+    }
+
+    // Find the next available semester (first one with less than 5 courses)
+    const targetSemester = schedule.semesters.find(sem => sem.courses.length < 5) || schedule.semesters[0];
+
+    if (targetSemester) {
+      try {
+        // Create a basic course object - we'll need to fetch details from API
+        const plannedCourse: PlannedCourse = {
+          course_id: courseId,
+          name: courseId, // Will be updated when we fetch course details
+          credits: '3', // Default credits
+          department_code: courseId.split(' ')[0] || 'MISC'
+        };
+
+        await addCourseWithValidation(targetSemester.id, plannedCourse);
+      } catch (error) {
+        console.error('Error adding course from requirement:', error);
+      }
+    }
   };
 
   return (
@@ -97,7 +125,8 @@ function PlannerContent() {
           Schedule Planner
         </h1>
         <p className="text-gray-600 mb-6">
-          Plan your academic journey by selecting your program and dragging courses into semesters
+          Plan your academic journey by selecting your program and dragging courses into semesters.
+          You can drag required courses directly from the requirements panel into your schedule.
         </p>
 
         {/* Program Selection */}
@@ -200,8 +229,16 @@ function PlannerContent() {
 
               <DragOverlay>
                 {activeCourse ? (
-                  <div className="shadow-lg">
-                    <CourseCard course={activeCourse} semesterId="" />
+                  <div className="shadow-lg ring-2 ring-blue-500 bg-white rounded-lg p-3 border-2 border-blue-200">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-blue-900">{activeCourse.course_id}</span>
+                      <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
+                        {activeCourse.credits} credits
+                      </span>
+                    </div>
+                    <div className="text-sm text-blue-700 truncate">
+                      {activeCourse.name}
+                    </div>
                   </div>
                 ) : null}
               </DragOverlay>
@@ -226,7 +263,10 @@ function PlannerContent() {
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-semibold">Add Course</h2>
               <button
-                onClick={() => setShowCourseSelector(false)}
+                onClick={() => {
+                  setShowCourseSelector(false);
+                  setGenEdFilter(undefined);
+                }}
                 className="text-gray-500 hover:text-gray-700"
               >
                 ✕
@@ -235,6 +275,7 @@ function PlannerContent() {
             <CourseSelector
               onAddCourse={handleAddCourse}
               targetSemesterId={selectedSemesterId || undefined}
+              genEdFilter={genEdFilter}
             />
           </div>
         </div>

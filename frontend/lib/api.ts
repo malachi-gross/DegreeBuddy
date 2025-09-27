@@ -27,9 +27,13 @@ export const courseApi = {
 
 
   // Search courses
-  searchCourses: async (query: string, limit: number = 20): Promise<SearchResult[]> => {
+  searchCourses: async (query: string, limit: number = 20, genEdFilter?: string): Promise<SearchResult[]> => {
+    const params: any = { q: query, limit };
+    if (genEdFilter) {
+      params.gen_ed = genEdFilter;
+    }
     const { data } = await api.get('/api/courses/search', {
-      params: { q: query, limit },
+      params,
     });
     return data;
   },
