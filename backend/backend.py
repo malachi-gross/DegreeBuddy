@@ -855,7 +855,12 @@ def update_course(course_id: str, course_update: CourseUpdate):
     with get_db_connection() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             # Get original course data for activity logging
-            cur.execute("SELECT * FROM courses WHERE course_id = %s", (course_id,))
+            cur.execute("""
+                SELECT c.*, d.code as department_code
+                FROM courses c
+                JOIN departments d ON c.department_id = d.id
+                WHERE c.course_id = %s
+            """, (course_id,))
             original_course = cur.fetchone()
             if not original_course:
                 raise HTTPException(status_code=404, detail="Course not found")
@@ -864,6 +869,43 @@ def update_course(course_id: str, course_update: CourseUpdate):
             update_fields = []
             params = []
             course_data = course_update.model_dump(exclude_unset=True)
+
+            # Pre-compute change detection before any database updates
+            changes = []
+            if course_data:
+                for field, new_value in course_data.items():
+                    # Handle special fields that need custom comparison
+                    if field == 'requisites':
+                        # Compare requisites by parsing the original JSON
+                        import json
+                        try:
+                            original_requisites = []
+                            if original_course.get('requisites_note'):
+                                requisites_data = json.loads(original_course['requisites_note'])
+                                original_requisites = requisites_data.get('rules', [])
+
+                            # Compare the actual requisite rules
+                            if original_requisites != new_value:
+                                changes.append(field)
+                        except (json.JSONDecodeError, KeyError):
+                            # If we can't parse the original, consider it a change
+                            changes.append(field)
+                    elif field == 'gen_ed_fulfillments':
+                        # Compare gen ed fulfillments by querying existing fulfillments
+                        cur.execute("""
+                            SELECT gec.category_code
+                            FROM course_gen_ed_fulfillments cgef
+                            JOIN gen_ed_categories gec ON cgef.gen_ed_category_id = gec.id
+                            WHERE cgef.course_id = %s
+                            ORDER BY gec.category_code
+                        """, (original_course['id'],))
+                        original_gen_eds = [row['category_code'] for row in cur.fetchall()]
+
+                        # Compare sorted lists to check for actual changes
+                        if sorted(original_gen_eds) != sorted(new_value or []):
+                            changes.append(field)
+                    elif field in original_course and original_course[field] != new_value:
+                        changes.append(field)
 
             for field, value in course_data.items():
                 if field == 'requisites':
@@ -924,25 +966,14 @@ def update_course(course_id: str, course_update: CourseUpdate):
             else:
                 updated_course['requisites'] = []
 
-            # Log the update activity
-            course_data = course_update.model_dump(exclude_unset=True)
-            if course_data:  # Only log if there were actual changes
-                changes = []
-                for field, new_value in course_data.items():
-                    # Handle special fields that aren't directly in the courses table
-                    if field in ['gen_ed_fulfillments', 'requisites']:
-                        # These fields are always considered changes if they're in the update data
-                        changes.append(field)
-                    elif field in original_course and original_course[field] != new_value:
-                        changes.append(field)
-
-                if changes:
-                    log_activity(
+            # Log the update activity using pre-computed changes
+            if changes:
+                log_activity(
                         action_type='update',
                         resource_type='course',
                         resource_id=course_id,
                         resource_name=f"{course_id} \"{original_course['name']}\"",
-                        description=f"Updated course {original_course['department_id']} {original_course['course_number']}",
+                        description=f"Updated course {original_course['course_id']}",
                         details={
                             "fields_modified": changes,
                             "changes": course_data
