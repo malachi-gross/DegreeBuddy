@@ -30,28 +30,50 @@ interface ScheduleContextType {
   validateCourseAddition: (semesterId: string, courseId: string) => Promise<CourseValidationResult>;
   addTransferCredit: (credit: TransferCredit) => void;
   removeTransferCredit: (creditId: string) => void;
+  setStartingYear: (year: number) => void;
+  addSummerSemester: (year: number, session: 'Summer I' | 'Summer II') => void;
+  getCurrentAcademicYear: () => number;
+  addNextSemester: () => void;
+  getLastSemester: () => Semester | null;
 }
 
 const ScheduleContext = createContext<ScheduleContextType | undefined>(undefined);
 
+// Helper function to generate 4 years of fall/spring semesters
+function generateFourYearSchedule(startingYear: number): Semester[] {
+  const semesters: Semester[] = [];
+
+  for (let i = 0; i < 4; i++) {
+    const year = startingYear + i;
+
+    // Fall semester
+    semesters.push({
+      id: `fall-${year}`,
+      year: year,
+      term: 'Fall',
+      courses: [],
+    });
+
+    // Spring semester (next calendar year)
+    semesters.push({
+      id: `spring-${year + 1}`,
+      year: year + 1,
+      term: 'Spring',
+      courses: [],
+    });
+  }
+
+  return semesters;
+}
+
 export function ScheduleProvider({ children }: { children: React.ReactNode }) {
+  const currentYear = new Date().getFullYear();
+  const defaultStartingYear = currentYear; // Default to current year
+
   const [schedule, setSchedule] = useState<Schedule>({
     id: '1',
-    name: 'My Schedule',
-    semesters: [
-      {
-        id: 'fall-2024',
-        year: 2024,
-        term: 'Fall',
-        courses: [],
-      },
-      {
-        id: 'spring-2025',
-        year: 2025,
-        term: 'Spring',
-        courses: [],
-      },
-    ],
+    name: 'My Plan',
+    semesters: generateFourYearSchedule(defaultStartingYear),
     createdAt: new Date(),
     updatedAt: new Date(),
   });
@@ -235,6 +257,111 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
     setTransferCredits((prev) => prev.filter(credit => credit.id !== creditId));
   }, []);
 
+  const setStartingYear = useCallback((year: number) => {
+    setSchedule((prev) => ({
+      ...prev,
+      semesters: generateFourYearSchedule(year),
+      updatedAt: new Date(),
+    }));
+  }, []);
+
+  const addSummerSemester = useCallback((year: number, session: 'Summer I' | 'Summer II') => {
+    const sessionId = `${session.toLowerCase().replace(' ', '-')}-${year}`;
+
+    setSchedule((prev) => {
+      // Check if this summer session already exists
+      const existingSemester = prev.semesters.find(s => s.id === sessionId);
+      if (existingSemester) {
+        return prev;
+      }
+
+      const newSemester: Semester = {
+        id: sessionId,
+        year: year,
+        term: session,
+        courses: [],
+      };
+
+      // Insert summer semester in the correct chronological position
+      const newSemesters = [...prev.semesters, newSemester];
+
+      // Sort semesters chronologically
+      newSemesters.sort((a, b) => {
+        if (a.year !== b.year) return a.year - b.year;
+
+        // Sort by term within the same year
+        const termOrder = { 'Spring': 1, 'Summer I': 2, 'Summer II': 3, 'Fall': 4 };
+        return (termOrder[a.term] || 0) - (termOrder[b.term] || 0);
+      });
+
+      return {
+        ...prev,
+        semesters: newSemesters,
+        updatedAt: new Date(),
+      };
+    });
+  }, []);
+
+  const getCurrentAcademicYear = useCallback(() => {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth(); // 0-based (0 = January)
+
+    // Academic year starts in August (month 7)
+    // If we're in Jan-July, we're in the spring of the academic year that started last fall
+    // If we're in Aug-Dec, we're in the fall of the new academic year
+    return currentMonth >= 7 ? currentYear : currentYear - 1;
+  }, []);
+
+  const getLastSemester = useCallback((): Semester | null => {
+    if (schedule.semesters.length === 0) return null;
+
+    // Sort semesters chronologically and get the last one
+    const sortedSemesters = [...schedule.semesters].sort((a, b) => {
+      if (a.year !== b.year) return a.year - b.year;
+      const termOrder = { 'Spring': 1, 'Summer I': 2, 'Summer II': 3, 'Fall': 4 };
+      return (termOrder[a.term] || 0) - (termOrder[b.term] || 0);
+    });
+
+    return sortedSemesters[sortedSemesters.length - 1];
+  }, [schedule.semesters]);
+
+  const addNextSemester = useCallback(() => {
+    const lastSemester = getLastSemester();
+    if (!lastSemester) return;
+
+    let newYear = lastSemester.year;
+    let newTerm: Semester['term'] = 'Fall';
+
+    // Determine the next semester based on the last semester
+    if (lastSemester.term === 'Fall') {
+      newTerm = 'Spring';
+      newYear += 1;
+    } else if (lastSemester.term === 'Spring') {
+      newTerm = 'Fall';
+      // Stay in same year for Fall (Spring 2025 -> Fall 2025)
+    } else if (lastSemester.term === 'Summer I') {
+      newTerm = 'Fall';
+      // Stay in same year for Fall (Summer I 2025 -> Fall 2025)
+    } else if (lastSemester.term === 'Summer II') {
+      newTerm = 'Fall';
+      // Stay in same year for Fall (Summer II 2025 -> Fall 2025)
+    }
+
+    const newSemester: Semester = {
+      id: `${newTerm.toLowerCase().replace(' ', '-')}-${newYear}`,
+      year: newYear,
+      term: newTerm,
+      courses: [],
+    };
+
+    setSchedule((prev) => ({
+      ...prev,
+      semesters: [...prev.semesters, newSemester],
+      updatedAt: new Date(),
+    }));
+  }, [getLastSemester]);
+
   return (
     <ScheduleContext.Provider
       value={{
@@ -254,6 +381,11 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
         validateCourseAddition,
         addTransferCredit,
         removeTransferCredit,
+        setStartingYear,
+        addSummerSemester,
+        getCurrentAcademicYear,
+        addNextSemester,
+        getLastSemester,
       }}
     >
       {children}

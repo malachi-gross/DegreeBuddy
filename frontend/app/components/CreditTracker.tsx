@@ -75,10 +75,6 @@ export function CreditTracker({ targetCredits = 120 }: CreditTrackerProps) {
           </div>
           <div className="flex justify-between text-xs text-gray-500 mt-1">
             <span>0</span>
-            <span className="flex items-center gap-1">
-              <TrendingUp className="w-3 h-3" />
-              {Math.round(progressPercentage)}%
-            </span>
             <span>{targetCredits}</span>
           </div>
         </div>
@@ -100,64 +96,6 @@ export function CreditTracker({ targetCredits = 120 }: CreditTrackerProps) {
               </div>
               <div className="text-sm font-medium text-blue-700">
                 {scheduledCredits} credits
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Status Information */}
-        <div className="grid grid-cols-2 gap-4 pt-4 border-t">
-          <div>
-            <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">
-              Academic Standing
-            </div>
-            <div className={`text-sm font-medium ${getStatusColor()}`}>
-              {getStatusText()}
-            </div>
-          </div>
-
-          <div>
-            <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">
-              Credits Remaining
-            </div>
-            <div className="text-sm font-medium text-gray-900">
-              {remainingCredits > 0 ? `${remainingCredits} credits` : 'Complete!'}
-            </div>
-          </div>
-        </div>
-
-        {/* Milestone Information */}
-        {totalCredits < targetCredits && (
-          <div className="bg-blue-50 p-3 rounded-lg">
-            <div className="text-xs font-medium text-blue-800 mb-1">
-              Next Milestone
-            </div>
-            <div className="text-sm text-blue-700">
-              {remainingCredits <= 30 ? (
-                `${remainingCredits} credits until graduation`
-              ) : totalCredits < 30 ? (
-                `${30 - totalCredits} credits until Sophomore standing`
-              ) : totalCredits < 60 ? (
-                `${60 - totalCredits} credits until Junior standing`
-              ) : (
-                `${90 - totalCredits} credits until Senior standing`
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Graduation Achievement */}
-        {totalCredits >= targetCredits && (
-          <div className="bg-green-50 p-3 rounded-lg border border-green-200">
-            <div className="flex items-center gap-2">
-              <GraduationCap className="w-5 h-5 text-green-600" />
-              <div>
-                <div className="text-sm font-medium text-green-800">
-                  Ready to Graduate!
-                </div>
-                <div className="text-xs text-green-600">
-                  You've completed all credit requirements
-                </div>
               </div>
             </div>
           </div>

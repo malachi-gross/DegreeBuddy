@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import { DndContext, DragEndEvent, DragOverlay, closestCenter } from '@dnd-kit/core';
-import { Plus, Save, Download, Calendar } from 'lucide-react';
+import { Plus, Save, Download, Calendar, CalendarDays } from 'lucide-react';
 import { ScheduleProvider, useSchedule } from '@/contexts/ScheduleContext';
 import { SemesterCard } from '@/app/components/planner/SemesterCard';
 import { CourseCard } from '@/app/components/planner/CourseCard';
@@ -19,7 +19,21 @@ import { useGenEdRequirements } from '@/lib/useGenEdRequirements';
 import { useClickOutside } from '@/lib/useClickOutside';
 
 function PlannerContent() {
-  const { schedule, selectedPrograms, addSemester, moveCourse, addCourseWithValidation, addProgram, removeProgram, getCompletedCourses } = useSchedule();
+  const {
+    schedule,
+    selectedPrograms,
+    addSemester,
+    moveCourse,
+    addCourseWithValidation,
+    addProgram,
+    removeProgram,
+    getCompletedCourses,
+    setStartingYear,
+    addSummerSemester,
+    getCurrentAcademicYear,
+    addNextSemester,
+    getLastSemester
+  } = useSchedule();
   const [showCourseSelector, setShowCourseSelector] = useState(false);
   const [selectedSemesterId, setSelectedSemesterId] = useState<string | null>(null);
   const [activeCourse, setActiveCourse] = useState<PlannedCourse | null>(null);
@@ -148,6 +162,35 @@ function PlannerContent() {
             maxSelections={3}
           />
         </div>
+
+        {/* Starting Year Selection */}
+        <div className="bg-white p-6 rounded-lg border mb-6">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">Academic Timeline</h2>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Starting Year (Fall Semester)
+              </label>
+              <select
+                value={schedule.semesters.length > 0 ? schedule.semesters[0].year : getCurrentAcademicYear()}
+                onChange={(e) => setStartingYear(parseInt(e.target.value))}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                {Array.from({ length: 10 }, (_, i) => {
+                  const year = getCurrentAcademicYear() - 2 + i;
+                  return (
+                    <option key={year} value={year}>
+                      {year} (Expected Graduation: {year + 4})
+                    </option>
+                  );
+                })}
+              </select>
+              <p className="text-sm text-gray-500 mt-1">
+                This will generate 8 semesters (Fall/Spring) for 4 years. You can add more semesters if needed.
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Main Content Grid */}
@@ -221,19 +264,109 @@ function PlannerContent() {
               onDragStart={handleDragStart}
               onDragEnd={handleDragEnd}
             >
-              <div className="grid md:grid-cols-2 gap-4 mb-6">
-                {schedule.semesters.map((semester) => (
-                  <div key={semester.id}>
-                    <SemesterCard semester={semester} />
+              <div className="space-y-8">
+                {/* Group semesters by academic year */}
+                {Array.from(new Set(schedule.semesters.map(s => {
+                  // Academic year grouping logic:
+                  // Fall 2024 -> 2024 academic year
+                  // Spring 2025 -> 2024 academic year (2024-2025)
+                  // Summer I/II 2025 -> 2024 academic year (2024-2025)
+                  if (s.term === 'Spring' || s.term === 'Summer I' || s.term === 'Summer II') {
+                    return s.year - 1;
+                  } else {
+                    return s.year;
+                  }
+                }))).sort().map(academicYear => {
+                  const yearSemesters = schedule.semesters.filter(s => {
+                    if (s.term === 'Spring' || s.term === 'Summer I' || s.term === 'Summer II') {
+                      return s.year - 1 === academicYear;
+                    } else {
+                      return s.year === academicYear;
+                    }
+                  }).sort((a, b) => {
+                    const termOrder = { 'Fall': 1, 'Spring': 2, 'Summer I': 3, 'Summer II': 4 };
+                    return (termOrder[a.term] || 0) - (termOrder[b.term] || 0);
+                  });
+
+                  const fallYear = academicYear;
+                  const springYear = academicYear + 1;
+                  // Summer sessions are in the same calendar year as the spring semester
+                  const hasSummerI = schedule.semesters.some(s => s.term === 'Summer I' && s.year === springYear);
+                  const hasSummerII = schedule.semesters.some(s => s.term === 'Summer II' && s.year === springYear);
+
+                  return (
+                    <div key={academicYear} className="space-y-4">
+                      <h3 className="text-xl font-semibold text-gray-900 border-b pb-2">
+                        Academic Year {academicYear}-{academicYear + 1}
+                      </h3>
+
+                      <div className="grid md:grid-cols-2 gap-4">
+                        {yearSemesters.map((semester) => (
+                          <div key={semester.id}>
+                            <SemesterCard semester={semester} />
+                            <button
+                              onClick={() => openCourseSelector(semester.id)}
+                              className="w-full mt-2 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-blue-500 hover:text-blue-600 transition-colors flex items-center justify-center gap-2"
+                            >
+                              <Plus className="w-4 h-4" />
+                              Add Course
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Summer Session Controls */}
+                      <div className="flex gap-2 justify-center pt-2">
+                        {!hasSummerI && (
+                          <button
+                            onClick={() => addSummerSemester(springYear, 'Summer I')}
+                            className="px-4 py-2 text-sm bg-orange-100 text-orange-700 border border-orange-300 rounded-lg hover:bg-orange-200 transition-colors flex items-center gap-2"
+                          >
+                            <CalendarDays className="w-4 h-4" />
+                            Add Summer I {springYear}
+                          </button>
+                        )}
+                        {!hasSummerII && (
+                          <button
+                            onClick={() => addSummerSemester(springYear, 'Summer II')}
+                            className="px-4 py-2 text-sm bg-orange-100 text-orange-700 border border-orange-300 rounded-lg hover:bg-orange-200 transition-colors flex items-center gap-2"
+                          >
+                            <CalendarDays className="w-4 h-4" />
+                            Add Summer II {springYear}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* Add Additional Semester */}
+                <div className="mt-8 text-center">
+                  <div className="bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg p-6">
+                    <h3 className="text-lg font-medium text-gray-900 mb-2">
+                      Need More Time?
+                    </h3>
+                    <p className="text-gray-600 mb-4">
+                      Add additional semesters for extended study, gap semesters, or graduate programs
+                    </p>
                     <button
-                      onClick={() => openCourseSelector(semester.id)}
-                      className="w-full mt-2 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-blue-500 hover:text-blue-600 transition-colors flex items-center justify-center gap-2"
+                      onClick={addNextSemester}
+                      className="px-6 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors flex items-center gap-2 mx-auto"
                     >
-                      <Plus className="w-4 h-4" />
-                      Add Course
+                      <Calendar className="w-5 h-5" />
+                      Add Next Semester
+                      {getLastSemester() && (
+                        <span className="text-blue-100">
+                          ({getLastSemester()?.term === 'Fall' ? 'Spring' : 'Fall'} {
+                            getLastSemester()?.term === 'Fall'
+                              ? getLastSemester()!.year + 1
+                              : getLastSemester()!.year
+                          })
+                        </span>
+                      )}
                     </button>
                   </div>
-                ))}
+                </div>
               </div>
 
               <DragOverlay>
@@ -252,15 +385,6 @@ function PlannerContent() {
                 ) : null}
               </DragOverlay>
             </DndContext>
-
-            {/* Add Semester Button */}
-            <button
-              onClick={addSemester}
-              className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors flex items-center gap-2"
-            >
-              <Calendar className="w-4 h-4" />
-              Add Semester
-            </button>
           </div>
         </div>
       </div>
