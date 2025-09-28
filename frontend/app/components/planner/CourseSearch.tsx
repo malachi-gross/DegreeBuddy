@@ -33,7 +33,7 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
   const { data: courses, isLoading } = useQuery({
     queryKey: ['courses', 'search', debouncedQuery, genEdFilter],
     queryFn: () => courseApi.searchCourses(debouncedQuery, 20, genEdFilter),
-    enabled: debouncedQuery.length > 2,
+    enabled: debouncedQuery.length > 2 || (genEdFilter && debouncedQuery.length >= 0),
   });
 
   // Get all courses already in the schedule
@@ -94,7 +94,7 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder={genEdFilter ? `Search courses that fulfill ${genEdFilter}...` : "Search for courses to add..."}
+          placeholder={genEdFilter ? `Search within ${genEdFilter} courses or browse all below...` : "Search for courses to add..."}
           className="w-full pr-4 py-2 pl-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -102,6 +102,15 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
           <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 animate-spin" />
         )}
       </div>
+
+      {genEdFilter && (
+        <div className="mb-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+          <p className="text-sm text-blue-800">
+            <strong>Showing courses that fulfill: {genEdFilter}</strong>
+            {searchQuery ? ` (filtered by "${searchQuery}")` : ' (showing all available courses)'}
+          </p>
+        </div>
+      )}
 
       {courses && courses.length > 0 && (
         <div className="space-y-2 max-h-[400px] overflow-y-auto">
@@ -157,6 +166,13 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
               </div>
             );
           })}
+        </div>
+      )}
+
+      {genEdFilter && courses && courses.length === 0 && !isLoading && (
+        <div className="text-center py-8 text-gray-500">
+          <p>No courses found that fulfill <strong>{genEdFilter}</strong></p>
+          <p className="text-sm mt-1">Try searching for specific course names or departments</p>
         </div>
       )}
 
