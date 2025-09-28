@@ -2,6 +2,7 @@
 
 import { X, AlertTriangle, AlertCircle, CheckCircle } from 'lucide-react';
 import { CourseValidationResult } from '@/contexts/ScheduleContext';
+import { useClickOutside } from '@/lib/useClickOutside';
 
 interface ValidationModalProps {
   isOpen: boolean;
@@ -20,6 +21,8 @@ export function ValidationModal({
   onConfirm,
   showConfirmButton = false
 }: ValidationModalProps) {
+  const modalRef = useClickOutside<HTMLDivElement>(onClose, isOpen);
+
   if (!isOpen || !validation) return null;
 
   const hasErrors = validation.errors.length > 0;
@@ -27,7 +30,10 @@ export function ValidationModal({
 
   return (
     <div className="fixed inset-0 backdrop-blur-sm bg-white/20 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4 shadow-2xl border">
+      <div
+        ref={modalRef}
+        className="bg-white rounded-lg p-6 w-full max-w-md mx-4 shadow-2xl border"
+      >
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-lg font-semibold text-gray-900">
             {hasErrors ? 'Cannot Add Course' : hasWarnings ? 'Course Warning' : 'Course Added'}

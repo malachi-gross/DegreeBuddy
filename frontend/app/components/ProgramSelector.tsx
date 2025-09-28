@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, X, GraduationCap, Award } from 'lucide-react';
 import { programApi } from '@/lib/api';
 import { Program } from '@/types/program';
+import { useClickOutside } from '@/lib/useClickOutside';
 
 interface ProgramSelectorProps {
   selectedPrograms: Program[];
@@ -21,6 +22,9 @@ export function ProgramSelector({
 }: ProgramSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Handle clicking outside to close dropdown - also locks scroll for consistency
+  const dropdownRef = useClickOutside<HTMLDivElement>(() => setIsOpen(false), isOpen, false); // Don't lock scroll for dropdowns
 
   const { data: allPrograms = [] } = useQuery({
     queryKey: ['programs'],
@@ -65,7 +69,7 @@ export function ProgramSelector({
         )}
 
         {canSelectMore && (
-          <div className="relative">
+          <div className="relative" ref={dropdownRef}>
             <button
               onClick={() => setIsOpen(!isOpen)}
               className="w-full flex items-center justify-between px-4 py-2 border border-gray-300 rounded-lg bg-white hover:bg-gray-50"
@@ -130,13 +134,6 @@ export function ProgramSelector({
           </div>
         )}
       </div>
-
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-0"
-          onClick={() => setIsOpen(false)}
-        />
-      )}
     </div>
   );
 }

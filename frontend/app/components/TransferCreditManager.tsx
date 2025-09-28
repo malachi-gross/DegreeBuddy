@@ -6,6 +6,7 @@ import { useSchedule } from '@/contexts/ScheduleContext';
 import { courseApi } from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@/lib/hooks';
+import { useClickOutside } from '@/lib/useClickOutside';
 
 export interface TransferCredit {
   id: string;
@@ -37,6 +38,14 @@ export function TransferCreditManager() {
   const totalPlacementCourses = transferCredits
     .filter(credit => credit.type === 'placement')
     .length;
+
+  // Handle clicking outside the modal to close it
+  const closeAddCreditModal = () => {
+    setIsAddingCredit(false);
+    setSearchQuery('');
+  };
+
+  const addCreditModalRef = useClickOutside<HTMLDivElement>(closeAddCreditModal, isAddingCredit);
 
   const handleAddCredit = (course: any) => {
     const newCredit: TransferCredit = {
@@ -150,14 +159,14 @@ export function TransferCreditManager() {
       {/* Add Credit Modal */}
       {isAddingCredit && (
         <div className="fixed inset-0 backdrop-blur-sm bg-white/20 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-2xl mx-4 shadow-2xl border">
+          <div
+            ref={addCreditModalRef}
+            className="bg-white rounded-lg p-6 w-full max-w-2xl mx-4 shadow-2xl border"
+          >
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Add Prior Credit</h3>
               <button
-                onClick={() => {
-                  setIsAddingCredit(false);
-                  setSearchQuery('');
-                }}
+                onClick={closeAddCreditModal}
                 className="text-gray-500 hover:text-gray-700"
               >
                 <X className="w-5 h-5" />

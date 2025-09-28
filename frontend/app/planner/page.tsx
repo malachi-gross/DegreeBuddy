@@ -16,6 +16,7 @@ import { TransferCreditManager } from '@/app/components/TransferCreditManager';
 import { PlannedCourse } from '@/types/planner';
 import { calculateRequirementProgress } from '@/lib/requirementTracking';
 import { useGenEdRequirements } from '@/lib/useGenEdRequirements';
+import { useClickOutside } from '@/lib/useClickOutside';
 
 function PlannerContent() {
   const { schedule, selectedPrograms, addSemester, moveCourse, addCourseWithValidation, addProgram, removeProgram, getCompletedCourses } = useSchedule();
@@ -23,6 +24,14 @@ function PlannerContent() {
   const [selectedSemesterId, setSelectedSemesterId] = useState<string | null>(null);
   const [activeCourse, setActiveCourse] = useState<PlannedCourse | null>(null);
   const [genEdFilter, setGenEdFilter] = useState<string | undefined>(undefined);
+
+  // Handle clicking outside the course selector modal to close it
+  const closeCourseSelector = () => {
+    setShowCourseSelector(false);
+    setGenEdFilter(undefined);
+  };
+
+  const courseSelectorRef = useClickOutside<HTMLDivElement>(closeCourseSelector, showCourseSelector);
 
   const completedCourses = getCompletedCourses();
   const requirementProgress = calculateRequirementProgress(selectedPrograms, completedCourses);
@@ -259,14 +268,14 @@ function PlannerContent() {
       {/* Course Selector Modal */}
       {showCourseSelector && (
         <div className="fixed inset-0 backdrop-blur-sm bg-white/20 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[80vh] overflow-hidden shadow-2xl border">
+          <div
+            ref={courseSelectorRef}
+            className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[80vh] overflow-hidden shadow-2xl border"
+          >
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-semibold">Add Course</h2>
               <button
-                onClick={() => {
-                  setShowCourseSelector(false);
-                  setGenEdFilter(undefined);
-                }}
+                onClick={closeCourseSelector}
                 className="text-gray-500 hover:text-gray-700"
               >
                 ✕

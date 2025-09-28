@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { X, CheckCircle, ExternalLink } from 'lucide-react';
 import type { CourseFormData, GenEdFulfillment } from '../../../../../types/admin';
 import type { AutofillData } from './AutofillButton';
+import { useClickOutside } from '../../../../../lib/useClickOutside';
 
 interface AutofillPreviewModalProps {
   isOpen: boolean;
@@ -32,6 +33,9 @@ const AutofillPreviewModal: React.FC<AutofillPreviewModalProps> = ({
   const [selectedFields, setSelectedFields] = useState<Set<keyof CourseFormData>>(new Set());
 
   const { courseData } = autofillData;
+
+  // Handle clicking outside the modal to close it
+  const modalRef = useClickOutside<HTMLDivElement>(onClose, isOpen);
 
   // Memoize field comparisons to prevent useEffect dependencies from changing on every render
   const fieldComparisons: FieldComparison[] = useMemo(() => [
@@ -150,7 +154,10 @@ const AutofillPreviewModal: React.FC<AutofillPreviewModalProps> = ({
 
   return (
     <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-4 pointer-events-none">
-      <div className="bg-white rounded-lg shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden border border-gray-400 ring-1 ring-black ring-opacity-5 pointer-events-auto">
+      <div
+        ref={modalRef}
+        className="bg-white rounded-lg shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden border border-gray-400 ring-1 ring-black ring-opacity-5 pointer-events-auto"
+      >
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-purple-50">
           <div>
