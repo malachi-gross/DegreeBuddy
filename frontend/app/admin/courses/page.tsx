@@ -171,6 +171,19 @@ export default function CoursesManagementPage() {
         return false;
       }
 
+      // Level filter
+      if (filters.level !== undefined) {
+        const courseLevel = parseInt(course.courseNumber.charAt(0));
+        if (courseLevel !== filters.level) {
+          return false;
+        }
+      }
+
+      // No requisites filter
+      if (filters.noRequisites && course.requisites && course.requisites.length > 0) {
+        return false;
+      }
+
       return true;
     });
 
@@ -395,7 +408,7 @@ export default function CoursesManagementPage() {
         </div>
 
         {showFilters && (
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4 border-t">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4 pt-4 border-t">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Department
@@ -409,6 +422,27 @@ export default function CoursesManagementPage() {
                 {ALL_DEPARTMENTS.map(dept => (
                   <option key={dept} value={dept}>{dept}</option>
                 ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Level
+              </label>
+              <select
+                value={filters.level || ''}
+                onChange={(e) => setFilters(prev => ({ ...prev, level: e.target.value ? Number(e.target.value) : undefined }))}
+                className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
+              >
+                <option value="">Any Level</option>
+                <option value="1">100-level</option>
+                <option value="2">200-level</option>
+                <option value="3">300-level</option>
+                <option value="4">400-level</option>
+                <option value="5">500-level</option>
+                <option value="6">600-level</option>
+                <option value="7">700-level</option>
+                <option value="8">800-level</option>
+                <option value="9">900-level</option>
               </select>
             </div>
             <div>
@@ -439,6 +473,17 @@ export default function CoursesManagementPage() {
                 <option value="Letter Grade">Letter Grade</option>
                 <option value="Pass/Fail">Pass/Fail</option>
               </select>
+            </div>
+            <div className="flex items-end">
+              <label className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  checked={filters.noRequisites || false}
+                  onChange={(e) => setFilters(prev => ({ ...prev, noRequisites: e.target.checked }))}
+                  className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                />
+                <span className="text-sm text-gray-700">No Prerequisites</span>
+              </label>
             </div>
             <div className="flex items-end">
               <button

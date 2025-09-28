@@ -328,6 +328,58 @@ def search_courses(q: str = "", limit: int = 20, gen_ed: Optional[str] = None):
 
             return results if results else []
 
+@app.get("/api/courses/by-gen-ed")
+def get_courses_by_gen_ed(gen_ed: str, limit: int = 50):
+    """Get courses filtered by gen ed fulfillments"""
+    if not gen_ed:
+        return []
+
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            # Handle multiple gen ed filters (comma-separated)
+            gen_ed_codes = [code.strip() for code in gen_ed.split(',') if code.strip()]
+
+            if len(gen_ed_codes) == 1:
+                # Single gen ed filter
+                query = """
+                    SELECT DISTINCT c.*, d.code as department_code,
+                           COALESCE(
+                               ARRAY_AGG(gec.category_code) FILTER (WHERE gec.category_code IS NOT NULL),
+                               ARRAY[]::text[]
+                           ) as gen_ed_fulfillments
+                    FROM courses c
+                    JOIN departments d ON c.department_id = d.id
+                    JOIN course_gen_ed_fulfillments cgef ON c.id = cgef.course_id
+                    JOIN gen_ed_categories gec ON cgef.gen_ed_category_id = gec.id
+                    WHERE gec.category_code = %s
+                    GROUP BY c.id, d.code
+                    ORDER BY c.course_id
+                    LIMIT %s
+                """
+                cur.execute(query, (gen_ed_codes[0], limit))
+            else:
+                # Multiple gen ed filters - return courses that fulfill ANY of the specified gen eds
+                placeholders = ','.join(['%s'] * len(gen_ed_codes))
+                query = f"""
+                    SELECT DISTINCT c.*, d.code as department_code,
+                           COALESCE(
+                               ARRAY_AGG(gec.category_code) FILTER (WHERE gec.category_code IS NOT NULL),
+                               ARRAY[]::text[]
+                           ) as gen_ed_fulfillments
+                    FROM courses c
+                    JOIN departments d ON c.department_id = d.id
+                    JOIN course_gen_ed_fulfillments cgef ON c.id = cgef.course_id
+                    JOIN gen_ed_categories gec ON cgef.gen_ed_category_id = gec.id
+                    WHERE gec.category_code IN ({placeholders})
+                    GROUP BY c.id, d.code
+                    ORDER BY c.course_id
+                    LIMIT %s
+                """
+                cur.execute(query, (*gen_ed_codes, limit))
+
+            results = cur.fetchall()
+            return results if results else []
+
 @app.get("/api/courses/{course_id}")
 def get_course(course_id: str):
     with get_db_connection() as conn:

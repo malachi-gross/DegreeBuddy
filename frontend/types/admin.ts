@@ -183,6 +183,7 @@ export interface CourseSearchFilters {
   genEd?: GenEdFulfillment;
   credits?: number;
   gradingStatus?: 'Letter Grade' | 'Pass/Fail';
+  noRequisites?: boolean;
 }
 
 export interface ProgramSearchFilters {

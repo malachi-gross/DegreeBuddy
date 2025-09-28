@@ -38,6 +38,7 @@ export const courseApi = {
     return data;
   },
 
+
   // Get all departments
   getDepartments: async (): Promise<Department[]> => {
     const { data } = await api.get('/api/departments');
@@ -47,6 +48,21 @@ export const courseApi = {
   // Get courses by department
   getDepartmentCourses: async (deptCode: string): Promise<Course[]> => {
     const { data } = await api.get(`/api/departments/${deptCode}/courses`);
+    return data;
+  },
+
+  // Get courses filtered by gen ed fulfillments
+  getCoursesByGenEd: async (genEdFilters: string[], limit: number = 50): Promise<Course[]> => {
+    if (genEdFilters.length === 0) return [];
+
+    const params: any = { limit };
+    if (genEdFilters.length === 1) {
+      params.gen_ed = genEdFilters[0];
+    } else {
+      params.gen_ed = genEdFilters.join(',');
+    }
+
+    const { data } = await api.get('/api/courses/by-gen-ed', { params });
     return data;
   },
 };
