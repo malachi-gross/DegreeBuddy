@@ -1371,6 +1371,12 @@ def get_activities(
 
             activities = cur.fetchall()
 
+            # Convert datetime objects to ISO strings for proper JSON serialization
+            for activity in activities:
+                if activity.get('created_at'):
+                    # Add 'Z' to indicate UTC timezone since PostgreSQL timestamps are in UTC
+                    activity['created_at'] = activity['created_at'].isoformat() + 'Z'
+
             return {
                 "activities": activities,
                 "total": total,
@@ -1388,6 +1394,13 @@ def get_recent_activities(limit: int = 10):
             """, (limit,))
 
             activities = cur.fetchall()
+
+            # Convert datetime objects to ISO strings for proper JSON serialization
+            for activity in activities:
+                if activity.get('created_at'):
+                    # Add 'Z' to indicate UTC timezone since PostgreSQL timestamps are in UTC
+                    activity['created_at'] = activity['created_at'].isoformat() + 'Z'
+
             return activities
 
 @app.get("/api/admin/activities/stats")
@@ -1401,6 +1414,21 @@ def get_activity_stats(days_back: int = 30):
 
             stats = cur.fetchone()
             return stats
+
+@app.post("/api/admin/activities/cleanup")
+def cleanup_old_activities(days_old: int = 30):
+    """Clean up activities older than specified days"""
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("""
+                SELECT cleanup_old_activities(%s) as deleted_count
+            """, (days_old,))
+            result = cur.fetchone()
+            return {
+                "success": True,
+                "deleted_count": result['deleted_count'],
+                "message": f"Cleaned up {result['deleted_count']} activities older than {days_old} days"
+            }
 
 # Gen Ed Category Management Endpoints
 @app.get("/api/gen-ed/categories")

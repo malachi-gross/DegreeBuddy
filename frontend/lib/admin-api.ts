@@ -369,4 +369,13 @@ export const adminActivityApi = {
       handleApiError(error);
     }
   },
+
+  cleanupOldActivities: async (days_old: number = 30) => {
+    try {
+      const { data } = await adminApi.post(`/api/admin/activities/cleanup?days_old=${days_old}`);
+      return data;
+    } catch (error) {
+      handleApiError(error);
+    }
+  },
 };

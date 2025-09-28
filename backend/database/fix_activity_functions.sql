@@ -63,3 +63,19 @@ BEGIN
     WHERE created_at >= (NOW() - INTERVAL '1 day' * p_days_back);
 END;
 $$ LANGUAGE plpgsql;
+
+-- Function to clean up old activities (older than specified days)
+CREATE OR REPLACE FUNCTION cleanup_old_activities(
+    p_days_old INTEGER DEFAULT 30
+) RETURNS INTEGER AS $$
+DECLARE
+    deleted_count INTEGER;
+BEGIN
+    DELETE FROM admin_activities
+    WHERE created_at < (NOW() - INTERVAL '1 day' * p_days_old);
+
+    GET DIAGNOSTICS deleted_count = ROW_COUNT;
+
+    RETURN deleted_count;
+END;
+$$ LANGUAGE plpgsql;
