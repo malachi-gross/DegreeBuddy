@@ -350,13 +350,11 @@ def get_course(course_id: str):
             if not course:
                 raise HTTPException(status_code=404, detail="Course not found")
 
-            # Parse prerequisites JSON
-            import json
-            if course['requisites_note']:
-                try:
-                    prereq_data = json.loads(course['requisites_note'])
-                    course['requisites'] = prereq_data.get('rules', [])
-                except (json.JSONDecodeError, KeyError):
+            # Process JSONB requisites data
+            if course.get('requisites'):
+                if isinstance(course['requisites'], dict):
+                    course['requisites'] = course['requisites'].get('rules', [])
+                else:
                     course['requisites'] = []
             else:
                 course['requisites'] = []
@@ -656,11 +654,10 @@ def create_course(course: CourseCreate):
                 # Create course with requisites stored as JSON
                 requisites_json = None
                 if course.requisites:
-                    import json
-                    requisites_json = json.dumps({"rules": course.requisites})
+                    requisites_json = {"rules": course.requisites}
 
                 cur.execute("""
-                    INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status, requisites_note)
+                    INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status, requisites)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING *
                 """, (
@@ -700,13 +697,11 @@ def create_course(course: CourseCreate):
                             ON CONFLICT (course_id, gen_ed_category_id) DO NOTHING
                         """, (new_course['id'], gen_ed_cat['id']))
 
-                # Parse prerequisites JSON for the returned course
-                import json
-                if new_course and new_course.get('requisites_note'):
-                    try:
-                        prereq_data = json.loads(new_course['requisites_note'])
-                        new_course['requisites'] = prereq_data.get('rules', [])
-                    except (json.JSONDecodeError, KeyError):
+                # Process JSONB requisites data for the returned course
+                if new_course and new_course.get('requisites'):
+                    if isinstance(new_course['requisites'], dict):
+                        new_course['requisites'] = new_course['requisites'].get('rules', [])
+                    else:
                         new_course['requisites'] = []
                 else:
                     new_course['requisites'] = []
@@ -801,14 +796,12 @@ def get_all_courses(
             cur.execute(query, params)
             courses = cur.fetchall()
 
-            # Parse prerequisites JSON for each course
-            import json
+            # Process JSONB requisites data for each course
             for course in courses:
-                if course['requisites_note']:
-                    try:
-                        prereq_data = json.loads(course['requisites_note'])
-                        course['requisites'] = prereq_data.get('rules', [])
-                    except (json.JSONDecodeError, KeyError):
+                if course['requisites']:
+                    if isinstance(course['requisites'], dict):
+                        course['requisites'] = course['requisites'].get('rules', [])
+                    else:
                         course['requisites'] = []
                 else:
                     course['requisites'] = []
@@ -837,13 +830,11 @@ def get_course_for_admin(course_id: str):
             if not course:
                 raise HTTPException(status_code=404, detail="Course not found")
 
-            # Parse prerequisites JSON
-            import json
-            if course['requisites_note']:
-                try:
-                    prereq_data = json.loads(course['requisites_note'])
-                    course['requisites'] = prereq_data.get('rules', [])
-                except (json.JSONDecodeError, KeyError):
+            # Process JSONB requisites data
+            if course.get('requisites'):
+                if isinstance(course['requisites'], dict):
+                    course['requisites'] = course['requisites'].get('rules', [])
+                else:
                     course['requisites'] = []
             else:
                 course['requisites'] = []
@@ -880,9 +871,12 @@ def update_course(course_id: str, course_update: CourseUpdate):
                         import json
                         try:
                             original_requisites = []
-                            if original_course.get('requisites_note'):
-                                requisites_data = json.loads(original_course['requisites_note'])
-                                original_requisites = requisites_data.get('rules', [])
+                            if original_course.get('requisites'):
+                                if isinstance(original_course['requisites'], dict):
+                                    original_requisites = original_course['requisites'].get('rules', [])
+                                else:
+                                    # Fallback to old text column if JSONB not available yet
+                                    original_requisites = []
 
                             # Compare the actual requisite rules
                             if original_requisites != new_value:
@@ -909,10 +903,9 @@ def update_course(course_id: str, course_update: CourseUpdate):
 
             for field, value in course_data.items():
                 if field == 'requisites':
-                    # Handle requisites separately
-                    import json
-                    requisites_json = json.dumps({"rules": value}) if value else None
-                    update_fields.append("requisites_note = %s")
+                    # Handle requisites separately - store as JSONB
+                    requisites_json = {"rules": value} if value else None
+                    update_fields.append("requisites = %s")
                     params.append(requisites_json)
                 elif field != 'gen_ed_fulfillments':
                     update_fields.append(f"{field} = %s")
@@ -955,13 +948,11 @@ def update_course(course_id: str, course_update: CourseUpdate):
                         VALUES (%s, %s)
                     """, (original_course['id'], gen_ed_cat['id']))
 
-            # Parse prerequisites JSON for the updated course
-            import json
-            if updated_course and updated_course.get('requisites_note'):
-                try:
-                    prereq_data = json.loads(updated_course['requisites_note'])
-                    updated_course['requisites'] = prereq_data.get('rules', [])
-                except (json.JSONDecodeError, KeyError):
+            # Parse prerequisites JSONB for the updated course
+            if updated_course and updated_course.get('requisites'):
+                if isinstance(updated_course['requisites'], dict):
+                    updated_course['requisites'] = updated_course['requisites'].get('rules', [])
+                else:
                     updated_course['requisites'] = []
             else:
                 updated_course['requisites'] = []
