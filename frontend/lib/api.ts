@@ -1,6 +1,6 @@
 // lib/api.ts
 import axios from 'axios';
-import { Course, CoursePrerequisites, Department, SearchResult } from '@/types/course';
+import { Course, CoursePrerequisites, Department, DepartmentFormData, SearchResult } from '@/types/course';
 import { Program, ProgramRequirements } from '@/types/program';
 import {
   GenEdCategoryDB,
@@ -80,6 +80,55 @@ export const programApi = {
   getProgram: async (programId: string): Promise<Program> => {
     const { data } = await api.get(`/api/programs/${programId}`);
     return data;
+  },
+};
+
+export const departmentApi = {
+  // Get all departments for admin
+  getDepartments: async (): Promise<Department[]> => {
+    const { data } = await api.get('/api/admin/departments');
+    return data;
+  },
+
+  // Get all departments for public use (course filters, etc.)
+  getPublicDepartments: async (): Promise<Department[]> => {
+    const { data } = await api.get('/api/departments');
+    return data;
+  },
+
+  // Get a single department
+  getDepartment: async (id: number): Promise<Department> => {
+    const { data } = await api.get(`/api/admin/departments/${id}`);
+    return data;
+  },
+
+  // Create a new department
+  createDepartment: async (departmentData: DepartmentFormData): Promise<Department> => {
+    const { data } = await api.post('/api/admin/departments', departmentData);
+    return data;
+  },
+
+  // Update an existing department
+  updateDepartment: async (id: number, departmentData: DepartmentFormData): Promise<Department> => {
+    const { data } = await api.put(`/api/admin/departments/${id}`, departmentData);
+    return data;
+  },
+
+  // Delete a department
+  deleteDepartment: async (id: number): Promise<void> => {
+    await api.delete(`/api/admin/departments/${id}`);
+  },
+
+  // Search departments by code or name
+  searchDepartments: async (query: string): Promise<Department[]> => {
+    const departments = await departmentApi.getPublicDepartments();
+    if (!query.trim()) return departments;
+
+    const searchTerm = query.toLowerCase();
+    return departments.filter(dept =>
+      dept.code.toLowerCase().includes(searchTerm) ||
+      dept.name?.toLowerCase().includes(searchTerm)
+    );
   },
 };
 

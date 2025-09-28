@@ -1,8 +1,10 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Filter, X, ChevronDown } from 'lucide-react';
-import { ALL_DEPARTMENTS, GEN_ED_OPTIONS, COMMON_CREDIT_VALUES } from '@/lib/constants/admin';
+import { GEN_ED_OPTIONS, COMMON_CREDIT_VALUES } from '@/lib/constants/admin';
+import { departmentApi } from '@/lib/api';
 
 export interface CourseFilterOptions {
   department?: string;
@@ -29,6 +31,12 @@ export function CourseFilters({
   const [isExpanded, setIsExpanded] = useState(true);
   const [isGenEdDropdownOpen, setIsGenEdDropdownOpen] = useState(false);
   const genEdDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Fetch departments
+  const { data: departments = [] } = useQuery({
+    queryKey: ['departments'],
+    queryFn: () => departmentApi.getPublicDepartments(),
+  });
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -73,8 +81,8 @@ export function CourseFilters({
           className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
         >
           <option value="">All Departments</option>
-          {ALL_DEPARTMENTS.map(dept => (
-            <option key={dept} value={dept}>{dept}</option>
+          {departments.map(dept => (
+            <option key={dept.code} value={dept.code}>{dept.code}</option>
           ))}
         </select>
       </div>

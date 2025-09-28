@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import type { ProgramRequirementRule, CourseSelection, RequirementSectionType, AdminCourse } from '../../../types/admin';
-import { ALL_DEPARTMENTS } from '../../../lib/constants/admin';
 import { adminCourseApi } from '../../../lib/admin-api';
+import { departmentApi } from '@/lib/api';
 import { Search, Trash2, Copy, Settings } from 'lucide-react';
 
 interface ProgramRequirementRuleBuilderProps {
@@ -392,8 +393,8 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
                 className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
               >
                 <option value="">Any Department</option>
-                {ALL_DEPARTMENTS.map(dept => (
-                  <option key={dept} value={dept}>{dept}</option>
+                {departments.map(dept => (
+                  <option key={dept.code} value={dept.code}>{dept.code}</option>
                 ))}
               </select>
             </div>
@@ -518,6 +519,11 @@ const ProgramRequirementRuleBuilder: React.FC<ProgramRequirementRuleBuilderProps
   sectionType,
   error
 }) => {
+  // Fetch departments
+  const { data: departments = [] } = useQuery({
+    queryKey: ['departments'],
+    queryFn: () => departmentApi.getPublicDepartments(),
+  });
   const generateRuleId = () => `rule_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
   const addRule = (type: ProgramRequirementRule['type']) => {

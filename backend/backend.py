@@ -682,6 +682,105 @@ def get_all_departments():
             """)
             return cur.fetchall()
 
+@app.get("/api/admin/departments/{dept_id}")
+def get_department(dept_id: int):
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("""
+                SELECT d.*, COUNT(c.id) as course_count
+                FROM departments d
+                LEFT JOIN courses c ON d.id = c.department_id AND c.is_active = TRUE
+                WHERE d.id = %s
+                GROUP BY d.id, d.code, d.name, d.description
+            """, (dept_id,))
+            department = cur.fetchone()
+            if not department:
+                raise HTTPException(status_code=404, detail="Department not found")
+            return department
+
+@app.put("/api/admin/departments/{dept_id}")
+def update_department(dept_id: int, department: DepartmentCreate):
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            # Check if department exists
+            cur.execute("SELECT id, code FROM departments WHERE id = %s", (dept_id,))
+            existing_dept = cur.fetchone()
+            if not existing_dept:
+                raise HTTPException(status_code=404, detail="Department not found")
+
+            try:
+                cur.execute("""
+                    UPDATE departments
+                    SET code = %s, name = %s, description = %s, updated_at = NOW()
+                    WHERE id = %s
+                    RETURNING *
+                """, (department.code.upper(), department.name, department.description, dept_id))
+
+                updated_dept = cur.fetchone()
+                conn.commit()
+
+                # Log activity
+                log_activity(
+                    action_type='update',
+                    resource_type='department',
+                    resource_id=str(dept_id),
+                    resource_name=updated_dept['code'],
+                    description=f"Updated department {updated_dept['code']}",
+                    details={
+                        "old_code": existing_dept['code'],
+                        "new_code": updated_dept['code'],
+                        "name": updated_dept['name']
+                    }
+                )
+
+                return updated_dept
+            except Exception as e:
+                conn.rollback()
+                if "unique constraint" in str(e).lower():
+                    raise HTTPException(status_code=400, detail="Department code already exists")
+                raise HTTPException(status_code=400, detail=str(e))
+
+@app.delete("/api/admin/departments/{dept_id}")
+def delete_department(dept_id: int):
+    with get_db_connection() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            # Check if department exists and get info for logging
+            cur.execute("SELECT * FROM departments WHERE id = %s", (dept_id,))
+            department = cur.fetchone()
+            if not department:
+                raise HTTPException(status_code=404, detail="Department not found")
+
+            # Check if department has courses
+            cur.execute("SELECT COUNT(*) as count FROM courses WHERE department_id = %s", (dept_id,))
+            course_count = cur.fetchone()['count']
+            if course_count > 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Cannot delete department with {course_count} courses. Delete or reassign courses first."
+                )
+
+            try:
+                cur.execute("DELETE FROM departments WHERE id = %s", (dept_id,))
+                conn.commit()
+
+                # Log activity
+                log_activity(
+                    action_type='delete',
+                    resource_type='department',
+                    resource_id=str(dept_id),
+                    resource_name=department['code'],
+                    description=f"Deleted department {department['code']}",
+                    details={
+                        "code": department['code'],
+                        "name": department['name']
+                    }
+                )
+
+                return {"message": f"Department {department['code']} deleted successfully"}
+            except Exception as e:
+                conn.rollback()
+                raise HTTPException(status_code=400, detail=str(e))
+
 # Course Management
 @app.post("/api/admin/courses")
 def create_course(course: CourseCreate):

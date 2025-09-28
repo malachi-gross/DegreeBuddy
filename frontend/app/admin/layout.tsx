@@ -7,6 +7,7 @@ import {
   Home,
   BookOpen,
   GraduationCap,
+  Building2,
   Settings,
   Users,
   BarChart3,
@@ -36,6 +37,14 @@ const navigation = [
     ]
   },
   {
+    name: 'Departments',
+    icon: Building2,
+    children: [
+      { name: 'All Departments', href: '/admin/departments' },
+      { name: 'Create Department', href: '/admin/departments/new' },
+    ]
+  },
+  {
     name: 'General Education',
     icon: Award,
     children: [
@@ -59,7 +68,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       return pathname === '/admin';
     }
     // For exact matching of navigation items
-    if (href === '/admin/courses' || href === '/admin/programs' || href === '/admin/gen-ed') {
+    if (href === '/admin/courses' || href === '/admin/programs' || href === '/admin/departments' || href === '/admin/gen-ed') {
       return pathname === href;
     }
     // For child pages, match the specific route

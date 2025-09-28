@@ -34,7 +34,16 @@ export interface Department {
   id: number;
   code: string;
   name: string | null;
+  description?: string | null;
   course_count: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface DepartmentFormData {
+  code: string;
+  name: string;
+  description?: string;
 }
 
 export interface SearchResult extends Course {

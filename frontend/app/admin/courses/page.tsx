@@ -4,8 +4,8 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AdminCourse, CourseSearchFilters } from '../../../types/admin';
-import { ALL_DEPARTMENTS } from '../../../lib/constants/admin';
 import { adminCourseApi, adminStatsApi } from '../../../lib/admin-api';
+import { departmentApi } from '@/lib/api';
 import {
   Search,
   Plus,
@@ -58,6 +58,12 @@ export default function CoursesManagementPage() {
   const { data: stats } = useQuery({
     queryKey: ['admin-course-stats'],
     queryFn: adminStatsApi.getCourseStats,
+  });
+
+  // Fetch departments
+  const { data: departments = [] } = useQuery({
+    queryKey: ['departments'],
+    queryFn: () => departmentApi.getPublicDepartments(),
   });
 
   // Mutations
@@ -419,8 +425,8 @@ export default function CoursesManagementPage() {
                 className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
               >
                 <option value="">All Departments</option>
-                {ALL_DEPARTMENTS.map(dept => (
-                  <option key={dept} value={dept}>{dept}</option>
+                {departments.map(dept => (
+                  <option key={dept.code} value={dept.code}>{dept.code}</option>
                 ))}
               </select>
             </div>

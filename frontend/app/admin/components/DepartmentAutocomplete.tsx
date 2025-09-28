@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import { ALL_DEPARTMENTS } from '../../../lib/constants/admin';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
+import { departmentApi } from '@/lib/api';
 
 interface DepartmentAutocompleteProps {
   value: string;
@@ -22,21 +23,35 @@ export default function DepartmentAutocomplete({
   className = ""
 }: DepartmentAutocompleteProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [filteredDepartments, setFilteredDepartments] = useState<string[]>([]);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    // Filter departments based on input value
+  // Fetch departments
+  const { data: departments = [] } = useQuery({
+    queryKey: ['departments'],
+    queryFn: () => departmentApi.getPublicDepartments(),
+  });
+
+  // Convert departments to array of codes for compatibility
+  const departmentCodes = useMemo(() =>
+    departments.map(dept => dept.code),
+    [departments]
+  );
+
+  // Memoize filtered departments to prevent infinite re-renders
+  const filteredDepartments = useMemo(() => {
     if (value.trim()) {
-      const filtered = ALL_DEPARTMENTS.filter(dept =>
+      return departmentCodes.filter(dept =>
         dept.toLowerCase().startsWith(value.toLowerCase())
       );
-      setFilteredDepartments(filtered);
     } else {
-      setFilteredDepartments(ALL_DEPARTMENTS.slice(0, 10)); // Show first 10
+      return departmentCodes.slice(0, 10); // Show first 10
     }
+  }, [value, departmentCodes]);
+
+  // Reset highlighted index when value changes
+  useEffect(() => {
     setHighlightedIndex(-1);
   }, [value]);
 
@@ -172,9 +187,9 @@ export default function DepartmentAutocomplete({
                   {department}
                 </button>
               ))}
-              {value && !ALL_DEPARTMENTS.includes(value) && (
+              {value && !departmentCodes.includes(value) && (
                 <div className="px-4 py-2 text-sm text-gray-500 border-t">
-                  Press Enter to use "{value}"
+                  Press Enter to use &quot;{value}&quot;
                 </div>
               )}
             </>
