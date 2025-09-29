@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import { Program } from '@/types/program';
-import { ChevronLeft, ChevronRight, BookOpen, Award, CreditCard, Settings } from 'lucide-react';
+import { ChevronLeft, ChevronRight, BookOpen, Award, CreditCard, Settings, ChevronDown, ChevronUp } from 'lucide-react';
 import { RequirementProgress } from '@/app/components/RequirementProgress';
 import { GenEdProgress } from '@/app/components/GenEdProgress';
 import { TransferCreditManager } from '@/app/components/TransferCreditManager';
@@ -32,6 +32,8 @@ export function CollapsibleSidebar({
 }: CollapsibleSidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>('requirements');
+  const [genEdCollapsed, setGenEdCollapsed] = useState(false);
+  const [majorReqCollapsed, setMajorReqCollapsed] = useState(false);
 
   const tabs = [
     {
@@ -150,34 +152,66 @@ export function CollapsibleSidebar({
             {activeTab === 'requirements' && (
               <div className="p-4 space-y-6">
                 {/* General Education Requirements */}
-                <div>
-                  <GenEdProgress
-                    progress={genEdProgress}
-                    onAddCourse={onAddCourseFromRequirement}
-                  />
+                <div className="border rounded-lg">
+                  <button
+                    onClick={() => setGenEdCollapsed(!genEdCollapsed)}
+                    className="w-full flex items-center justify-between p-4 text-left hover:bg-gray-50 transition-colors"
+                  >
+                    <div className="flex items-center gap-2">
+                      <BookOpen className="w-5 h-5 text-purple-600" />
+                      <h3 className="font-semibold text-gray-900">General Education</h3>
+                    </div>
+                    {genEdCollapsed ? (
+                      <ChevronDown className="w-4 h-4 text-gray-400" />
+                    ) : (
+                      <ChevronUp className="w-4 h-4 text-gray-400" />
+                    )}
+                  </button>
+                  {!genEdCollapsed && (
+                    <div className="border-t">
+                      <GenEdProgress
+                        progress={genEdProgress}
+                        onAddCourse={onAddCourseFromRequirement}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Program Requirements */}
-                {selectedPrograms.length > 0 ? (
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                      <Award className="w-5 h-5" />
-                      Major Requirements
-                    </h3>
-                    <RequirementProgress
-                      programs={selectedPrograms}
-                      progress={requirementProgress}
-                      onAddCourse={onAddCourseFromRequirement}
-                    />
-                  </div>
-                ) : (
-                  <div className="bg-gray-50 p-6 rounded-lg border-2 border-dashed border-gray-300 text-center">
-                    <Award className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-                    <p className="text-gray-600 text-sm">
-                      Select your major in the dashboard above to see program requirements
-                    </p>
-                  </div>
-                )}
+                <div className="border rounded-lg">
+                  <button
+                    onClick={() => setMajorReqCollapsed(!majorReqCollapsed)}
+                    className="w-full flex items-center justify-between p-4 text-left hover:bg-gray-50 transition-colors"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Award className="w-5 h-5 text-green-600" />
+                      <h3 className="font-semibold text-gray-900">Program Requirements</h3>
+                    </div>
+                    {majorReqCollapsed ? (
+                      <ChevronDown className="w-4 h-4 text-gray-400" />
+                    ) : (
+                      <ChevronUp className="w-4 h-4 text-gray-400" />
+                    )}
+                  </button>
+                  {!majorReqCollapsed && (
+                    <div className="border-t">
+                      {selectedPrograms.length > 0 ? (
+                        <RequirementProgress
+                          programs={selectedPrograms}
+                          progress={requirementProgress}
+                          onAddCourse={onAddCourseFromRequirement}
+                        />
+                      ) : (
+                        <div className="bg-gray-50 p-6 text-center">
+                          <Award className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+                          <p className="text-gray-600 text-sm">
+                            Select your major in the dashboard above to see program requirements
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
