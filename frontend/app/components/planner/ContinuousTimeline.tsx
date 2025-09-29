@@ -31,15 +31,30 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
     }
   }, [showSummerDropdown]);
 
-  // Sort all semesters chronologically
+  // Sort semesters by academic progression (Fall -> Spring -> Summer pattern)
   const sortedSemesters = schedule.semesters.sort((a, b) => {
-    // First sort by year
-    if (a.year !== b.year) {
-      return a.year - b.year;
-    }
-    // Then by term within the year
-    const termOrder = { 'Fall': 1, 'Spring': 2, 'Summer I': 3, 'Summer II': 4 };
-    return (termOrder[a.term] || 0) - (termOrder[b.term] || 0);
+    // Create a comparison value that represents the academic order
+    const getAcademicOrder = (semester: Semester) => {
+      // Fall semesters start academic years
+      if (semester.term === 'Fall') {
+        return semester.year * 10 + 1;
+      }
+      // Spring follows Fall of the previous calendar year
+      else if (semester.term === 'Spring') {
+        return (semester.year - 1) * 10 + 2;
+      }
+      // Summer I follows Spring of the same calendar year
+      else if (semester.term === 'Summer I') {
+        return (semester.year - 1) * 10 + 3;
+      }
+      // Summer II follows Summer I of the same calendar year
+      else if (semester.term === 'Summer II') {
+        return (semester.year - 1) * 10 + 4;
+      }
+      return semester.year * 10;
+    };
+
+    return getAcademicOrder(a) - getAcademicOrder(b);
   });
 
   // Group semesters by academic year for year indicators
