@@ -182,7 +182,7 @@ function PlannerContent() {
         <div className="flex flex-col xl:flex-row gap-6">
           {/* Main Timeline */}
           <div className="order-2 xl:order-1 xl:w-[65%]">
-            <div className="bg-white rounded-lg border shadow-sm sticky top-6 z-10">
+            <div className="bg-white rounded-lg border shadow-sm sticky top-6 z-0">
               {/* Timeline Header */}
               <div className="px-4 md:px-6 py-4 border-b bg-gray-50">
                 <h2 className="text-lg font-semibold text-gray-900">Your Academic Timeline</h2>
