@@ -39,6 +39,7 @@ interface ProgramRequirementNodeComponentProps {
   onDuplicate: (nodeId: string) => void;
   showOperator: boolean;
   parentOperator?: ProgramRequirementOperator;
+  departments: { id: number; code: string; name: string | null }[];
 }
 
 
@@ -221,7 +222,8 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
   onAddChild,
   onDuplicate,
   showOperator,
-  parentOperator
+  parentOperator,
+  departments
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
@@ -482,6 +484,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
                 onDuplicate={onDuplicate}
                 showOperator={node.children!.length > 1}
                 parentOperator={node.operator}
+                departments={departments}
               />
             ))}
           </div>
@@ -584,6 +587,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
                 onDuplicate={onDuplicate}
                 showOperator={node.children!.length > 1}
                 parentOperator={node.operator}
+                departments={departments}
               />
             ))}
           </div>
@@ -752,6 +756,7 @@ const ProgramRequirementBuilder: React.FC<ProgramRequirementBuilderProps> = ({
           onAddChild={(parentId, newNode) => addChildNode(requirement.id, parentId, newNode)}
           onDuplicate={() => duplicateNode()}
           showOperator={false}
+          departments={departments}
         />
       </div>
 
