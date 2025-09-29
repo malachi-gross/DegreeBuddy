@@ -921,14 +921,44 @@ export function calculateEnhancedRequirementProgress(
         completedCount: evaluation.completedCount
       }));
 
-      const completedRequirements = enhancedRequirements.filter(evaluation => evaluation.isCompleted).length;
+      // Calculate total and completed requirements properly
+      let totalRequirements = 0;
+      let completedRequirements = 0;
+
+      for (const evaluation of enhancedRequirements) {
+        if (evaluation.type === 'simple') {
+          // Simple requirements count as 1
+          totalRequirements += 1;
+          if (evaluation.isCompleted) {
+            completedRequirements += 1;
+          }
+        } else if (evaluation.type === 'group') {
+          // For group requirements (OR/AND), count based on requiredCount
+          const required = evaluation.requiredCount || 1;
+          const completed = Math.min(evaluation.completedCount, required);
+          totalRequirements += required;
+          completedRequirements += completed;
+        } else if (evaluation.type === 'level') {
+          // For level requirements, count based on required course count
+          const required = evaluation.requiredCount || 1;
+          const completed = Math.min(evaluation.completedCount, required);
+          totalRequirements += required;
+          completedRequirements += completed;
+        } else {
+          // Fallback to treating as simple requirement
+          totalRequirements += 1;
+          if (evaluation.isCompleted) {
+            completedRequirements += 1;
+          }
+        }
+      }
 
       progress.push({
         id: section.id,
         title: section.title,
         isRequired: section.isRequired,
         sectionType: section.sectionType,
-        totalRequirements: enhancedRequirements.length,
+        totalRequirements,
         completedRequirements,
         requirements: requirementItems
       });
