@@ -3,7 +3,7 @@ import json
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import psycopg2
-from psycopg2.extras import RealDictCursor
+from psycopg2.extras import RealDictCursor, Json
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
@@ -805,7 +805,8 @@ def create_course(course: CourseCreate):
                 # Create course with requisites stored as JSON
                 requisites_json = None
                 if course.requisites:
-                    requisites_json = {"rules": course.requisites}
+                    import json
+                    requisites_json = json.dumps({"rules": course.requisites})
 
                 cur.execute("""
                     INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status, requisites)
@@ -1055,7 +1056,8 @@ def update_course(course_id: str, course_update: CourseUpdate):
             for field, value in course_data.items():
                 if field == 'requisites':
                     # Handle requisites separately - store as JSONB
-                    requisites_json = {"rules": value} if value else None
+                    import json
+                    requisites_json = json.dumps({"rules": value}) if value else None
                     update_fields.append("requisites = %s")
                     params.append(requisites_json)
                 elif field != 'gen_ed_fulfillments':
