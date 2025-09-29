@@ -1,0 +1,192 @@
+// app/components/planner/ContinuousTimeline.tsx
+'use client';
+
+import { useState, useEffect, useRef } from 'react';
+import { Semester } from '@/types/planner';
+import { useSchedule } from '@/contexts/ScheduleContext';
+import { CompactSemesterCard } from './CompactSemesterCard';
+import { Plus, Calendar, ChevronDown } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+interface ContinuousTimelineProps {
+  onAddCourse: (semesterId: string) => void;
+}
+
+export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
+  const [showSummerDropdown, setShowSummerDropdown] = useState(false);
+  const summerDropdownRef = useRef<HTMLDivElement>(null);
+  const { schedule, addSummerSemester, addNextSemester, getLastSemester } = useSchedule();
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (summerDropdownRef.current && !summerDropdownRef.current.contains(event.target as Node)) {
+        setShowSummerDropdown(false);
+      }
+    }
+
+    if (showSummerDropdown) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => document.removeEventListener('mousedown', handleClickOutside);
+    }
+  }, [showSummerDropdown]);
+
+  // Sort all semesters chronologically
+  const sortedSemesters = schedule.semesters.sort((a, b) => {
+    // First sort by year
+    if (a.year !== b.year) {
+      return a.year - b.year;
+    }
+    // Then by term within the year
+    const termOrder = { 'Fall': 1, 'Spring': 2, 'Summer I': 3, 'Summer II': 4 };
+    return (termOrder[a.term] || 0) - (termOrder[b.term] || 0);
+  });
+
+  // Group semesters by academic year for year indicators
+  const getAcademicYear = (semester: Semester) => {
+    if (semester.term === 'Spring' || semester.term === 'Summer I' || semester.term === 'Summer II') {
+      return semester.year - 1;
+    }
+    return semester.year;
+  };
+
+
+  // Get all possible summer session options
+  const getAllSummerOptions = () => {
+    const summerOptions: { year: number; term: 'Summer I' | 'Summer II'; label: string }[] = [];
+
+    // Get the range of years covered by semesters
+    const years = sortedSemesters.map(s => s.year);
+    const minYear = Math.min(...years, new Date().getFullYear());
+    const maxYear = Math.max(...years, new Date().getFullYear() + 4);
+
+    for (let year = minYear; year <= maxYear; year++) {
+      const hasSummerI = sortedSemesters.some(s => s.term === 'Summer I' && s.year === year);
+      const hasSummerII = sortedSemesters.some(s => s.term === 'Summer II' && s.year === year);
+
+      if (!hasSummerI) {
+        summerOptions.push({ year, term: 'Summer I', label: `Summer I ${year}` });
+      }
+      if (!hasSummerII) {
+        summerOptions.push({ year, term: 'Summer II', label: `Summer II ${year}` });
+      }
+    }
+
+    return summerOptions;
+  };
+
+  const availableSummerSessions = getAllSummerOptions();
+
+  return (
+    <div className="relative">
+      {/* Continuous Timeline */}
+      <div className="relative">
+
+        {/* Semester Cards - Clean 4-Column Grid */}
+        <div className="grid grid-cols-4 gap-4 auto-rows-min">
+          {sortedSemesters.map((semester, index) => {
+            const col = index % 4;
+            const isLastInRow = col === 3;
+            const hasNextSemester = index < sortedSemesters.length - 1;
+
+            return (
+              <div key={semester.id} className="relative">
+
+
+                <CompactSemesterCard
+                  semester={semester}
+                  onAddCourse={onAddCourse}
+                  isLast={false}
+                />
+              </div>
+            );
+          })}
+
+          {/* Add Next Semester - Integrated into grid */}
+          <div className="flex items-center justify-center min-h-[200px]">
+            <button
+              onClick={addNextSemester}
+              className="w-full h-full px-4 py-6 bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-blue-500 hover:text-blue-600 hover:bg-blue-50 transition-colors flex flex-col items-center justify-center gap-2"
+            >
+              <Calendar className="w-6 h-6" />
+              <div className="text-center">
+                <div className="text-sm font-medium">Add Semester</div>
+                {getLastSemester() && (
+                  <div className="text-xs text-gray-500">
+                    {getLastSemester()?.term === 'Fall' ? 'Spring' : 'Fall'} {
+                      getLastSemester()?.term === 'Fall'
+                        ? getLastSemester()!.year + 1
+                        : getLastSemester()!.year
+                    }
+                  </div>
+                )}
+              </div>
+            </button>
+          </div>
+
+          {/* Add Summer Session - Unified dropdown button */}
+          {availableSummerSessions.length > 0 && (
+            <div ref={summerDropdownRef} className="flex items-center justify-center min-h-[200px] relative">
+              <button
+                onClick={() => setShowSummerDropdown(!showSummerDropdown)}
+                className="w-full h-full px-4 py-6 bg-orange-50 border-2 border-dashed border-orange-300 rounded-lg text-orange-700 hover:border-orange-500 hover:bg-orange-100 transition-colors flex flex-col items-center justify-center gap-2"
+              >
+                <Plus className="w-6 h-6" />
+                <div className="text-center">
+                  <div className="text-sm font-medium">Add Summer Session</div>
+                  <div className="text-xs flex items-center gap-1">
+                    Select session <ChevronDown className="w-3 h-3" />
+                  </div>
+                </div>
+              </button>
+
+              {/* Summer Session Dropdown */}
+              {showSummerDropdown && (
+                <div className="absolute top-full left-0 right-0 mt-2 bg-white border rounded-lg shadow-lg z-30 max-h-60 overflow-y-auto">
+                  {availableSummerSessions.map((session) => (
+                    <button
+                      key={`${session.year}-${session.term}`}
+                      onClick={() => {
+                        addSummerSemester(session.year, session.term);
+                        setShowSummerDropdown(false);
+                      }}
+                      className="w-full px-4 py-3 text-left hover:bg-orange-50 transition-colors border-b last:border-b-0 flex items-center gap-2"
+                    >
+                      <Plus className="w-4 h-4 text-orange-600" />
+                      <span className="text-sm">{session.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile Timeline - Clean grid without year indicators */}
+      <div className="lg:hidden">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+          {sortedSemesters.map((semester) => (
+            <CompactSemesterCard
+              key={`mobile-${semester.id}`}
+              semester={semester}
+              onAddCourse={onAddCourse}
+              isLast={false}
+            />
+          ))}
+        </div>
+
+        {/* Mobile Add Semester */}
+        <div className="pt-6">
+          <button
+            onClick={addNextSemester}
+            className="w-full px-4 py-3 bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-blue-500 hover:text-blue-600 hover:bg-blue-50 transition-colors flex items-center justify-center gap-2"
+          >
+            <Calendar className="w-4 h-4" />
+            Add Next Semester
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

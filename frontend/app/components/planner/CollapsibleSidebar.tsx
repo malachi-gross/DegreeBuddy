@@ -1,0 +1,261 @@
+// app/components/planner/CollapsibleSidebar.tsx
+'use client';
+
+import { useState } from 'react';
+import { Program } from '@/types/program';
+import { ChevronLeft, ChevronRight, BookOpen, Award, CreditCard, Settings } from 'lucide-react';
+import { RequirementProgress } from '@/app/components/RequirementProgress';
+import { GenEdProgress } from '@/app/components/GenEdProgress';
+import { TransferCreditManager } from '@/app/components/TransferCreditManager';
+import { RequirementProgress as RequirementProgressType } from '@/lib/requirementTracking';
+import { GenEdProgress as GenEdProgressType } from '@/types/gen-ed';
+import { cn } from '@/lib/utils';
+
+interface CollapsibleSidebarProps {
+  selectedPrograms: Program[];
+  requirementProgress: RequirementProgressType[];
+  genEdProgress: GenEdProgressType;
+  onAddCourseFromRequirement: (courseId: string) => void;
+  onStartingYearChange: (year: number) => void;
+  currentAcademicYear: number;
+}
+
+type Tab = 'requirements' | 'transfer' | 'settings';
+
+export function CollapsibleSidebar({
+  selectedPrograms,
+  requirementProgress,
+  genEdProgress,
+  onAddCourseFromRequirement,
+  onStartingYearChange,
+  currentAcademicYear,
+}: CollapsibleSidebarProps) {
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [activeTab, setActiveTab] = useState<Tab>('requirements');
+
+  const tabs = [
+    {
+      id: 'requirements' as Tab,
+      label: 'Requirements',
+      icon: BookOpen,
+      count: selectedPrograms.length > 0 ? requirementProgress.length : genEdProgress.totalRequirements,
+    },
+    {
+      id: 'transfer' as Tab,
+      label: 'Transfer Credits',
+      icon: CreditCard,
+      count: null,
+    },
+    {
+      id: 'settings' as Tab,
+      label: 'Settings',
+      icon: Settings,
+      count: null,
+    },
+  ];
+
+  return (
+    <div
+      className={cn(
+        'bg-white border rounded-lg shadow-sm transition-all duration-300 flex flex-col',
+        // Mobile: Full width when expanded, smaller when collapsed
+        // Desktop: Full width when expanded, smaller when collapsed, full height
+        'w-full h-full',
+        isCollapsed ? 'xl:w-16' : 'xl:w-full'
+      )}
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between p-4 border-b">
+        {!isCollapsed && (
+          <h2 className="text-lg font-semibold text-gray-900">Planning Tools</h2>
+        )}
+        <button
+          onClick={() => setIsCollapsed(!isCollapsed)}
+          className="p-2 hover:bg-gray-100 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
+          title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {isCollapsed ? (
+            <ChevronRight className="w-4 h-4" />
+          ) : (
+            <ChevronLeft className="w-4 h-4" />
+          )}
+        </button>
+      </div>
+
+      {/* Tabs */}
+      {!isCollapsed && (
+        <div className="flex border-b">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  'flex-1 flex items-center justify-center gap-2 py-3 px-2 text-sm font-medium transition-colors relative',
+                  activeTab === tab.id
+                    ? 'text-blue-600 bg-blue-50 border-b-2 border-blue-600'
+                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                )}
+              >
+                <Icon className="w-4 h-4" />
+                <span className="hidden sm:inline">{tab.label}</span>
+                {tab.count !== null && tab.count > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-blue-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Content */}
+      <div className="flex-1 overflow-hidden">
+        {isCollapsed ? (
+          // Collapsed state - show icons only
+          <div className="p-4 space-y-4">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setIsCollapsed(false);
+                  }}
+                  className={cn(
+                    'w-full p-3 rounded-lg transition-colors relative',
+                    activeTab === tab.id
+                      ? 'bg-blue-100 text-blue-600'
+                      : 'hover:bg-gray-100 text-gray-600'
+                  )}
+                  title={tab.label}
+                >
+                  <Icon className="w-5 h-5 mx-auto" />
+                  {tab.count !== null && tab.count > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-blue-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
+                      {tab.count > 9 ? '9+' : tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          // Expanded content
+          <div className="h-full overflow-y-auto">
+            {activeTab === 'requirements' && (
+              <div className="p-4 space-y-6">
+                {/* General Education Requirements */}
+                <div>
+                  <GenEdProgress
+                    progress={genEdProgress}
+                    onAddCourse={onAddCourseFromRequirement}
+                  />
+                </div>
+
+                {/* Program Requirements */}
+                {selectedPrograms.length > 0 ? (
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                      <Award className="w-5 h-5" />
+                      Major Requirements
+                    </h3>
+                    <RequirementProgress
+                      programs={selectedPrograms}
+                      progress={requirementProgress}
+                      onAddCourse={onAddCourseFromRequirement}
+                    />
+                  </div>
+                ) : (
+                  <div className="bg-gray-50 p-6 rounded-lg border-2 border-dashed border-gray-300 text-center">
+                    <Award className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+                    <p className="text-gray-600 text-sm">
+                      Select your major in the dashboard above to see program requirements
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'transfer' && (
+              <div className="p-4">
+                <TransferCreditManager />
+              </div>
+            )}
+
+            {activeTab === 'settings' && (
+              <div className="p-4 space-y-6">
+                {/* Starting Year Selection */}
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Academic Timeline</h3>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Starting Year (Fall Semester)
+                    </label>
+                    <select
+                      value={currentAcademicYear}
+                      onChange={(e) => onStartingYearChange(parseInt(e.target.value))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      {Array.from({ length: 10 }, (_, i) => {
+                        const year = currentAcademicYear - 2 + i;
+                        return (
+                          <option key={year} value={year}>
+                            {year} (Expected Graduation: {year + 4})
+                          </option>
+                        );
+                      })}
+                    </select>
+                    <p className="text-sm text-gray-500 mt-1">
+                      This will generate your 4-year plan. You can add more semesters if needed.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Additional Settings */}
+                <div>
+                  <h4 className="text-sm font-medium text-gray-900 mb-3">Preferences</h4>
+                  <div className="space-y-3">
+                    <label className="flex items-center">
+                      <input
+                        type="checkbox"
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        defaultChecked
+                      />
+                      <span className="ml-2 text-sm text-gray-700">
+                        Show prerequisite warnings
+                      </span>
+                    </label>
+                    <label className="flex items-center">
+                      <input
+                        type="checkbox"
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        defaultChecked
+                      />
+                      <span className="ml-2 text-sm text-gray-700">
+                        Auto-expand current semester
+                      </span>
+                    </label>
+                    <label className="flex items-center">
+                      <input
+                        type="checkbox"
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span className="ml-2 text-sm text-gray-700">
+                        Include summer sessions by default
+                      </span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

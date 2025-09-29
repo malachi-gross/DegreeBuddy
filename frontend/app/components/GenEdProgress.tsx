@@ -156,7 +156,7 @@ function GenEdRequirementItem({ requirement, onAddCourse }: GenEdRequirementItem
       {!requirement.isCompleted && onAddCourse && (
         <div className="ml-6 flex items-center justify-between">
           <div className="text-xs text-gray-500">
-            <p>{requirement.categoryCode}: Search for courses that fulfill this requirement</p>
+            <p>{requirement.categoryCode}</p>
           </div>
           <button
             onClick={() => onAddCourse(`search:${requirement.categoryCode}`)}

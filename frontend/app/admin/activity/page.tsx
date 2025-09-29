@@ -403,7 +403,7 @@ export default function AdminActivityPage() {
 
                 // Calculate start and end page numbers
                 let startPage = Math.max(1, currentPage - halfRange);
-                let endPage = Math.min(totalPages, startPage + maxPagesToShow - 1);
+                const endPage = Math.min(totalPages, startPage + maxPagesToShow - 1);
 
                 // Adjust startPage if we're near the end
                 if (endPage - startPage + 1 < maxPagesToShow) {
