@@ -167,16 +167,11 @@ export function CompactSemesterCard({ semester, onAddCourse, isLast = false }: C
       {!isExpanded && semester.courses.length > 0 && (
         <div className="p-3">
           <div className="text-xs text-gray-700">
-            {semester.courses.slice(0, 3).map((course, index) => (
+            {semester.courses.map((course) => (
               <div key={course.course_id} className="truncate">
                 {course.course_id}
               </div>
             ))}
-            {semester.courses.length > 3 && (
-              <div className="text-gray-400">
-                +{semester.courses.length - 3} more...
-              </div>
-            )}
           </div>
         </div>
       )}
