@@ -1,7 +1,7 @@
 // app/components/planner/CollapsibleSidebar.tsx
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Program } from '@/types/program';
 import { ChevronLeft, ChevronRight, BookOpen, Award, CreditCard, Settings, ChevronDown, ChevronUp } from 'lucide-react';
 import { RequirementProgress } from '@/app/components/RequirementProgress';
@@ -22,6 +22,27 @@ interface CollapsibleSidebarProps {
 
 type Tab = 'requirements' | 'transfer' | 'settings';
 
+// Safe localStorage utilities for SSR compatibility
+const uiStorage = {
+  get: (key: string) => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const item = localStorage.getItem(key);
+      return item ? JSON.parse(item) : null;
+    } catch {
+      return null;
+    }
+  },
+  set: (key: string, value: any) => {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (error) {
+      console.warn('Failed to save UI state to localStorage:', error);
+    }
+  }
+};
+
 export function CollapsibleSidebar({
   selectedPrograms,
   requirementProgress,
@@ -30,10 +51,52 @@ export function CollapsibleSidebar({
   onStartingYearChange,
   currentAcademicYear,
 }: CollapsibleSidebarProps) {
+  // Initialize with defaults first to avoid hydration issues
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>('requirements');
   const [genEdCollapsed, setGenEdCollapsed] = useState(false);
   const [majorReqCollapsed, setMajorReqCollapsed] = useState(false);
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  // Load from localStorage after component mounts (client-side only)
+  useEffect(() => {
+    const savedCollapsed = uiStorage.get('pathfinder_sidebar_collapsed');
+    const savedTab = uiStorage.get('pathfinder_active_tab');
+    const savedGenEdCollapsed = uiStorage.get('pathfinder_gened_collapsed');
+    const savedMajorReqCollapsed = uiStorage.get('pathfinder_major_req_collapsed');
+
+    if (savedCollapsed !== null) setIsCollapsed(savedCollapsed);
+    if (savedTab !== null) setActiveTab(savedTab);
+    if (savedGenEdCollapsed !== null) setGenEdCollapsed(savedGenEdCollapsed);
+    if (savedMajorReqCollapsed !== null) setMajorReqCollapsed(savedMajorReqCollapsed);
+
+    setIsHydrated(true);
+  }, []);
+
+  // Persist UI state changes to localStorage (but only after hydration)
+  useEffect(() => {
+    if (isHydrated) {
+      uiStorage.set('pathfinder_sidebar_collapsed', isCollapsed);
+    }
+  }, [isCollapsed, isHydrated]);
+
+  useEffect(() => {
+    if (isHydrated) {
+      uiStorage.set('pathfinder_active_tab', activeTab);
+    }
+  }, [activeTab, isHydrated]);
+
+  useEffect(() => {
+    if (isHydrated) {
+      uiStorage.set('pathfinder_gened_collapsed', genEdCollapsed);
+    }
+  }, [genEdCollapsed, isHydrated]);
+
+  useEffect(() => {
+    if (isHydrated) {
+      uiStorage.set('pathfinder_major_req_collapsed', majorReqCollapsed);
+    }
+  }, [majorReqCollapsed, isHydrated]);
 
   const tabs = [
     {

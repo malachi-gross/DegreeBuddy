@@ -2,8 +2,29 @@
 
 import { GraduationCap, CheckCircle, Circle, ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { GenEdProgress as GenEdProgressType, GenEdRequirement } from '@/types/gen-ed';
+
+// Safe localStorage utilities for SSR compatibility
+const genEdStorage = {
+  get: (key: string) => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const item = localStorage.getItem(key);
+      return item ? JSON.parse(item) : null;
+    } catch {
+      return null;
+    }
+  },
+  set: (key: string, value: any) => {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (error) {
+      console.warn('Failed to save GenEd state to localStorage:', error);
+    }
+  }
+};
 
 interface GenEdProgressProps {
   progress: GenEdProgressType;
@@ -11,7 +32,25 @@ interface GenEdProgressProps {
 }
 
 export function GenEdProgress({ progress, onAddCourse }: GenEdProgressProps) {
+  // Initialize with defaults first to avoid hydration issues
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set(['First-Year Foundations']));
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  // Load from localStorage after component mounts (client-side only)
+  useEffect(() => {
+    const saved = genEdStorage.get('pathfinder_gened_expanded_groups');
+    if (saved) {
+      setExpandedGroups(new Set(saved));
+    }
+    setIsHydrated(true);
+  }, []);
+
+  // Persist expanded groups to localStorage (but only after hydration)
+  useEffect(() => {
+    if (isHydrated) {
+      genEdStorage.set('pathfinder_gened_expanded_groups', Array.from(expandedGroups));
+    }
+  }, [expandedGroups, isHydrated]);
 
   const toggleGroup = (groupName: string) => {
     const newExpanded = new Set(expandedGroups);

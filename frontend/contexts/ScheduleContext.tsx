@@ -1,7 +1,7 @@
 // contexts/ScheduleContext.tsx
 'use client';
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { Semester, PlannedCourse, Schedule } from '@/types/planner';
 import { Program } from '@/types/program';
 import { validateCoursePrerequisites, preloadScheduleCourses } from '@/lib/courseCache';
@@ -39,6 +39,42 @@ interface ScheduleContextType {
 
 const ScheduleContext = createContext<ScheduleContextType | undefined>(undefined);
 
+// localStorage keys
+const STORAGE_KEYS = {
+  SCHEDULE: 'pathfinder_schedule',
+  SELECTED_PROGRAMS: 'pathfinder_selected_programs',
+  TRANSFER_CREDITS: 'pathfinder_transfer_credits',
+} as const;
+
+// Safe localStorage utilities for SSR compatibility
+const storage = {
+  get: (key: string) => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const item = localStorage.getItem(key);
+      return item ? JSON.parse(item) : null;
+    } catch {
+      return null;
+    }
+  },
+  set: (key: string, value: any) => {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (error) {
+      console.warn('Failed to save to localStorage:', error);
+    }
+  },
+  remove: (key: string) => {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.removeItem(key);
+    } catch (error) {
+      console.warn('Failed to remove from localStorage:', error);
+    }
+  }
+};
+
 // Helper function to generate 4 years of fall/spring semesters
 function generateFourYearSchedule(startingYear: number): Semester[] {
   const semesters: Semester[] = [];
@@ -70,6 +106,7 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
   const currentYear = new Date().getFullYear();
   const defaultStartingYear = currentYear; // Default to current year
 
+  // Initialize with defaults first to avoid hydration issues
   const [schedule, setSchedule] = useState<Schedule>({
     id: '1',
     name: 'My Plan',
@@ -80,6 +117,51 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
 
   const [selectedPrograms, setSelectedPrograms] = useState<Program[]>([]);
   const [transferCredits, setTransferCredits] = useState<TransferCredit[]>([]);
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  // Load from localStorage after component mounts (client-side only)
+  useEffect(() => {
+    const savedSchedule = storage.get(STORAGE_KEYS.SCHEDULE);
+    const savedPrograms = storage.get(STORAGE_KEYS.SELECTED_PROGRAMS);
+    const savedCredits = storage.get(STORAGE_KEYS.TRANSFER_CREDITS);
+
+    if (savedSchedule) {
+      setSchedule({
+        ...savedSchedule,
+        createdAt: new Date(savedSchedule.createdAt),
+        updatedAt: new Date(savedSchedule.updatedAt),
+      });
+    }
+
+    if (savedPrograms) {
+      setSelectedPrograms(savedPrograms);
+    }
+
+    if (savedCredits) {
+      setTransferCredits(savedCredits);
+    }
+
+    setIsHydrated(true);
+  }, []);
+
+  // Persist to localStorage whenever state changes (but only after hydration)
+  useEffect(() => {
+    if (isHydrated) {
+      storage.set(STORAGE_KEYS.SCHEDULE, schedule);
+    }
+  }, [schedule, isHydrated]);
+
+  useEffect(() => {
+    if (isHydrated) {
+      storage.set(STORAGE_KEYS.SELECTED_PROGRAMS, selectedPrograms);
+    }
+  }, [selectedPrograms, isHydrated]);
+
+  useEffect(() => {
+    if (isHydrated) {
+      storage.set(STORAGE_KEYS.TRANSFER_CREDITS, transferCredits);
+    }
+  }, [transferCredits, isHydrated]);
 
   const addSemester = useCallback(() => {
     const lastSemester = schedule.semesters[schedule.semesters.length - 1];

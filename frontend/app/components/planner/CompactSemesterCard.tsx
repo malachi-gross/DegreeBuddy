@@ -55,6 +55,7 @@ export function CompactSemesterCard({ semester, onAddCourse, isLast = false }: C
 
   return (
     <div
+      ref={setNodeRef}
       className={cn(
         'flex-shrink-0 bg-white rounded-lg shadow-sm border transition-all duration-200',
         // Desktop: Fixed widths, Mobile: Full width
@@ -122,37 +123,39 @@ export function CompactSemesterCard({ semester, onAddCourse, isLast = false }: C
 
       {/* Course List (Collapsible) */}
       <div
-        ref={setNodeRef}
         className={cn(
           'transition-all duration-200 overflow-hidden',
           isExpanded ? 'max-h-96' : 'max-h-0'
         )}
       >
-        <div className="p-3">
-          <SortableContext
-            items={semester.courses.map(c => c.course_id)}
-            strategy={verticalListSortingStrategy}
-          >
-            <div className="space-y-2">
-              {semester.courses.map((course) => (
-                <CourseCard
-                  key={course.course_id}
-                  course={course}
-                  semesterId={semester.id}
-                />
-              ))}
-              {semester.courses.length === 0 && (
-                <div className="text-center py-4 text-gray-400 text-sm">
-                  Drop courses here
-                </div>
-              )}
-            </div>
-          </SortableContext>
+        <div className="p-3 flex flex-col h-full">
+          {/* Scrollable Course List */}
+          <div className="flex-1 overflow-y-auto max-h-64">
+            <SortableContext
+              items={semester.courses.map(c => c.course_id)}
+              strategy={verticalListSortingStrategy}
+            >
+              <div className="space-y-2">
+                {semester.courses.map((course) => (
+                  <CourseCard
+                    key={course.course_id}
+                    course={course}
+                    semesterId={semester.id}
+                  />
+                ))}
+                {semester.courses.length === 0 && (
+                  <div className="text-center py-4 text-gray-400 text-sm">
+                    Drop courses here
+                  </div>
+                )}
+              </div>
+            </SortableContext>
+          </div>
 
-          {/* Add Course Button */}
+          {/* Add Course Button - Always visible at bottom */}
           <button
             onClick={() => onAddCourse(semester.id)}
-            className="w-full mt-3 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-blue-500 hover:text-blue-600 transition-colors flex items-center justify-center gap-2 text-sm"
+            className="w-full mt-3 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-blue-500 hover:text-blue-600 transition-colors flex items-center justify-center gap-2 text-sm flex-shrink-0"
           >
             <Plus className="w-4 h-4" />
             Add Course

@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { DndContext, DragEndEvent, DragOverlay, closestCenter } from '@dnd-kit/core';
+import { DndContext, DragEndEvent, DragOverlay, closestCenter, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { Plus, Save, Download, Calendar, CalendarDays } from 'lucide-react';
 import { ScheduleProvider, useSchedule } from '@/contexts/ScheduleContext';
 import { SemesterCard } from '@/app/components/planner/SemesterCard';
@@ -38,6 +38,15 @@ function PlannerContent() {
   const [activeCourse, setActiveCourse] = useState<PlannedCourse | null>(null);
   const [genEdFilter, setGenEdFilter] = useState<string | undefined>(undefined);
 
+  // Configure drag sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    })
+  );
+
   // Handle clicking outside the course selector modal to close it
   const closeCourseSelector = () => {
     setShowCourseSelector(false);
@@ -63,10 +72,12 @@ function PlannerContent() {
     const { active, over } = event;
     setActiveCourse(null);
 
-    if (!over || !active.data.current || !over.data.current) return;
+    if (!over || !active.data.current) return;
 
     const activeData = active.data.current;
     const overData = over.data.current;
+
+    if (!overData) return;
 
     // Handle course dragging between semesters
     if (activeData.type === 'course') {
@@ -141,109 +152,110 @@ function PlannerContent() {
   };
 
   return (
-    <div className="max-w-full mx-auto px-4 py-6">
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">
-          Schedule Planner
-        </h1>
-        <p className="text-gray-600">
-          Plan your academic journey by selecting your program and dragging courses into semesters.
-        </p>
-      </div>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+    >
+      <div className="max-w-full mx-auto px-4 py-6">
+        {/* Header */}
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            Schedule Planner
+          </h1>
+          <p className="text-gray-600">
+            Plan your academic journey by selecting your program and dragging courses into semesters.
+          </p>
+        </div>
 
-      {/* Progress Dashboard */}
-      <div className="mb-6">
-        <ProgressDashboard
-          selectedPrograms={selectedPrograms}
-          onProgramSelect={addProgram}
-          onProgramRemove={removeProgram}
-        />
-      </div>
+        {/* Progress Dashboard */}
+        <div className="mb-6">
+          <ProgressDashboard
+            selectedPrograms={selectedPrograms}
+            onProgramSelect={addProgram}
+            onProgramRemove={removeProgram}
+          />
+        </div>
 
-      {/* Main Layout */}
-      <div className="flex flex-col xl:flex-row gap-6">
-        {/* Main Timeline */}
-        <div className="order-2 xl:order-1 xl:w-[65%]">
-          <div className="bg-white rounded-lg border shadow-sm sticky top-6 z-10">
-            {/* Timeline Header */}
-            <div className="px-4 md:px-6 py-4 border-b bg-gray-50">
-              <h2 className="text-lg font-semibold text-gray-900">Your Academic Timeline</h2>
-              <p className="text-sm text-gray-600 mt-1">
-                <span className="hidden sm:inline">Drag courses from the sidebar or use the + buttons to add courses to each semester</span>
-                <span className="sm:hidden">Tap + buttons to add courses to each semester</span>
-              </p>
-            </div>
+        {/* Main Layout */}
+        <div className="flex flex-col xl:flex-row gap-6">
+          {/* Main Timeline */}
+          <div className="order-2 xl:order-1 xl:w-[65%]">
+            <div className="bg-white rounded-lg border shadow-sm">
+              {/* Timeline Header */}
+              <div className="px-4 md:px-6 py-4 border-b bg-gray-50">
+                <h2 className="text-lg font-semibold text-gray-900">Your Academic Timeline</h2>
+                <p className="text-sm text-gray-600 mt-1">
+                  <span className="hidden sm:inline">Drag courses from the sidebar or use the + buttons to add courses to each semester</span>
+                  <span className="sm:hidden">Tap + buttons to add courses to each semester</span>
+                </p>
+              </div>
 
-            {/* Continuous Timeline */}
-            <div className="p-4 md:p-6">
-              <DndContext
-                collisionDetection={closestCenter}
-                onDragStart={handleDragStart}
-                onDragEnd={handleDragEnd}
-              >
+              {/* Continuous Timeline */}
+              <div className="p-4 md:p-6">
                 <ContinuousTimeline onAddCourse={openCourseSelector} />
+              </div>
+            </div>
+          </div>
 
-                <DragOverlay>
-                  {activeCourse ? (
-                    <div className="shadow-lg ring-2 ring-blue-500 bg-white rounded-lg p-3 border-2 border-blue-200">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-blue-900">{activeCourse.course_id}</span>
-                        <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
-                          {activeCourse.credits} credits
-                        </span>
-                      </div>
-                      <div className="text-sm text-blue-700 truncate">
-                        {activeCourse.name}
-                      </div>
-                    </div>
-                  ) : null}
-                </DragOverlay>
-              </DndContext>
+          {/* Collapsible Sidebar */}
+          <div className="flex-1 order-1 xl:order-2">
+            <div className="xl:sticky xl:top-6 h-full">
+              <CollapsibleSidebar
+                selectedPrograms={selectedPrograms}
+                requirementProgress={requirementProgress}
+                genEdProgress={genEdProgress}
+                onAddCourseFromRequirement={handleAddCourseFromRequirement}
+                onStartingYearChange={setStartingYear}
+                currentAcademicYear={schedule.semesters.length > 0 ? schedule.semesters[0].year : getCurrentAcademicYear()}
+              />
             </div>
           </div>
         </div>
 
-        {/* Collapsible Sidebar */}
-        <div className="flex-1 order-1 xl:order-2">
-          <div className="xl:sticky xl:top-6 h-full">
-            <CollapsibleSidebar
-              selectedPrograms={selectedPrograms}
-              requirementProgress={requirementProgress}
-              genEdProgress={genEdProgress}
-              onAddCourseFromRequirement={handleAddCourseFromRequirement}
-              onStartingYearChange={setStartingYear}
-              currentAcademicYear={schedule.semesters.length > 0 ? schedule.semesters[0].year : getCurrentAcademicYear()}
-            />
+        {/* Course Selector Modal */}
+        {showCourseSelector && (
+          <div className="fixed inset-0 backdrop-blur-sm bg-white/20 flex items-center justify-center z-50">
+            <div
+              ref={courseSelectorRef}
+              className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[80vh] overflow-hidden shadow-2xl border"
+            >
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-semibold">Add Course</h2>
+                <button
+                  onClick={closeCourseSelector}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  ✕
+                </button>
+              </div>
+              <CourseSelector
+                onAddCourse={handleAddCourse}
+                targetSemesterId={selectedSemesterId || undefined}
+                genEdFilter={genEdFilter}
+              />
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Course Selector Modal */}
-      {showCourseSelector && (
-        <div className="fixed inset-0 backdrop-blur-sm bg-white/20 flex items-center justify-center z-50">
-          <div
-            ref={courseSelectorRef}
-            className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[80vh] overflow-hidden shadow-2xl border"
-          >
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-semibold">Add Course</h2>
-              <button
-                onClick={closeCourseSelector}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                ✕
-              </button>
+      <DragOverlay>
+        {activeCourse ? (
+          <div className="bg-gray-50 p-3 rounded border flex items-center gap-2 shadow-lg ring-2 ring-blue-500 bg-white border-blue-200">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-medium text-sm text-blue-900">{activeCourse.course_id}</span>
+                <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
+                  {activeCourse.credits} credits
+                </span>
+              </div>
+              <p className="text-xs text-blue-700 truncate">{activeCourse.name}</p>
             </div>
-            <CourseSelector
-              onAddCourse={handleAddCourse}
-              targetSemesterId={selectedSemesterId || undefined}
-              genEdFilter={genEdFilter}
-            />
           </div>
-        </div>
-      )}
-    </div>
+        ) : null}
+      </DragOverlay>
+    </DndContext>
   );
 }
 
