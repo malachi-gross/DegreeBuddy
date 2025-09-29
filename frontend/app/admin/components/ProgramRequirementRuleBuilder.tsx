@@ -161,7 +161,7 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
                     {isSearching ? (
                       <div className="flex items-center justify-center py-4">
                         <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
-                        <span className="ml-2 text-sm text-gray-600">Searching...</span>
+                        <span className="ml-2 text-sm text-gray-700">Searching...</span>
                       </div>
                     ) : searchResults.length > 0 ? (
                       <div className="space-y-2">
@@ -177,9 +177,9 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
                                 <div className="font-medium text-sm text-gray-900">
                                   {course.department} {course.courseNumber}
                                 </div>
-                                <div className="text-xs text-gray-600 truncate">{course.courseName}</div>
+                                <div className="text-xs text-gray-700 truncate">{course.courseName}</div>
                               </div>
-                              <div className="text-xs text-gray-500">
+                              <div className="text-xs text-gray-700">
                                 {course.credits} credits
                               </div>
                             </div>
@@ -187,7 +187,7 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
                         ))}
                       </div>
                     ) : (
-                      <div className="text-center py-4 text-sm text-gray-500">
+                      <div className="text-center py-4 text-sm text-gray-700">
                         No courses found
                       </div>
                     )}
@@ -195,7 +195,7 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
                 )}
 
                 {searchQuery.length > 0 && searchQuery.length < 2 && (
-                  <div className="text-center py-2 text-xs text-gray-500">
+                  <div className="text-center py-2 text-xs text-gray-700">
                     Type at least 2 characters to search
                   </div>
                 )}
@@ -214,10 +214,10 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
                           <div className="font-medium text-sm text-gray-900">
                             {course.department} {course.courseNumber}
                           </div>
-                          <div className="text-xs text-gray-600">{course.courseName}</div>
+                          <div className="text-xs text-gray-700">{course.courseName}</div>
                         </div>
                         <div className="flex items-center space-x-2">
-                          <span className="text-xs text-gray-500">{course.credits} credits</span>
+                          <span className="text-xs text-gray-700">{course.credits} credits</span>
                           <button
                             type="button"
                             onClick={() => removeCourse(course.courseId)}
@@ -277,7 +277,7 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
                     {isSearching ? (
                       <div className="flex items-center justify-center py-4">
                         <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
-                        <span className="ml-2 text-sm text-gray-600">Searching...</span>
+                        <span className="ml-2 text-sm text-gray-700">Searching...</span>
                       </div>
                     ) : searchResults.length > 0 ? (
                       <div className="space-y-2">
@@ -293,9 +293,9 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
                                 <div className="font-medium text-sm text-gray-900">
                                   {course.department} {course.courseNumber}
                                 </div>
-                                <div className="text-xs text-gray-600 truncate">{course.courseName}</div>
+                                <div className="text-xs text-gray-700 truncate">{course.courseName}</div>
                               </div>
-                              <div className="text-xs text-gray-500">
+                              <div className="text-xs text-gray-700">
                                 {course.credits} credits
                               </div>
                             </div>
@@ -303,7 +303,7 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
                         ))}
                       </div>
                     ) : (
-                      <div className="text-center py-4 text-sm text-gray-500">
+                      <div className="text-center py-4 text-sm text-gray-700">
                         No courses found
                       </div>
                     )}
@@ -311,7 +311,7 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
                 )}
 
                 {searchQuery.length > 0 && searchQuery.length < 2 && (
-                  <div className="text-center py-2 text-xs text-gray-500">
+                  <div className="text-center py-2 text-xs text-gray-700">
                     Type at least 2 characters to search
                   </div>
                 )}
@@ -330,10 +330,10 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
                           <div className="font-medium text-sm text-gray-900">
                             {course.department} {course.courseNumber}
                           </div>
-                          <div className="text-xs text-gray-600">{course.courseName}</div>
+                          <div className="text-xs text-gray-700">{course.courseName}</div>
                         </div>
                         <div className="flex items-center space-x-2">
-                          <span className="text-xs text-gray-500">{course.credits} credits</span>
+                          <span className="text-xs text-gray-700">{course.credits} credits</span>
                           <button
                             type="button"
                             onClick={() => removeCourse(course.courseId)}
@@ -434,7 +434,7 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
         );
 
       default:
-        return <div className="text-gray-500">Unknown rule type</div>;
+        return <div className="text-gray-700">Unknown rule type</div>;
     }
   };
 
@@ -455,7 +455,7 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
           <span className="text-sm font-medium text-gray-900">
             {getRuleTypeLabel(rule.type)}
           </span>
-          <span className="px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded">
+          <span className="px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded">
             Rule
           </span>
         </div>
@@ -463,7 +463,7 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
           <button
             type="button"
             onClick={onDuplicate}
-            className="p-1 text-gray-400 hover:text-gray-600"
+            className="p-1 text-gray-400 hover:text-gray-700"
             title="Duplicate rule"
           >
             <Copy className="w-4 h-4" />
@@ -568,7 +568,7 @@ const ProgramRequirementRuleBuilder: React.FC<ProgramRequirementRuleBuilderProps
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-lg font-medium text-gray-900">{sectionType} Rules</h3>
-          <p className="text-sm text-gray-600 mt-1">
+          <p className="text-sm text-gray-700 mt-1">
             Define the specific requirements for this section of the program
           </p>
         </div>
@@ -612,7 +612,7 @@ const ProgramRequirementRuleBuilder: React.FC<ProgramRequirementRuleBuilderProps
       )}
 
       {rules.length === 0 && (
-        <div className="text-center py-8 text-gray-500 border-2 border-dashed border-gray-300 rounded-lg">
+        <div className="text-center py-8 text-gray-700 border-2 border-dashed border-gray-300 rounded-lg">
           <Settings className="w-8 h-8 mx-auto mb-3 text-gray-400" />
           <p className="text-lg font-medium">No requirements defined</p>
           <p className="text-sm">Add requirements using the buttons above</p>

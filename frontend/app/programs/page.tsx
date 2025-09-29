@@ -29,7 +29,7 @@ export default function ProgramsPage() {
         <h1 className="text-3xl font-bold text-gray-900 mb-4">
           Academic Programs
         </h1>
-        <p className="text-gray-600">
+        <p className="text-gray-700">
           Explore majors and minors offered at UNC Chapel Hill
         </p>
       </div>
@@ -41,7 +41,7 @@ export default function ProgramsPage() {
           className={`px-4 py-2 rounded-md transition-colors ${
             filter === 'all'
               ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-gray-600 hover:text-gray-900'
+              : 'text-gray-700 hover:text-gray-900'
           }`}
         >
           All Programs
@@ -51,7 +51,7 @@ export default function ProgramsPage() {
           className={`px-4 py-2 rounded-md transition-colors ${
             filter === 'major'
               ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-gray-600 hover:text-gray-900'
+              : 'text-gray-700 hover:text-gray-900'
           }`}
         >
           Majors ({majors.length})
@@ -61,7 +61,7 @@ export default function ProgramsPage() {
           className={`px-4 py-2 rounded-md transition-colors ${
             filter === 'minor'
               ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-gray-600 hover:text-gray-900'
+              : 'text-gray-700 hover:text-gray-900'
           }`}
         >
           Minors ({minors.length})
@@ -106,7 +106,7 @@ function ProgramCard({ program }: { program: Program }) {
         {program.name}
       </h3>
       
-      <div className="flex items-center justify-between text-sm text-gray-600">
+      <div className="flex items-center justify-between text-sm text-gray-700">
         {program.degree_type && (
           <span>{program.degree_type}</span>
         )}

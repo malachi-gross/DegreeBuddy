@@ -200,7 +200,7 @@ export default function ProgramsManagementPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Programs Dashboard</h1>
-            <p className="text-gray-600 mt-1">
+            <p className="text-gray-700 mt-1">
               Manage academic programs
             </p>
           </div>
@@ -221,7 +221,7 @@ export default function ProgramsManagementPage() {
             <div className="flex items-center">
               <GraduationCap className="w-8 h-8 text-blue-500" />
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-600">Total Programs</p>
+                <p className="text-sm font-medium text-gray-700">Total Programs</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {stats?.total ?? <Loader2 className="w-6 h-6 animate-spin" />}
                 </p>
@@ -234,7 +234,7 @@ export default function ProgramsManagementPage() {
                 <div className="w-3 h-3 bg-green-500 rounded-full"></div>
               </div>
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-600">Active</p>
+                <p className="text-sm font-medium text-gray-700">Active</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {stats?.active ?? <Loader2 className="w-6 h-6 animate-spin" />}
                 </p>
@@ -245,7 +245,7 @@ export default function ProgramsManagementPage() {
             <div className="flex items-center">
               <Star className="w-8 h-8 text-blue-500" />
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-600">Majors</p>
+                <p className="text-sm font-medium text-gray-700">Majors</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {stats?.majors ?? <Loader2 className="w-6 h-6 animate-spin" />}
                 </p>
@@ -256,7 +256,7 @@ export default function ProgramsManagementPage() {
             <div className="flex items-center">
               <BookOpen className="w-8 h-8 text-green-500" />
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-600">Minors</p>
+                <p className="text-sm font-medium text-gray-700">Minors</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {stats?.minors ?? <Loader2 className="w-6 h-6 animate-spin" />}
                 </p>
@@ -269,7 +269,7 @@ export default function ProgramsManagementPage() {
                 <div className="w-3 h-3 bg-gray-500 rounded-full"></div>
               </div>
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-600">Inactive</p>
+                <p className="text-sm font-medium text-gray-700">Inactive</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {stats?.inactive ?? <Loader2 className="w-6 h-6 animate-spin" />}
                 </p>
@@ -411,7 +411,7 @@ export default function ProgramsManagementPage() {
             </label>
           </div>
           <div className="flex items-center space-x-4">
-            <span className="text-sm text-gray-500">
+            <span className="text-sm text-gray-700">
               {filteredPrograms.length} of {programs.length} programs
             </span>
             <select
@@ -467,19 +467,19 @@ export default function ProgramsManagementPage() {
                   <h3 className="text-lg font-semibold text-gray-900 mb-2">
                     {program.programName}
                   </h3>
-                  <p className="text-sm text-gray-600 line-clamp-3">
+                  <p className="text-sm text-gray-700 line-clamp-3">
                     {program.description}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4 mb-4 text-sm">
                   <div>
-                    <span className="text-gray-500">Credits:</span>
+                    <span className="text-gray-700">Credits:</span>
                     <div className="font-medium text-gray-400">{program.totalCreditsRequired}</div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-sm text-gray-500 mb-4">
+                <div className="flex items-center justify-between text-sm text-gray-700 mb-4">
                   <div className="flex items-center">
                     <Clock className="w-3 h-3 mr-1" />
                     Updated {new Date(program.updatedAt || '').toLocaleDateString()}
@@ -497,7 +497,7 @@ export default function ProgramsManagementPage() {
                     </Link>
                     <Link
                       href={`/admin/programs/${program.id}/edit`}
-                      className="text-gray-600 hover:text-gray-900"
+                      className="text-gray-700 hover:text-gray-900"
                       title="Edit program"
                     >
                       <Edit className="w-4 h-4" />
@@ -535,7 +535,7 @@ export default function ProgramsManagementPage() {
           <div className="text-center py-12">
             <GraduationCap className="w-12 h-12 mx-auto text-gray-400 mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">No programs found</h3>
-            <p className="text-gray-500">
+            <p className="text-gray-700">
               {searchQuery || Object.keys(filters).length > 0
                 ? 'Try adjusting your search or filters'
                 : 'Get started by creating your first program'

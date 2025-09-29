@@ -5,7 +5,7 @@ import { Program } from '@/types/program';
 import { useSchedule } from '@/contexts/ScheduleContext';
 import { ProgramSelector } from '@/app/components/ProgramSelector';
 import { GraduationCap, BookOpen, Award, Save, Download, Target } from 'lucide-react';
-import { calculateRequirementProgress } from '@/lib/requirementTracking';
+import { calculateRequirementProgress, calculateEnhancedRequirementProgress } from '@/lib/requirementTracking';
 import { useGenEdRequirements } from '@/lib/useGenEdRequirements';
 import { cn } from '@/lib/utils';
 
@@ -37,11 +37,19 @@ export function ProgressDashboard({
   const totalCredits = transferCreditTotal + scheduledCredits;
   const creditProgress = Math.min((totalCredits / targetCredits) * 100, 100);
 
-  // Calculate program progress
+  // Calculate program progress using enhanced evaluation
   const completedCourses = getCompletedCourses();
-  const requirementProgress = calculateRequirementProgress(selectedPrograms, completedCourses);
-  const programProgress = selectedPrograms.length > 0
-    ? requirementProgress.reduce((total, prog) => total + prog.completionPercentage, 0) / selectedPrograms.length
+  const allPlannedCourses = schedule.semesters.flatMap(sem => sem.courses);
+  const requirementProgress = calculateEnhancedRequirementProgress(selectedPrograms, completedCourses, allPlannedCourses);
+
+  // Calculate overall program progress percentage
+  const programProgress = selectedPrograms.length > 0 && requirementProgress.length > 0
+    ? requirementProgress.reduce((total, section) => {
+        const sectionProgress = section.totalRequirements > 0
+          ? (section.completedRequirements / section.totalRequirements) * 100
+          : 0;
+        return total + sectionProgress;
+      }, 0) / requirementProgress.length
     : 0;
 
   // Calculate gen ed progress
@@ -95,7 +103,7 @@ export function ProgressDashboard({
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between mb-1">
                 <p className="text-sm font-medium text-gray-900">Credits</p>
-                <p className="text-sm text-gray-600">{totalCredits}/{targetCredits}</p>
+                <p className="text-sm text-gray-700">{totalCredits}/{targetCredits}</p>
               </div>
               <div className="w-full bg-gray-200 rounded-full h-2">
                 <div
@@ -103,7 +111,7 @@ export function ProgressDashboard({
                   style={{ width: `${creditProgress}%` }}
                 />
               </div>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-700 mt-1">
                 {Math.max(targetCredits - totalCredits, 0)} remaining
               </p>
             </div>
@@ -119,7 +127,7 @@ export function ProgressDashboard({
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between mb-1">
                 <p className="text-sm font-medium text-gray-900">Major Requirements</p>
-                <p className="text-sm text-gray-600">{Math.round(programProgress)}%</p>
+                <p className="text-sm text-gray-700">{Math.round(programProgress)}%</p>
               </div>
               <div className="w-full bg-gray-200 rounded-full h-2">
                 <div
@@ -130,7 +138,7 @@ export function ProgressDashboard({
                   style={{ width: `${programProgress}%` }}
                 />
               </div>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-700 mt-1">
                 {selectedPrograms.length === 0 ? 'Select a program' : `${selectedPrograms.length} program${selectedPrograms.length !== 1 ? 's' : ''} selected`}
               </p>
             </div>
@@ -146,7 +154,7 @@ export function ProgressDashboard({
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between mb-1">
                 <p className="text-sm font-medium text-gray-900">General Education</p>
-                <p className="text-sm text-gray-600">{Math.round(genEdPercentage)}%</p>
+                <p className="text-sm text-gray-700">{Math.round(genEdPercentage)}%</p>
               </div>
               <div className="w-full bg-gray-200 rounded-full h-2">
                 <div
@@ -154,7 +162,7 @@ export function ProgressDashboard({
                   style={{ width: `${genEdPercentage}%` }}
                 />
               </div>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-700 mt-1">
                 {genEdProgress.completedRequirements}/{genEdProgress.totalRequirements} completed
               </p>
             </div>

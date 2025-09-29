@@ -164,7 +164,7 @@ function PlannerContent() {
           <h1 className="text-3xl font-bold text-gray-900 mb-2">
             Schedule Planner
           </h1>
-          <p className="text-gray-600">
+          <p className="text-gray-700">
             Plan your academic journey by selecting your program and dragging courses into semesters.
           </p>
         </div>
@@ -182,18 +182,18 @@ function PlannerContent() {
         <div className="flex flex-col xl:flex-row gap-6">
           {/* Main Timeline */}
           <div className="order-2 xl:order-1 xl:w-[65%]">
-            <div className="bg-white rounded-lg border shadow-sm">
+            <div className="bg-white rounded-lg border shadow-sm sticky top-6 z-10">
               {/* Timeline Header */}
               <div className="px-4 md:px-6 py-4 border-b bg-gray-50">
                 <h2 className="text-lg font-semibold text-gray-900">Your Academic Timeline</h2>
-                <p className="text-sm text-gray-600 mt-1">
+                <p className="text-sm text-gray-700 mt-1">
                   <span className="hidden sm:inline">Drag courses from the sidebar or use the + buttons to add courses to each semester</span>
                   <span className="sm:hidden">Tap + buttons to add courses to each semester</span>
                 </p>
               </div>
 
               {/* Continuous Timeline */}
-              <div className="p-4 md:p-6">
+              <div className="p-4 md:p-6 max-h-[80vh] overflow-y-auto">
                 <ContinuousTimeline onAddCourse={openCourseSelector} />
               </div>
             </div>
@@ -225,7 +225,7 @@ function PlannerContent() {
                 <h2 className="text-xl font-semibold">Add Course</h2>
                 <button
                   onClick={closeCourseSelector}
-                  className="text-gray-500 hover:text-gray-700"
+                  className="text-gray-700 hover:text-gray-700"
                 >
                   ✕
                 </button>

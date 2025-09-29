@@ -43,3 +43,57 @@ export interface ProgramRequirements {
   };
   all_requirements: ProgramRequirement[];
 }
+
+// Enhanced interfaces for complex requirement evaluation
+export interface RequirementEvaluation {
+  id: string;
+  name: string;
+  type: 'simple' | 'group' | 'level';
+  isCompleted: boolean;
+  completionStatus: RequirementCompletionStatus;
+  options: RequirementOption[];
+  description: string;
+  requiredCount?: number;
+  completedCount: number;
+  expression: any; // Original expression for reference
+}
+
+export interface RequirementCompletionStatus {
+  completed: number;
+  required: number;
+  percentage: number;
+  isFullyCompleted: boolean;
+  partiallyCompleted: boolean;
+}
+
+export interface RequirementOption {
+  type: 'course' | 'level' | 'group';
+  id: string;
+  name: string;
+  isCompleted: boolean;
+  isRequired: boolean;
+  credits?: number;
+  alternatives?: RequirementOption[]; // For OR groups
+
+  // For level requirements
+  department?: string;
+  minLevel?: number;
+  maxLevel?: number;
+  courseCount?: number;
+  minCredits?: number;
+  excludeCourses?: string[];
+  matchingCourses?: string[]; // Courses that satisfy this level requirement
+}
+
+export interface LevelRequirementEvaluation {
+  id: string;
+  department: string;
+  minLevel: number;
+  maxLevel?: number;
+  requiredCount: number;
+  requiredCredits: number;
+  completedCourses: string[];
+  eligiblePlannedCourses: string[];
+  remainingNeeded: number;
+  isCompleted: boolean;
+}

@@ -49,7 +49,7 @@ export default function ProgramDetailPage() {
     <div className="max-w-4xl mx-auto px-4 py-8">
       <Link
         href="/programs"
-        className="inline-flex items-center text-gray-600 hover:text-gray-900 mb-6"
+        className="inline-flex items-center text-gray-700 hover:text-gray-900 mb-6"
       >
         <ArrowLeft className="w-4 h-4 mr-1" />
         Back to programs
@@ -62,7 +62,7 @@ export default function ProgramDetailPage() {
               <h1 className="text-3xl font-bold text-gray-900 mb-2">
                 {program.name}
               </h1>
-              <div className="flex items-center gap-4 text-gray-600">
+              <div className="flex items-center gap-4 text-gray-700">
                 <span className="flex items-center">
                   <GraduationCap className="w-5 h-5 mr-1" />
                   {program.program_type}

@@ -314,7 +314,7 @@ export default function CoursesManagementPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Courses Dashboard</h1>
-            <p className="text-gray-600 mt-1">
+            <p className="text-gray-700 mt-1">
               Manage and organize courses in your institution
             </p>
           </div>
@@ -342,7 +342,7 @@ export default function CoursesManagementPage() {
             <div className="flex items-center">
               <BookOpen className="w-8 h-8 text-blue-500" />
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-600">Total Courses</p>
+                <p className="text-sm font-medium text-gray-700">Total Courses</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {stats?.total ?? <Loader2 className="w-6 h-6 animate-spin" />}
                 </p>
@@ -355,7 +355,7 @@ export default function CoursesManagementPage() {
                 <div className="w-3 h-3 bg-green-500 rounded-full"></div>
               </div>
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-600">Active</p>
+                <p className="text-sm font-medium text-gray-700">Active</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {stats?.active ?? <Loader2 className="w-6 h-6 animate-spin" />}
                 </p>
@@ -368,7 +368,7 @@ export default function CoursesManagementPage() {
                 <div className="w-3 h-3 bg-gray-500 rounded-full"></div>
               </div>
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-600">Inactive</p>
+                <p className="text-sm font-medium text-gray-700">Inactive</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {stats?.inactive ?? <Loader2 className="w-6 h-6 animate-spin" />}
                 </p>
@@ -379,7 +379,7 @@ export default function CoursesManagementPage() {
             <div className="flex items-center">
               <Users className="w-8 h-8 text-purple-500" />
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-600">Departments</p>
+                <p className="text-sm font-medium text-gray-700">Departments</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {stats?.departments ?? <Loader2 className="w-6 h-6 animate-spin" />}
                 </p>
@@ -550,7 +550,7 @@ export default function CoursesManagementPage() {
             </label>
           </div>
           <div className="flex items-center space-x-4">
-            <span className="text-sm text-gray-500">
+            <span className="text-sm text-gray-700">
               Showing {startIndex + 1}-{Math.min(endIndex, totalCourses)} of {totalCourses} courses
             </span>
             <select
@@ -576,22 +576,22 @@ export default function CoursesManagementPage() {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
                   Course
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
                   Credits
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
                   Gen Ed
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
                   Status
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
                   Updated
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-700 uppercase tracking-wider">
                   Actions
                 </th>
               </tr>
@@ -601,7 +601,7 @@ export default function CoursesManagementPage() {
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center">
                     <Loader2 className="w-8 h-8 animate-spin mx-auto text-blue-600" />
-                    <p className="mt-2 text-gray-500">Loading courses...</p>
+                    <p className="mt-2 text-gray-700">Loading courses...</p>
                   </td>
                 </tr>
               ) : paginatedCourses.map((course) => (
@@ -618,7 +618,7 @@ export default function CoursesManagementPage() {
                         <div className="text-sm font-medium text-gray-900">
                           {course.department} {course.courseNumber}
                         </div>
-                        <div className="text-sm text-gray-500 max-w-xs truncate">
+                        <div className="text-sm text-gray-700 max-w-xs truncate">
                           {course.courseName}
                         </div>
                       </div>
@@ -638,7 +638,7 @@ export default function CoursesManagementPage() {
                         </span>
                       ))}
                       {course.genEdFulfillments.length > 2 && (
-                        <span className="text-xs text-gray-500">
+                        <span className="text-xs text-gray-700">
                           +{course.genEdFulfillments.length - 2}
                         </span>
                       )}
@@ -652,7 +652,7 @@ export default function CoursesManagementPage() {
                       {course.isActive ? 'Active' : 'Inactive'}
                     </span>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
                     <div className="flex items-center">
                       <Clock className="w-3 h-3 mr-1" />
                       {new Date(course.updatedAt || '').toLocaleDateString()}
@@ -669,7 +669,7 @@ export default function CoursesManagementPage() {
                       </Link>
                       <Link
                         href={`/admin/courses/${course.id}/edit`}
-                        className="text-gray-600 hover:text-gray-900"
+                        className="text-gray-700 hover:text-gray-900"
                         title="Edit course"
                       >
                         <Edit className="w-4 h-4" />
@@ -697,7 +697,7 @@ export default function CoursesManagementPage() {
         {/* Pagination */}
         {totalPages > 1 && (
           <div className="flex items-center justify-between px-4 py-3 border-t">
-            <div className="flex items-center text-sm text-gray-500">
+            <div className="flex items-center text-sm text-gray-700">
               Page {currentPage} of {totalPages}
             </div>
             <div className="flex items-center space-x-2">
@@ -754,7 +754,7 @@ export default function CoursesManagementPage() {
           <div className="text-center py-12">
             <BookOpen className="w-12 h-12 mx-auto text-gray-400 mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">No courses found</h3>
-            <p className="text-gray-500">
+            <p className="text-gray-700">
               {searchQuery || Object.keys(filters).length > 0
                 ? 'Try adjusting your search or filters'
                 : 'Get started by creating your first course'

@@ -57,7 +57,7 @@ const SimpleNodeComponent: React.FC<SimpleNodeProps> = ({
   if (node.type === 'course') {
     if (!node.course || !node.course.department || !node.course.number) {
       return (
-        <span className="text-gray-500 italic text-xs">
+        <span className="text-gray-700 italic text-xs">
           [Course not selected]
         </span>
       );
@@ -69,7 +69,7 @@ const SimpleNodeComponent: React.FC<SimpleNodeProps> = ({
   if (node.type === 'group') {
     if (!node.children || node.children.length === 0) {
       return (
-        <span className="text-gray-500 italic text-xs">
+        <span className="text-gray-700 italic text-xs">
           [Empty group]
         </span>
       );
@@ -93,7 +93,7 @@ const SimpleNodeComponent: React.FC<SimpleNodeProps> = ({
     if (isInline || level > 1) {
       return (
         <span className="inline-flex items-center gap-1 flex-wrap">
-          <span className="text-gray-600 text-xs">
+          <span className="text-gray-700 text-xs">
             ({node.children.length} {operator === 'AND' ? 'req' : 'opt'})
           </span>
           <SimpleOperatorBadge operator={operator} compact={compact} />
@@ -123,7 +123,7 @@ const SimpleNodeComponent: React.FC<SimpleNodeProps> = ({
       <div className={`space-y-1 ${compact ? 'text-xs' : 'text-sm'}`}>
         <div className="flex items-center gap-2 mb-1">
           <SimpleOperatorBadge operator={operator} compact={compact} />
-          <span className="text-gray-600 text-xs">
+          <span className="text-gray-700 text-xs">
             {node.children.length} {operator === 'AND' ? 'requirement' : 'option'}{node.children.length !== 1 ? 's' : ''}
           </span>
         </div>

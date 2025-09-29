@@ -61,7 +61,7 @@ function getActivityDisplay(activity: AdminActivity) {
         default:
           return {
             icon: BookOpen,
-            iconColor: 'text-gray-600',
+            iconColor: 'text-gray-700',
             backgroundColor: 'bg-gray-100',
             actionText: 'Modified'
           };
@@ -114,7 +114,7 @@ function getActivityDisplay(activity: AdminActivity) {
     default:
       return {
         icon: Activity,
-        iconColor: 'text-gray-600',
+        iconColor: 'text-gray-700',
         backgroundColor: 'bg-gray-100',
         actionText: 'Modified'
       };
@@ -210,7 +210,7 @@ export default function AdminActivityPage() {
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900">Admin Activity</h1>
-        <p className="mt-2 text-gray-600">
+        <p className="mt-2 text-gray-700">
           Complete history of all administrative actions and changes
         </p>
       </div>
@@ -288,7 +288,7 @@ export default function AdminActivityPage() {
             <div className="mt-4 flex gap-2">
               <button
                 onClick={() => setFilters({ limit: 20, offset: 0, days_back: 30 })}
-                className="px-3 py-1 text-sm text-gray-600 hover:text-gray-800"
+                className="px-3 py-1 text-sm text-gray-700 hover:text-gray-800"
               >
                 Clear Filters
               </button>
@@ -305,7 +305,7 @@ export default function AdminActivityPage() {
       </div>
 
       {/* Results Summary */}
-      <div className="mb-6 text-sm text-gray-600">
+      <div className="mb-6 text-sm text-gray-700">
         Showing {activities.length} of {total} activities
         {filters.resource_type && ` for ${filters.resource_type}s`}
         {filters.action_type && ` (${filters.action_type} actions)`}
@@ -316,13 +316,13 @@ export default function AdminActivityPage() {
         {isLoading ? (
           <div className="p-8 text-center">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-            <p className="mt-2 text-gray-600">Loading activities...</p>
+            <p className="mt-2 text-gray-700">Loading activities...</p>
           </div>
         ) : activities.length === 0 ? (
           <div className="p-8 text-center">
             <Activity className="mx-auto h-12 w-12 text-gray-400 mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">No Activities Found</h3>
-            <p className="text-gray-600">
+            <p className="text-gray-700">
               No activities match your current filters. Try adjusting your search criteria.
             </p>
           </div>
@@ -344,16 +344,16 @@ export default function AdminActivityPage() {
                         <p className="text-sm font-medium text-gray-900">
                           {activity.description}
                         </p>
-                        <p className="text-sm text-gray-500">
+                        <p className="text-sm text-gray-700">
                           {formatRelativeTime(activity.created_at)}
                         </p>
                       </div>
 
-                      <p className="text-sm text-gray-600 mt-1">
+                      <p className="text-sm text-gray-700 mt-1">
                         <span className="capitalize">{activity.resource_type}</span>: {activity.resource_name}
                       </p>
 
-                      <div className="flex items-center mt-2 text-xs text-gray-500">
+                      <div className="flex items-center mt-2 text-xs text-gray-700">
                         <User className="w-3 h-3 mr-1" />
                         {activity.user_name}
                         <Calendar className="w-3 h-3 ml-4 mr-1" />
@@ -365,7 +365,7 @@ export default function AdminActivityPage() {
                           <summary className="cursor-pointer text-xs text-blue-600 hover:text-blue-800">
                             View Details
                           </summary>
-                          <pre className="mt-2 p-3 bg-gray-100 rounded text-xs overflow-x-auto text-gray-500">
+                          <pre className="mt-2 p-3 bg-gray-100 rounded text-xs overflow-x-auto text-gray-700">
                             {JSON.stringify(activity.details, null, 2)}
                           </pre>
                         </details>

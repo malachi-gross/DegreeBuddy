@@ -85,14 +85,14 @@ export default function NewDepartmentPage() {
       <div className="max-w-2xl mx-auto">
         <Link
           href="/admin/departments"
-          className="inline-flex items-center text-sm text-gray-500 hover:text-gray-700 mb-4"
+          className="inline-flex items-center text-sm text-gray-700 hover:text-gray-700 mb-4"
         >
           <ChevronLeft className="h-4 w-4 mr-1" />
           Back to Departments
         </Link>
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-gray-900">Create New Department</h1>
-          <p className="text-gray-600 mt-1">
+          <p className="text-gray-700 mt-1">
             Add a new academic department to the system.
           </p>
         </div>
@@ -133,7 +133,7 @@ export default function NewDepartmentPage() {
                 {errors.code && (
                   <p className="mt-1 text-sm text-red-600">{errors.code}</p>
                 )}
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-700">
                   Short code for the department (uppercase letters and numbers only, max 10 characters)
                 </p>
               </div>
@@ -171,7 +171,7 @@ export default function NewDepartmentPage() {
                   placeholder="Optional description of the department and its programs..."
                   className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
                 />
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-700">
                   Optional brief description of the department
                 </p>
               </div>

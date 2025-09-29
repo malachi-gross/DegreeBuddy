@@ -116,7 +116,7 @@ const CourseSearch: React.FC<CourseSearchProps> = ({ onSelect, exclude = [], pla
       {showResults && (
         <div className="absolute z-20 mt-1 w-full bg-white shadow-lg rounded-md border max-h-48 overflow-y-auto">
           {isSearching ? (
-            <div className="p-3 text-sm text-gray-500">Searching...</div>
+            <div className="p-3 text-sm text-gray-700">Searching...</div>
           ) : results.length > 0 ? (
             results.map((course) => (
               <button
@@ -128,13 +128,13 @@ const CourseSearch: React.FC<CourseSearchProps> = ({ onSelect, exclude = [], pla
                 <div className="font-medium text-gray-900">
                   {course.department} {course.number}
                 </div>
-                <div className="text-sm text-gray-600">{course.name}</div>
+                <div className="text-sm text-gray-700">{course.name}</div>
               </button>
             ))
           ) : query.length >= 2 ? (
-            <div className="p-3 text-sm text-gray-500">No courses found</div>
+            <div className="p-3 text-sm text-gray-700">No courses found</div>
           ) : (
-            <div className="p-3 text-sm text-gray-500">Type at least 2 characters to search</div>
+            <div className="p-3 text-sm text-gray-700">Type at least 2 characters to search</div>
           )}
         </div>
       )}
@@ -265,7 +265,7 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
                   <div className="font-medium text-gray-900">
                     {node.course.department} {node.course.number}
                   </div>
-                  <div className="text-sm text-gray-600">{node.course.name}</div>
+                  <div className="text-sm text-gray-700">{node.course.name}</div>
                 </div>
 
                 <div>
@@ -399,7 +399,7 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
 
             {/* Empty group placeholder */}
             {(!node.children || node.children.length === 0) && (
-              <div className="text-center py-6 text-gray-500 italic border-2 border-dashed border-gray-300 rounded-lg bg-white">
+              <div className="text-center py-6 text-gray-700 italic border-2 border-dashed border-gray-300 rounded-lg bg-white">
                 Empty group - add courses or subgroups using the buttons above
               </div>
             )}
@@ -469,7 +469,7 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-lg font-medium text-gray-900">Course Requisites</h3>
-          <p className="text-sm text-gray-600 mt-1">
+          <p className="text-sm text-gray-700 mt-1">
             Define what courses students must take before enrolling in this course
           </p>
         </div>
@@ -505,7 +505,7 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
       )}
 
       {rules.length === 0 && (
-        <div className="text-center py-12 text-gray-500 border-2 border-dashed border-gray-300 rounded-lg bg-gray-50">
+        <div className="text-center py-12 text-gray-700 border-2 border-dashed border-gray-300 rounded-lg bg-gray-50">
           <div className="space-y-2">
             <p className="text-lg font-medium">No prerequisites defined</p>
             <p className="text-sm">Click one of the buttons above to add prerequisite or corequisite rules</p>
@@ -528,7 +528,7 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
               <button
                 type="button"
                 onClick={() => duplicateRule(index)}
-                className="text-sm px-3 py-1 text-gray-600 hover:text-gray-800 border border-gray-300 rounded-md hover:bg-gray-50"
+                className="text-sm px-3 py-1 text-gray-700 hover:text-gray-800 border border-gray-300 rounded-md hover:bg-gray-50"
               >
                 <Copy className="w-4 h-4" />
               </button>
@@ -559,7 +559,7 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
           <div className="mt-6 p-4 bg-gray-50 rounded-md border">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
-                <Eye className="w-4 h-4 text-gray-600" />
+                <Eye className="w-4 h-4 text-gray-700" />
                 <span className="text-sm font-medium text-gray-700">Preview:</span>
               </div>
               <button
@@ -568,7 +568,7 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
                   ...prev,
                   [rule.id]: !prev[rule.id]
                 }))}
-                className="text-xs text-gray-500 hover:text-gray-700 font-medium"
+                className="text-xs text-gray-700 hover:text-gray-700 font-medium"
               >
                 {showTextView[rule.id] ? 'Show tree' : 'Show text'}
               </button>

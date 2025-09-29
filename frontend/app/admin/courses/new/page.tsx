@@ -136,17 +136,17 @@ export default function NewCoursePage() {
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <span className="text-sm font-medium text-gray-500">Credits:</span>
+            <span className="text-sm font-medium text-gray-700">Credits:</span>
             <div className="text-lg">{formData.credits}</div>
           </div>
           <div>
-            <span className="text-sm font-medium text-gray-500">Grading:</span>
+            <span className="text-sm font-medium text-gray-700">Grading:</span>
             <div className="text-lg">{formData.gradingStatus}</div>
           </div>
         </div>
 
         <div>
-          <span className="text-sm font-medium text-gray-500">Description:</span>
+          <span className="text-sm font-medium text-gray-700">Description:</span>
           <p className="mt-1 text-gray-900">
             {formData.courseDescription || 'No description provided'}
           </p>
@@ -154,7 +154,7 @@ export default function NewCoursePage() {
 
         {formData.genEdFulfillments && formData.genEdFulfillments.length > 0 && (
           <div>
-            <span className="text-sm font-medium text-gray-500">General Education:</span>
+            <span className="text-sm font-medium text-gray-700">General Education:</span>
             <div className="mt-1 flex flex-wrap gap-2">
               {formatGenEdFulfillments(formData.genEdFulfillments).map((item, index) => (
                 <span
@@ -171,7 +171,7 @@ export default function NewCoursePage() {
 
         {formData.requisites && formData.requisites.length > 0 && (
           <div>
-            <span className="text-sm font-medium text-gray-500">Requisites:</span>
+            <span className="text-sm font-medium text-gray-700">Requisites:</span>
             <div className="mt-3 space-y-3">
               {formData.requisites.map((rule) => (
                 <div key={rule.id} className="border border-gray-200 rounded-lg p-3">
@@ -200,14 +200,14 @@ export default function NewCoursePage() {
           <div className="flex items-center space-x-4">
             <button
               onClick={() => router.back()}
-              className="flex items-center text-gray-600 hover:text-gray-900"
+              className="flex items-center text-gray-700 hover:text-gray-900"
             >
               <ArrowLeft className="w-5 h-5 mr-2" />
               Back
             </button>
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Create New Course</h1>
-              <p className="text-gray-600 mt-1">
+              <p className="text-gray-700 mt-1">
                 Add a new course with prerequisites and general education fulfillments
               </p>
             </div>
@@ -407,7 +407,7 @@ export default function NewCoursePage() {
 
             {/* Form Actions */}
             <div className="flex justify-between items-center pt-6 border-t border-gray-200">
-              <div className="flex items-center text-sm text-gray-500">
+              <div className="flex items-center text-sm text-gray-700">
                 {!isValid && Object.keys(errors).length > 0 && (
                   <div className="flex items-center text-red-600">
                     <AlertCircle className="w-4 h-4 mr-1" />

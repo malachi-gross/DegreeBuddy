@@ -49,7 +49,7 @@ export function AcademicYearTimeline({ academicYear, semesters, onAddCourse }: A
             <h3 className="text-lg font-semibold text-gray-900">
               Academic Year {academicYear}-{academicYear + 1}
             </h3>
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-gray-700">
               {totalCourses} courses • {totalYearCredits} credits
             </p>
           </div>
@@ -127,7 +127,7 @@ export function AcademicYearTimeline({ academicYear, semesters, onAddCourse }: A
 
             {/* Empty state if no semesters */}
             {sortedSemesters.length === 0 && (
-              <div className="flex-1 text-center py-8 text-gray-500">
+              <div className="flex-1 text-center py-8 text-gray-700">
                 <p>No semesters planned for this academic year</p>
               </div>
             )}
@@ -146,7 +146,7 @@ export function AcademicYearTimeline({ academicYear, semesters, onAddCourse }: A
 
             {/* Empty state if no semesters */}
             {sortedSemesters.length === 0 && (
-              <div className="text-center py-8 text-gray-500">
+              <div className="text-center py-8 text-gray-700">
                 <p>No semesters planned for this academic year</p>
               </div>
             )}

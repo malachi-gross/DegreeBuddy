@@ -23,7 +23,7 @@ export default function HomePage() {
         <h1 className="text-4xl font-bold text-gray-900 mb-4">
           Welcome to UNC Course Planner
         </h1>
-        <p className="text-xl text-gray-600">
+        <p className="text-xl text-gray-700">
           Search courses, check prerequisites, and plan your academic journey
         </p>
       </div>
@@ -31,7 +31,7 @@ export default function HomePage() {
       <div className="grid md:grid-cols-3 gap-6 mb-12">
         <div className="bg-white p-6 rounded-lg shadow-sm border">
           <h3 className="text-lg font-semibold mb-2 text-gray-400">Search Courses</h3>
-          <p className="text-gray-600 mb-4">
+          <p className="text-gray-700 mb-4">
             Find courses by name, code, or description
           </p>
           <a
@@ -44,7 +44,7 @@ export default function HomePage() {
 
         <div className="bg-white p-6 rounded-lg shadow-sm border">
           <h3 className="text-lg font-semibold mb-2 text-gray-400">Check Prerequisites</h3>
-          <p className="text-gray-600 mb-4">
+          <p className="text-gray-700 mb-4">
             See what courses you need before enrolling
           </p>
           <a
@@ -57,7 +57,7 @@ export default function HomePage() {
 
         <div className="bg-white p-6 rounded-lg shadow-sm border">
           <h3 className="text-lg font-semibold mb-2 text-gray-400">Plan Your Schedule</h3>
-          <p className="text-gray-600 mb-4">
+          <p className="text-gray-700 mb-4">
             Build your semester schedule
           </p>
           <a

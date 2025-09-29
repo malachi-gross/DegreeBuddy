@@ -121,13 +121,13 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
           <div className="flex items-center justify-center min-h-[200px]">
             <button
               onClick={addNextSemester}
-              className="w-full h-full px-4 py-6 bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-blue-500 hover:text-blue-600 hover:bg-blue-50 transition-colors flex flex-col items-center justify-center gap-2"
+              className="w-full h-full px-4 py-6 bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg text-gray-700 hover:border-blue-500 hover:text-blue-600 hover:bg-blue-50 transition-colors flex flex-col items-center justify-center gap-2"
             >
               <Calendar className="w-6 h-6" />
               <div className="text-center">
                 <div className="text-sm font-medium">Add Semester</div>
                 {getLastSemester() && (
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-gray-700">
                     {getLastSemester()?.term === 'Fall' ? 'Spring' : 'Fall'} {
                       getLastSemester()?.term === 'Fall'
                         ? getLastSemester()!.year + 1
@@ -195,7 +195,7 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
         <div className="pt-6">
           <button
             onClick={addNextSemester}
-            className="w-full px-4 py-3 bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-blue-500 hover:text-blue-600 hover:bg-blue-50 transition-colors flex items-center justify-center gap-2"
+            className="w-full px-4 py-3 bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg text-gray-700 hover:border-blue-500 hover:text-blue-600 hover:bg-blue-50 transition-colors flex items-center justify-center gap-2"
           >
             <Calendar className="w-4 h-4" />
             Add Next Semester

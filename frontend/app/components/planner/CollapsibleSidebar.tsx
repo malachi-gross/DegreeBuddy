@@ -7,7 +7,8 @@ import { ChevronLeft, ChevronRight, BookOpen, Award, CreditCard, Settings, Chevr
 import { RequirementProgress } from '@/app/components/RequirementProgress';
 import { GenEdProgress } from '@/app/components/GenEdProgress';
 import { TransferCreditManager } from '@/app/components/TransferCreditManager';
-import { RequirementProgress as RequirementProgressType } from '@/lib/requirementTracking';
+import { RequirementProgress as RequirementProgressType, calculateEnhancedRequirementProgress } from '@/lib/requirementTracking';
+import { useSchedule } from '@/contexts/ScheduleContext';
 import { GenEdProgress as GenEdProgressType } from '@/types/gen-ed';
 import { cn } from '@/lib/utils';
 
@@ -51,6 +52,16 @@ export function CollapsibleSidebar({
   onStartingYearChange,
   currentAcademicYear,
 }: CollapsibleSidebarProps) {
+  const { schedule, getCompletedCourses } = useSchedule();
+
+  // Calculate enhanced requirement progress that considers planned courses
+  const completedCourses = getCompletedCourses();
+  const allPlannedCourses = schedule.semesters.flatMap(sem => sem.courses);
+  const enhancedRequirementProgress = calculateEnhancedRequirementProgress(
+    selectedPrograms,
+    completedCourses,
+    allPlannedCourses
+  );
   // Initialize with defaults first to avoid hydration issues
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>('requirements');
@@ -161,7 +172,7 @@ export function CollapsibleSidebar({
                   'flex-1 flex items-center justify-center gap-2 py-3 px-2 text-sm font-medium transition-colors relative',
                   activeTab === tab.id
                     ? 'text-blue-600 bg-blue-50 border-b-2 border-blue-600'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                    : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
                 )}
               >
                 <Icon className="w-4 h-4" />
@@ -195,7 +206,7 @@ export function CollapsibleSidebar({
                     'w-full p-3 rounded-lg transition-colors relative',
                     activeTab === tab.id
                       ? 'bg-blue-100 text-blue-600'
-                      : 'hover:bg-gray-100 text-gray-600'
+                      : 'hover:bg-gray-100 text-gray-700'
                   )}
                   title={tab.label}
                 >
@@ -261,13 +272,13 @@ export function CollapsibleSidebar({
                       {selectedPrograms.length > 0 ? (
                         <RequirementProgress
                           programs={selectedPrograms}
-                          progress={requirementProgress}
+                          progress={enhancedRequirementProgress}
                           onAddCourse={onAddCourseFromRequirement}
                         />
                       ) : (
                         <div className="bg-gray-50 p-6 text-center">
                           <Award className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-                          <p className="text-gray-600 text-sm">
+                          <p className="text-gray-700 text-sm">
                             Select your major in the dashboard above to see program requirements
                           </p>
                         </div>
@@ -307,7 +318,7 @@ export function CollapsibleSidebar({
                         );
                       })}
                     </select>
-                    <p className="text-sm text-gray-500 mt-1">
+                    <p className="text-sm text-gray-700 mt-1">
                       This will generate your 4-year plan. You can add more semesters if needed.
                     </p>
                   </div>

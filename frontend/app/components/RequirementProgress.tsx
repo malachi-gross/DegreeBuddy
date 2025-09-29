@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Program } from '@/types/program';
 import { RequirementProgress as RequirementProgressType } from '@/lib/requirementTracking';
 import { RequirementCourseCard } from './RequirementCourseCard';
+import { EnhancedRequirementDisplay } from './EnhancedRequirementDisplay';
 
 interface RequirementProgressProps {
   programs: Program[];
@@ -33,7 +34,7 @@ export function RequirementProgress({ programs, progress, onAddCourse }: Require
           <h3 className="text-lg font-medium text-gray-900 mb-2">
             Track Your Progress
           </h3>
-          <p className="text-gray-600">
+          <p className="text-gray-700">
             Select your major or minor to see requirement progress
           </p>
         </div>
@@ -77,14 +78,14 @@ export function RequirementProgress({ programs, progress, onAddCourse }: Require
                 }`} />
                 <div>
                   <h3 className="font-semibold text-gray-900">{program.name}</h3>
-                  <p className="text-sm text-gray-600">{program.program_type}</p>
+                  <p className="text-sm text-gray-700">{program.program_type}</p>
                 </div>
               </div>
               <div className="text-right">
                 <div className="text-2xl font-bold text-gray-900">
                   {Math.round(progressPercentage)}%
                 </div>
-                <div className="text-sm text-gray-600">
+                <div className="text-sm text-gray-700">
                   {completedRequirements} of {totalRequirements} requirements
                 </div>
               </div>
@@ -118,7 +119,7 @@ export function RequirementProgress({ programs, progress, onAddCourse }: Require
                         )}
                         <h4 className="font-medium text-gray-900">{section.title}</h4>
                       </div>
-                      <span className="text-sm text-gray-600">
+                      <span className="text-sm text-gray-700">
                         {section.completedRequirements}/{section.totalRequirements}
                       </span>
                     </button>
@@ -126,38 +127,11 @@ export function RequirementProgress({ programs, progress, onAddCourse }: Require
                     {isExpanded && (
                       <div className="space-y-4 ml-6">
                         {section.requirements.map((requirement) => (
-                          <div key={requirement.id} className="space-y-2">
-                            <div className="flex items-center gap-2">
-                              {requirement.isCompleted ? (
-                                <CheckCircle className="w-4 h-4 text-green-600" />
-                              ) : (
-                                <Circle className="w-4 h-4 text-gray-400" />
-                              )}
-                              <span className={cn(
-                                'text-sm font-medium',
-                                requirement.isCompleted ? 'text-gray-900' : 'text-gray-700'
-                              )}>
-                                {requirement.name}
-                              </span>
-                              {requirement.requiredCount && (
-                                <span className="text-xs text-gray-500">
-                                  ({requirement.completedCount}/{requirement.requiredCount})
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="grid gap-2 ml-6">
-                              {requirement.courseOptions.map((course) => (
-                                <RequirementCourseCard
-                                  key={course.courseId}
-                                  course={course}
-                                  programId={program.program_id}
-                                  requirementId={requirement.id}
-                                  onAddCourse={onAddCourse}
-                                />
-                              ))}
-                            </div>
-                          </div>
+                          <EnhancedRequirementDisplay
+                            key={requirement.id}
+                            requirement={requirement}
+                            onAddCourse={onAddCourse}
+                          />
                         ))}
                       </div>
                     )}

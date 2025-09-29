@@ -162,14 +162,14 @@ export function CourseSearch() {
       {isLoading ? (
         <div className="flex justify-center py-8">
           <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-          <p className="ml-3 text-gray-500">
+          <p className="ml-3 text-gray-700">
             {debouncedQuery.length > 2 ? 'Searching courses...' : 'Loading filtered courses...'}
           </p>
         </div>
       ) : filteredCourses && filteredCourses.length > 0 ? (
         <div>
           {(filteredCourses.length !== courses?.length || debouncedQuery.trim() || hasFilters) && (
-            <p className="text-sm text-gray-600 mb-4">
+            <p className="text-sm text-gray-700 mb-4">
               Showing {filteredCourses.length} courses
               {debouncedQuery.trim() && ` matching "${debouncedQuery}"`}
             </p>
@@ -181,20 +181,20 @@ export function CourseSearch() {
           </div>
         </div>
       ) : courses && courses.length > 0 && filteredCourses.length === 0 ? (
-        <p className="text-gray-500 text-center py-8">
+        <p className="text-gray-700 text-center py-8">
           No courses match the current filters. Try adjusting your filters.
         </p>
       ) : debouncedQuery.trim() && debouncedQuery.length > 2 && courses && courses.length === 0 ? (
-        <p className="text-gray-500 text-center py-8">
+        <p className="text-gray-700 text-center py-8">
           No courses found for "{debouncedQuery}"
         </p>
       ) : hasFilters && !isLoading ? (
-        <p className="text-gray-500 text-center py-8">
+        <p className="text-gray-700 text-center py-8">
           No courses match the selected filters
         </p>
       ) : !hasFilters && !debouncedQuery.trim() ? (
         <div className="text-center py-8">
-          <p className="text-gray-500 mb-4">
+          <p className="text-gray-700 mb-4">
             Apply filters or search to find courses
           </p>
           <p className="text-sm text-gray-400">

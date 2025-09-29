@@ -79,7 +79,7 @@ export function GenEdCourseCard({
         {course.courseName && course.courseName !== course.courseId && (
           <p className={cn(
             'text-xs truncate',
-            course.isCompleted ? 'text-green-700' : 'text-gray-600'
+            course.isCompleted ? 'text-green-700' : 'text-gray-700'
           )}>
             {course.courseName}
           </p>
@@ -88,7 +88,7 @@ export function GenEdCourseCard({
         {course.credits && (
           <p className={cn(
             'text-xs',
-            course.isCompleted ? 'text-green-600' : 'text-gray-500'
+            course.isCompleted ? 'text-green-600' : 'text-gray-700'
           )}>
             {course.credits} credits
           </p>

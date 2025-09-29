@@ -23,7 +23,7 @@ export default function ViewProgramPage() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex items-center justify-center min-h-64">
           <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-          <span className="ml-2 text-gray-600">Loading program...</span>
+          <span className="ml-2 text-gray-700">Loading program...</span>
         </div>
       </div>
     );
@@ -73,14 +73,14 @@ export default function ViewProgramPage() {
           <div className="flex items-center space-x-4">
             <button
               onClick={() => router.push('/admin/programs')}
-              className="flex items-center text-gray-600 hover:text-gray-900"
+              className="flex items-center text-gray-700 hover:text-gray-900"
             >
               <ArrowLeft className="w-5 h-5 mr-2" />
               Back
             </button>
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Program Details</h1>
-              <p className="mt-2 text-gray-600">
+              <p className="mt-2 text-gray-700">
                 View comprehensive program information and requirements
               </p>
             </div>
@@ -124,13 +124,13 @@ export default function ViewProgramPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <div className="flex items-center space-x-2">
-                <BookOpen className="w-4 h-4 text-gray-500" />
-                <span className="text-sm text-gray-600">Total Credits:</span>
+                <BookOpen className="w-4 h-4 text-gray-700" />
+                <span className="text-sm text-gray-700">Total Credits:</span>
                 <span className="font-medium text-gray-700">{program.totalCreditsRequired}</span>
               </div>
               <div className="flex items-center space-x-2">
-                <Clock className="w-4 h-4 text-gray-500" />
-                <span className="text-sm text-gray-600">Status:</span>
+                <Clock className="w-4 h-4 text-gray-700" />
+                <span className="text-sm text-gray-700">Status:</span>
                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${program.isActive
                   ? 'bg-green-100 text-green-800'
                   : 'bg-red-100 text-red-800'

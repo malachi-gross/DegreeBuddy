@@ -130,15 +130,15 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
               >
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <div className="font-medium text-sm">{course.course_id}</div>
+                    <div className="font-medium text-sm text-gray-900">{course.course_id}</div>
                     {hasRequirementMatch && (
                       <span className="px-2 py-0.5 text-xs bg-blue-100 text-blue-800 rounded-full">
                         Fulfills Requirements
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-gray-600 truncate">{course.name}</div>
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-gray-700 truncate">{course.name}</div>
+                  <div className="text-xs text-gray-700">
                     {course.credits} credits • {course.department_code}
                   </div>
                   {hasRequirementMatch && (
@@ -156,8 +156,8 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
                     isScheduled
                       ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
                       : hasRequirementMatch
-                      ? 'bg-blue-500 text-white hover:bg-blue-600'
-                      : 'bg-gray-500 text-white hover:bg-gray-600'
+                        ? 'bg-blue-500 text-white hover:bg-blue-600'
+                        : 'bg-gray-500 text-white hover:bg-gray-600'
                   )}
                   title={isScheduled ? 'Already in schedule' : 'Add to schedule'}
                 >
@@ -170,7 +170,7 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
       )}
 
       {genEdFilter && courses && courses.length === 0 && !isLoading && (
-        <div className="text-center py-8 text-gray-500">
+        <div className="text-center py-8 text-gray-700">
           <p>No courses found that fulfill <strong>{genEdFilter}</strong></p>
           <p className="text-sm mt-1">Try searching for specific course names or departments</p>
         </div>

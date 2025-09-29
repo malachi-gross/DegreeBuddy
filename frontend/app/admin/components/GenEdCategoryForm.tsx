@@ -165,7 +165,7 @@ export default function GenEdCategoryForm({ categoryId, mode }: GenEdCategoryFor
         <div className="flex items-center gap-4 mb-8">
           <button
             onClick={() => router.back()}
-            className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+            className="p-2 text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -176,7 +176,7 @@ export default function GenEdCategoryForm({ categoryId, mode }: GenEdCategoryFor
               <h1 className="text-3xl font-bold text-gray-900">
                 {mode === 'create' ? 'Create Gen Ed Requirement' : 'Edit Gen Ed Requirement'}
               </h1>
-              <p className="text-gray-600 mt-1">
+              <p className="text-gray-700 mt-1">
                 {mode === 'create'
                   ? 'Add a new general education requirement category'
                   : 'Update the general education requirement details'
@@ -210,7 +210,7 @@ export default function GenEdCategoryForm({ categoryId, mode }: GenEdCategoryFor
                 {errors.category_code && (
                   <p className="mt-1 text-sm text-red-600">{errors.category_code}</p>
                 )}
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs text-gray-700">
                   Unique identifier using uppercase letters, numbers, and hyphens
                 </p>
               </div>
@@ -281,7 +281,7 @@ export default function GenEdCategoryForm({ categoryId, mode }: GenEdCategoryFor
                 />
                 <span className="text-sm font-medium text-gray-700">Active requirement</span>
               </label>
-              <p className="mt-1 text-xs text-gray-500 ml-6">
+              <p className="mt-1 text-xs text-gray-700 ml-6">
                 Inactive requirements won't appear in course creation forms
               </p>
             </div>

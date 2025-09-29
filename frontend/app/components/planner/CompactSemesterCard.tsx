@@ -74,7 +74,7 @@ export function CompactSemesterCard({ semester, onAddCourse, isLast = false }: C
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <Calendar className={cn('w-4 h-4', isSummer ? 'text-orange-600' : 'text-gray-500')} />
+            <Calendar className={cn('w-4 h-4', isSummer ? 'text-orange-600' : 'text-gray-700')} />
             <div>
               <h3 className={cn(
                 'font-medium text-sm',
@@ -84,7 +84,7 @@ export function CompactSemesterCard({ semester, onAddCourse, isLast = false }: C
               </h3>
               <div className={cn(
                 'text-xs',
-                creditWarning ? 'text-amber-600' : isSummer ? 'text-orange-600' : 'text-gray-500'
+                creditWarning ? 'text-amber-600' : isSummer ? 'text-orange-600' : 'text-gray-700'
               )}>
                 {semester.courses.length} course{semester.courses.length !== 1 ? 's' : ''} • {totalCredits} credits
                 {creditWarning && (
@@ -155,7 +155,7 @@ export function CompactSemesterCard({ semester, onAddCourse, isLast = false }: C
           {/* Add Course Button - Always visible at bottom */}
           <button
             onClick={() => onAddCourse(semester.id)}
-            className="w-full mt-3 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-blue-500 hover:text-blue-600 transition-colors flex items-center justify-center gap-2 text-sm flex-shrink-0"
+            className="w-full mt-3 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-700 hover:border-blue-500 hover:text-blue-600 transition-colors flex items-center justify-center gap-2 text-sm flex-shrink-0"
           >
             <Plus className="w-4 h-4" />
             Add Course
@@ -166,7 +166,7 @@ export function CompactSemesterCard({ semester, onAddCourse, isLast = false }: C
       {/* Collapsed View Summary */}
       {!isExpanded && semester.courses.length > 0 && (
         <div className="p-3">
-          <div className="text-xs text-gray-500">
+          <div className="text-xs text-gray-700">
             {semester.courses.slice(0, 3).map((course, index) => (
               <div key={course.course_id} className="truncate">
                 {course.course_id}

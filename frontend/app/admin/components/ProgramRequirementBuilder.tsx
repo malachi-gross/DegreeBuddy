@@ -185,7 +185,7 @@ const CourseSearch: React.FC<{
           {isSearching ? (
             <div className="flex items-center justify-center py-4">
               <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
-              <span className="ml-2 text-sm text-gray-600">Searching...</span>
+              <span className="ml-2 text-sm text-gray-700">Searching...</span>
             </div>
           ) : results.length > 0 ? (
             <div className="py-1">
@@ -199,12 +199,12 @@ const CourseSearch: React.FC<{
                   <div className="font-medium text-sm text-gray-900">
                     {course.department} {course.number}
                   </div>
-                  <div className="text-sm text-gray-600 truncate">{course.name}</div>
+                  <div className="text-sm text-gray-700 truncate">{course.name}</div>
                 </button>
               ))}
             </div>
           ) : query.length >= 2 ? (
-            <div className="px-4 py-3 text-sm text-gray-500">No courses found</div>
+            <div className="px-4 py-3 text-sm text-gray-700">No courses found</div>
           ) : null}
         </div>
       )}
@@ -374,7 +374,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
                 placeholder="e.g., COMP 496, COMP 690, COMP 692H"
                 className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
               />
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-gray-700">
                 Comma-separated list of courses to exclude
               </p>
             </div>
@@ -456,7 +456,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
         );
 
       default:
-        return <div className="text-gray-500 text-sm">Unknown node type</div>;
+        return <div className="text-gray-700 text-sm">Unknown node type</div>;
     }
   };
 
@@ -510,7 +510,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
                   <button
                     type="button"
                     onClick={() => setIsCollapsed(!isCollapsed)}
-                    className="text-gray-400 hover:text-gray-600"
+                    className="text-gray-400 hover:text-gray-700"
                   >
                     {isCollapsed ? (
                       <ChevronRight className="w-4 h-4" />
@@ -525,7 +525,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
                 </span>
 
                 {showOperator && parentOperator && (
-                  <span className="px-2 py-0.5 text-xs bg-gray-100 text-gray-600 rounded">
+                  <span className="px-2 py-0.5 text-xs bg-gray-100 text-gray-700 rounded">
                     {parentOperator === 'CHOOSE_N' ? 'Choice' : parentOperator}
                   </span>
                 )}
@@ -533,7 +533,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
                 <button
                   type="button"
                   onClick={() => setShowPreview(!showPreview)}
-                  className="text-gray-400 hover:text-gray-600"
+                  className="text-gray-400 hover:text-gray-700"
                 >
                   {showPreview ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -543,7 +543,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
                 <button
                   type="button"
                   onClick={() => onDuplicate(node.id)}
-                  className="p-1 text-gray-400 hover:text-gray-600"
+                  className="p-1 text-gray-400 hover:text-gray-700"
                 >
                   <Copy className="w-4 h-4" />
                 </button>
@@ -600,7 +600,7 @@ const RequirementTreePreview: React.FC<{ node: ProgramRequirementNode; depth?: n
   if (node.type === 'course') {
     if (!node.course || !node.course.department || !node.course.number) {
       return (
-        <div className="flex items-center text-gray-500 text-sm" style={{ marginLeft: `${indent}px` }}>
+        <div className="flex items-center text-gray-700 text-sm" style={{ marginLeft: `${indent}px` }}>
           <BookOpen className="w-3 h-3 mr-2" />
           <span className="italic">Course not selected</span>
         </div>
@@ -610,7 +610,7 @@ const RequirementTreePreview: React.FC<{ node: ProgramRequirementNode; depth?: n
       <div className="flex items-center text-sm" style={{ marginLeft: `${indent}px` }}>
         <BookOpen className="w-3 h-3 mr-2 text-blue-600" />
         <span className="font-medium">{node.course.department} {node.course.number}</span>
-        <span className="text-gray-600 ml-2">- {node.course.name}</span>
+        <span className="text-gray-700 ml-2">- {node.course.name}</span>
       </div>
     );
   }
@@ -625,7 +625,7 @@ const RequirementTreePreview: React.FC<{ node: ProgramRequirementNode; depth?: n
           {node.minCredits && node.minCredits > 1 && ` (≥${node.minCredits} credits each)`}
         </span>
         {node.excludeCourses && node.excludeCourses.length > 0 && (
-          <span className="text-gray-500 ml-2">
+          <span className="text-gray-700 ml-2">
             excluding {node.excludeCourses.join(', ')}
           </span>
         )}

@@ -131,7 +131,7 @@ export default function EditCoursePage() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex items-center justify-center min-h-64">
           <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-          <span className="ml-2 text-gray-600">Loading course...</span>
+          <span className="ml-2 text-gray-700">Loading course...</span>
         </div>
       </div>
     );
@@ -189,17 +189,17 @@ export default function EditCoursePage() {
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <span className="text-sm font-medium text-gray-500">Credits:</span>
+            <span className="text-sm font-medium text-gray-700">Credits:</span>
             <div className="text-lg">{watchedData.credits}</div>
           </div>
           <div>
-            <span className="text-sm font-medium text-gray-500">Grading:</span>
+            <span className="text-sm font-medium text-gray-700">Grading:</span>
             <div className="text-lg">{watchedData.gradingStatus}</div>
           </div>
         </div>
 
         <div>
-          <span className="text-sm font-medium text-gray-500">Description:</span>
+          <span className="text-sm font-medium text-gray-700">Description:</span>
           <p className="mt-1 text-gray-900">
             {watchedData.courseDescription || 'No description provided'}
           </p>
@@ -207,7 +207,7 @@ export default function EditCoursePage() {
 
         {watchedData.genEdFulfillments && watchedData.genEdFulfillments.length > 0 && (
           <div>
-            <span className="text-sm font-medium text-gray-500">General Education:</span>
+            <span className="text-sm font-medium text-gray-700">General Education:</span>
             <div className="mt-1 flex flex-wrap gap-2">
               {formatGenEdFulfillments(watchedData.genEdFulfillments).map((item, index) => (
                 <span
@@ -224,7 +224,7 @@ export default function EditCoursePage() {
 
         {watchedData.requisites && watchedData.requisites.length > 0 && (
           <div>
-            <span className="text-sm font-medium text-gray-500">Requisites:</span>
+            <span className="text-sm font-medium text-gray-700">Requisites:</span>
             <div className="mt-3 space-y-3">
               {watchedData.requisites.map((rule) => (
                 <div key={rule.id} className="border border-gray-200 rounded-lg p-3">
@@ -253,14 +253,14 @@ export default function EditCoursePage() {
           <div className="flex items-center space-x-4">
             <button
               onClick={handleCancel}
-              className="flex items-center text-gray-600 hover:text-gray-900"
+              className="flex items-center text-gray-700 hover:text-gray-900"
             >
               <ArrowLeft className="w-5 h-5 mr-2" />
               Back
             </button>
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Edit Course</h1>
-              <p className="mt-2 text-gray-600">
+              <p className="mt-2 text-gray-700">
                 Update course information and requirements
               </p>
             </div>

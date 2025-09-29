@@ -125,7 +125,7 @@ const AutofillPreviewModal: React.FC<AutofillPreviewModalProps> = ({
     if (field === 'genEdFulfillments') {
       const fulfillments = value as GenEdFulfillment[];
       if (!fulfillments || fulfillments.length === 0) {
-        return <span className="text-gray-600 italic">No general education fulfillments</span>;
+        return <span className="text-gray-700 italic">No general education fulfillments</span>;
       }
       return (
         <div className="flex flex-wrap gap-2">
@@ -180,7 +180,7 @@ const AutofillPreviewModal: React.FC<AutofillPreviewModalProps> = ({
             </a>
             <button
               onClick={onClose}
-              className="text-gray-500 hover:text-gray-700 hover:bg-gray-100 p-2 rounded-lg transition-colors"
+              className="text-gray-700 hover:text-gray-700 hover:bg-gray-100 p-2 rounded-lg transition-colors"
             >
               <X className="w-6 h-6" />
             </button>
@@ -205,7 +205,7 @@ const AutofillPreviewModal: React.FC<AutofillPreviewModalProps> = ({
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-medium text-gray-900">Select fields to update</h3>
-              <div className="text-sm text-gray-600">
+              <div className="text-sm text-gray-700">
                 {selectedCount} of {applicableCount} changes selected
               </div>
             </div>
@@ -244,7 +244,7 @@ const AutofillPreviewModal: React.FC<AutofillPreviewModalProps> = ({
                       </span>
                     )}
                     {!comparison.apply && (
-                      <span className="text-xs px-3 py-1 bg-gray-100 text-gray-600 rounded-full font-medium border border-gray-200">
+                      <span className="text-xs px-3 py-1 bg-gray-100 text-gray-700 rounded-full font-medium border border-gray-200">
                         Not applicable
                       </span>
                     )}
@@ -282,7 +282,7 @@ const AutofillPreviewModal: React.FC<AutofillPreviewModalProps> = ({
                 ✓ {selectedCount} field(s) will be updated
               </span>
             ) : (
-              <span className="text-gray-600">
+              <span className="text-gray-700">
                 No changes selected
               </span>
             )}

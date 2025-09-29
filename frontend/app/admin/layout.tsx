@@ -83,7 +83,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           <div className="flex items-center">
             <button
               type="button"
-              className="lg:hidden p-2 rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+              className="lg:hidden p-2 rounded-md text-gray-700 hover:text-gray-900 hover:bg-gray-100"
               onClick={() => setSidebarOpen(true)}
             >
               <Menu className="w-6 h-6" />
@@ -100,7 +100,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           </div>
 
           <div className="flex items-center space-x-4">
-            <div className="text-sm text-gray-600">
+            <div className="text-sm text-gray-700">
               Admin Dashboard
             </div>
           </div>
@@ -118,7 +118,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                 <h2 className="text-lg font-semibold text-gray-900">Navigation</h2>
                 <button
                   type="button"
-                  className="p-2 rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+                  className="p-2 rounded-md text-gray-700 hover:text-gray-900 hover:bg-gray-100"
                   onClick={() => setSidebarOpen(false)}
                 >
                   <X className="w-5 h-5" />
@@ -140,7 +140,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                               href={child.href}
                               className={`block px-3 py-2 text-sm rounded-md transition-colors ${isActive(child.href)
                                 ? 'bg-blue-100 text-blue-700'
-                                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                                : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100'
                                 }`}
                               onClick={() => setSidebarOpen(false)}
                             >
@@ -189,7 +189,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                               href={child.href}
                               className={`block px-3 py-2 text-sm rounded-md transition-colors ${isActive(child.href)
                                 ? 'bg-blue-100 text-blue-700'
-                                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                                : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100'
                                 }`}
                             >
                               {child.name}

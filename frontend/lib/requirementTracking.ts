@@ -1,4 +1,4 @@
-import { Program } from '@/types/program';
+import { Program, RequirementEvaluation, RequirementOption, RequirementCompletionStatus, LevelRequirementEvaluation } from '@/types/program';
 import { PlannedCourse } from '@/types/planner';
 
 export interface RequirementProgress {
@@ -478,4 +478,462 @@ function extractCourseIdsFromAnyFormat(expression: any): string[] {
 
   traverse(expression);
   return [...new Set(courseIds)]; // Remove duplicates
+}
+
+// Enhanced requirement evaluation system
+export function evaluateRequirementTree(
+  expression: any,
+  completedCourses: string[],
+  plannedCourses: PlannedCourse[] = []
+): RequirementEvaluation {
+  const allCoursesInPlan = [...completedCourses, ...plannedCourses.map(c => c.course_id)];
+
+  if (!expression) {
+    return createEmptyRequirementEvaluation('unknown', 'Unknown Requirement');
+  }
+
+  const evaluation = processRequirementNode(expression, completedCourses, allCoursesInPlan);
+
+  return evaluation;
+}
+
+function processRequirementNode(
+  node: any,
+  completedCourses: string[],
+  allPlannedCourses: string[]
+): RequirementEvaluation {
+  if (!node) {
+    return createEmptyRequirementEvaluation('empty', 'Empty Requirement');
+  }
+
+  switch (node.type) {
+    case 'course':
+      return processCourseRequirement(node, completedCourses);
+
+    case 'group':
+      return processGroupRequirement(node, completedCourses, allPlannedCourses);
+
+    case 'level':
+      return processLevelRequirement(node, completedCourses, allPlannedCourses);
+
+    default:
+      // Try to infer the type
+      if (node.course) {
+        return processCourseRequirement(node, completedCourses);
+      } else if (node.children) {
+        return processGroupRequirement(node, completedCourses, allPlannedCourses);
+      } else if (node.minLevel || node.department) {
+        return processLevelRequirement(node, completedCourses, allPlannedCourses);
+      }
+
+      return createEmptyRequirementEvaluation(node.id || 'unknown', 'Unknown Requirement Type');
+  }
+}
+
+function processCourseRequirement(
+  node: any,
+  completedCourses: string[]
+): RequirementEvaluation {
+  const course = node.course || node;
+  const courseId = course.id || course.course_id || course.courseId;
+  const courseName = course.name || course.courseName || courseId;
+
+  if (!courseId) {
+    return createEmptyRequirementEvaluation('invalid-course', 'Invalid Course');
+  }
+
+  const isCompleted = completedCourses.includes(courseId);
+
+  return {
+    id: courseName || courseId,
+    name: courseName || courseId,
+    type: 'simple',
+    isCompleted,
+    completionStatus: {
+      completed: isCompleted ? 1 : 0,
+      required: 1,
+      percentage: isCompleted ? 100 : 0,
+      isFullyCompleted: isCompleted,
+      partiallyCompleted: false
+    },
+    options: [{
+      type: 'course',
+      id: courseId,
+      name: courseName || courseId,
+      isCompleted,
+      isRequired: true,
+      credits: course.credits ? parseInt(course.credits) : 3
+    }],
+    description: `Complete ${courseName || courseId}`,
+    requiredCount: 1,
+    completedCount: isCompleted ? 1 : 0,
+    expression: node
+  };
+}
+
+function processGroupRequirement(
+  node: any,
+  completedCourses: string[],
+  allPlannedCourses: string[]
+): RequirementEvaluation {
+  const operator = node.operator || 'AND';
+  const children = node.children || [];
+
+  if (children.length === 0) {
+    return createEmptyRequirementEvaluation(node.id || 'empty-group', 'Empty Group');
+  }
+
+  const childEvaluations = children.map((child: any) =>
+    processRequirementNode(child, completedCourses, allPlannedCourses)
+  );
+
+  switch (operator) {
+    case 'OR':
+      return processOrGroup(node.id, childEvaluations, node);
+
+    case 'AND':
+      return processAndGroup(node.id, childEvaluations, node);
+
+    case 'CHOOSE_N':
+      const selectCount = node.selectCount || 1;
+      return processChooseNGroup(node.id, childEvaluations, selectCount, node);
+
+    default:
+      // Default to AND behavior
+      return processAndGroup(node.id, childEvaluations, node);
+  }
+}
+
+function processOrGroup(
+  groupId: string,
+  childEvaluations: RequirementEvaluation[],
+  originalNode: any
+): RequirementEvaluation {
+  // OR group: only need one child to be completed
+  const completedChildren = childEvaluations.filter(child => child.isCompleted);
+  const isCompleted = completedChildren.length > 0;
+
+  // Flatten all options from children into alternatives
+  const allOptions: RequirementOption[] = [];
+  childEvaluations.forEach(child => {
+    child.options.forEach(option => {
+      allOptions.push({
+        ...option,
+        isRequired: false // In OR group, individual options are not required
+      });
+    });
+  });
+
+  // Generate meaningful name from course options
+  const courseNames = childEvaluations
+    .map(child => {
+      // Extract course ID from child name or options
+      if (child.type === 'simple' && child.options.length > 0) {
+        return child.options[0].id || child.name;
+      }
+      return child.name;
+    })
+    .filter(name => name && !name.startsWith('Choose') && !name.startsWith('Complete'))
+    .slice(0, 3); // Limit to first 3 for readability
+
+  const meaningfulName = courseNames.length > 0
+    ? courseNames.join(' OR ')
+    : `Choose one of ${childEvaluations.length} options`;
+
+  return {
+    id: meaningfulName,
+    name: meaningfulName,
+    type: 'group',
+    isCompleted,
+    completionStatus: {
+      completed: isCompleted ? 1 : 0,
+      required: 1,
+      percentage: isCompleted ? 100 : 0,
+      isFullyCompleted: isCompleted,
+      partiallyCompleted: false
+    },
+    options: [{
+      type: 'group',
+      id: meaningfulName,
+      name: meaningfulName,
+      isCompleted,
+      isRequired: true,
+      alternatives: allOptions
+    }],
+    description: `Complete any one of: ${childEvaluations.map(c => c.name).join(', ')}`,
+    requiredCount: 1,
+    completedCount: isCompleted ? 1 : 0,
+    expression: originalNode
+  };
+}
+
+function processAndGroup(
+  groupId: string,
+  childEvaluations: RequirementEvaluation[],
+  originalNode: any
+): RequirementEvaluation {
+  // AND group: all children must be completed
+  const completedCount = childEvaluations.filter(child => child.isCompleted).length;
+  const totalRequired = childEvaluations.length;
+  const isCompleted = completedCount === totalRequired;
+
+  // Combine all options from children
+  const allOptions: RequirementOption[] = [];
+  childEvaluations.forEach(child => {
+    child.options.forEach(option => {
+      allOptions.push({
+        ...option,
+        isRequired: true // In AND group, all options are required
+      });
+    });
+  });
+
+  const meaningfulName = `Complete all ${totalRequired} requirements`;
+
+  return {
+    id: meaningfulName,
+    name: meaningfulName,
+    type: 'group',
+    isCompleted,
+    completionStatus: {
+      completed: completedCount,
+      required: totalRequired,
+      percentage: totalRequired > 0 ? (completedCount / totalRequired) * 100 : 0,
+      isFullyCompleted: isCompleted,
+      partiallyCompleted: completedCount > 0 && completedCount < totalRequired
+    },
+    options: allOptions,
+    description: `Complete all: ${childEvaluations.map(c => c.name).join(', ')}`,
+    requiredCount: totalRequired,
+    completedCount,
+    expression: originalNode
+  };
+}
+
+function processChooseNGroup(
+  groupId: string,
+  childEvaluations: RequirementEvaluation[],
+  selectCount: number,
+  originalNode: any
+): RequirementEvaluation {
+  const completedCount = childEvaluations.filter(child => child.isCompleted).length;
+  const isCompleted = completedCount >= selectCount;
+
+  // Flatten all options from children into alternatives
+  const allOptions: RequirementOption[] = [];
+  childEvaluations.forEach(child => {
+    child.options.forEach(option => {
+      allOptions.push({
+        ...option,
+        isRequired: false // In CHOOSE_N group, individual options are not all required
+      });
+    });
+  });
+
+  // Generate meaningful name from course options
+  const courseNames = childEvaluations
+    .map(child => {
+      // Extract course ID from child name or options
+      if (child.type === 'simple' && child.options.length > 0) {
+        return child.options[0].id || child.name;
+      }
+      return child.name;
+    })
+    .filter(name => name && !name.startsWith('Choose') && !name.startsWith('Complete'))
+    .slice(0, 3); // Limit to first 3 for readability
+
+  const meaningfulName = courseNames.length > 0
+    ? `Choose ${selectCount} from: ${courseNames.join(', ')}`
+    : `Choose ${selectCount} of ${childEvaluations.length} options`;
+
+  return {
+    id: meaningfulName,
+    name: meaningfulName,
+    type: 'group',
+    isCompleted,
+    completionStatus: {
+      completed: Math.min(completedCount, selectCount),
+      required: selectCount,
+      percentage: selectCount > 0 ? (Math.min(completedCount, selectCount) / selectCount) * 100 : 0,
+      isFullyCompleted: isCompleted,
+      partiallyCompleted: completedCount > 0 && completedCount < selectCount
+    },
+    options: [{
+      type: 'group',
+      id: meaningfulName,
+      name: meaningfulName,
+      isCompleted,
+      isRequired: true,
+      alternatives: allOptions
+    }],
+    description: `Complete any ${selectCount} of: ${childEvaluations.map(c => c.name).join(', ')}`,
+    requiredCount: selectCount,
+    completedCount: Math.min(completedCount, selectCount),
+    expression: originalNode
+  };
+}
+
+function processLevelRequirement(
+  node: any,
+  completedCourses: string[],
+  allPlannedCourses: string[]
+): RequirementEvaluation {
+  const department = node.department || '';
+  const minLevel = node.minLevel || 100;
+  const maxLevel = node.maxLevel;
+  const requiredCount = node.courseCount || 1;
+  const minCredits = node.minCredits || 3;
+  const excludeCourses = node.excludeCourses || [];
+
+  // Find courses that match the level requirement
+  const matchingCourses = allPlannedCourses.filter(courseId => {
+    if (excludeCourses.includes(courseId)) return false;
+
+    const [courseDept, courseNumber] = courseId.split(' ');
+    if (courseDept !== department) return false;
+
+    const courseNum = parseInt(courseNumber);
+    if (isNaN(courseNum)) return false;
+
+    if (courseNum < minLevel) return false;
+    if (maxLevel && courseNum > maxLevel) return false;
+
+    return true;
+  });
+
+  const completedMatchingCourses = matchingCourses.filter(courseId =>
+    completedCourses.includes(courseId)
+  );
+
+  const isCompleted = completedMatchingCourses.length >= requiredCount;
+  const completedCount = Math.min(completedMatchingCourses.length, requiredCount);
+
+  const levelDescription = maxLevel
+    ? `${minLevel}-${maxLevel}`
+    : `${minLevel}+`;
+
+  const meaningfulName = `${requiredCount} ${department} ${levelDescription} level courses`;
+
+  return {
+    id: meaningfulName,
+    name: meaningfulName,
+    type: 'level',
+    isCompleted,
+    completionStatus: {
+      completed: completedCount,
+      required: requiredCount,
+      percentage: requiredCount > 0 ? (completedCount / requiredCount) * 100 : 0,
+      isFullyCompleted: isCompleted,
+      partiallyCompleted: completedCount > 0 && completedCount < requiredCount
+    },
+    options: [{
+      type: 'level',
+      id: meaningfulName,
+      name: meaningfulName,
+      isCompleted,
+      isRequired: true,
+      department,
+      minLevel,
+      maxLevel,
+      courseCount: requiredCount,
+      minCredits,
+      excludeCourses,
+      matchingCourses
+    }],
+    description: `Complete ${requiredCount} ${department} courses numbered ${levelDescription}${excludeCourses.length > 0 ? ` (excluding ${excludeCourses.join(', ')})` : ''}`,
+    requiredCount,
+    completedCount,
+    expression: node
+  };
+}
+
+function createEmptyRequirementEvaluation(id: string, name: string): RequirementEvaluation {
+  return {
+    id,
+    name,
+    type: 'simple',
+    isCompleted: false,
+    completionStatus: {
+      completed: 0,
+      required: 1,
+      percentage: 0,
+      isFullyCompleted: false,
+      partiallyCompleted: false
+    },
+    options: [],
+    description: name,
+    requiredCount: 1,
+    completedCount: 0,
+    expression: null
+  };
+}
+
+function generateUniqueId(): string {
+  return `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+}
+
+// Enhanced requirement progress calculation
+export function calculateEnhancedRequirementProgress(
+  programs: Program[],
+  completedCourses: string[],
+  plannedCourses: PlannedCourse[] = []
+): RequirementProgress[] {
+  const progress: RequirementProgress[] = [];
+
+  for (const program of programs) {
+    if (!program.requirements) continue;
+
+    for (const section of program.requirements) {
+      const enhancedRequirements: RequirementEvaluation[] = [];
+
+      for (const requirement of section.requirements) {
+        const evaluation = evaluateRequirementTree(
+          requirement.expression,
+          completedCourses,
+          plannedCourses
+        );
+
+        // Override name if requirement has a custom name
+        if (requirement.name && requirement.name !== evaluation.name) {
+          evaluation.name = requirement.name;
+        }
+
+        enhancedRequirements.push(evaluation);
+      }
+
+      // Convert enhanced evaluations back to the original format for compatibility
+      const requirementItems: RequirementItemProgress[] = enhancedRequirements.map(evaluation => ({
+        id: evaluation.id,
+        name: evaluation.name,
+        isCompleted: evaluation.isCompleted,
+        courseOptions: evaluation.options.map(option => ({
+          courseId: option.id,
+          courseName: option.name,
+          credits: option.credits?.toString() || '3',
+          isCompleted: option.isCompleted,
+          isRequired: option.isRequired
+        })),
+        expression: evaluation.expression,
+        completedCourses: evaluation.options
+          .filter(opt => opt.isCompleted)
+          .map(opt => opt.id),
+        requiredCount: evaluation.requiredCount,
+        completedCount: evaluation.completedCount
+      }));
+
+      const completedRequirements = enhancedRequirements.filter(evaluation => evaluation.isCompleted).length;
+
+      progress.push({
+        id: section.id,
+        title: section.title,
+        isRequired: section.isRequired,
+        sectionType: section.sectionType,
+        totalRequirements: enhancedRequirements.length,
+        completedRequirements,
+        requirements: requirementItems
+      });
+    }
+  }
+
+  return progress;
 }

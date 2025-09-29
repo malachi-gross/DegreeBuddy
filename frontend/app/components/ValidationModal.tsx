@@ -40,7 +40,7 @@ export function ValidationModal({
           </h2>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
+            className="text-gray-400 hover:text-gray-700"
           >
             <X className="w-5 h-5" />
           </button>
@@ -112,7 +112,7 @@ export function ValidationModal({
 
         {hasErrors && (
           <div className="mt-4 p-3 bg-gray-50 rounded-lg">
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-gray-700">
               <strong>Suggestion:</strong> Add the missing prerequisite courses to earlier semesters first.
             </p>
           </div>

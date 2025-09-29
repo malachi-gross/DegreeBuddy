@@ -70,7 +70,7 @@ export function GenEdProgress({ progress, onAddCourse }: GenEdProgressProps) {
           <h3 className="text-lg font-medium text-gray-900 mb-2">
             General Education Requirements
           </h3>
-          <p className="text-gray-600">
+          <p className="text-gray-700">
             Loading requirements...
           </p>
         </div>
@@ -97,14 +97,14 @@ export function GenEdProgress({ progress, onAddCourse }: GenEdProgressProps) {
           <GraduationCap className="w-6 h-6 text-green-600" />
           <div>
             <h3 className="font-semibold text-gray-900">General Education</h3>
-            <p className="text-sm text-gray-600">University Requirements</p>
+            <p className="text-sm text-gray-700">University Requirements</p>
           </div>
         </div>
         <div className="text-right">
           <div className="text-2xl font-bold text-gray-900">
             {Math.round(progressPercentage)}%
           </div>
-          <div className="text-sm text-gray-600">
+          <div className="text-sm text-gray-700">
             {progress.completedRequirements} of {progress.totalRequirements} requirements
           </div>
         </div>
@@ -140,7 +140,7 @@ export function GenEdProgress({ progress, onAddCourse }: GenEdProgressProps) {
                   )}
                   <h4 className="font-medium text-gray-900">{groupName}</h4>
                 </div>
-                <span className="text-sm text-gray-600">
+                <span className="text-sm text-gray-700">
                   {groupCompleted}/{groupTotal}
                 </span>
               </button>
@@ -208,7 +208,7 @@ function GenEdRequirementItem({ requirement, onAddCourse }: GenEdRequirementItem
       {/* Show unfulfilled courses for FC requirements */}
       {!requirement.isCompleted && requirement.fulfillingCourses.length > 0 && requirement.categoryCode.startsWith('FC-') && (
         <div className="ml-6 space-y-1">
-          <div className="text-xs text-gray-500">
+          <div className="text-xs text-gray-700">
             Available courses (assigned elsewhere):
           </div>
           <div className="text-xs text-gray-400">
@@ -219,7 +219,7 @@ function GenEdRequirementItem({ requirement, onAddCourse }: GenEdRequirementItem
 
       {!requirement.isCompleted && onAddCourse && (
         <div className="ml-6 flex items-center justify-between">
-          <div className="text-xs text-gray-500">
+          <div className="text-xs text-gray-700">
             <p>{requirement.categoryCode}</p>
           </div>
           <button

@@ -72,7 +72,7 @@ export default function CoursesPage() {
               <h2 className="text-xl font-semibold mb-4 text-gray-800">
                 {selectedDept} Courses
                 {filteredCourses.length !== deptCourses?.length && (
-                  <span className="ml-2 text-sm text-gray-600">
+                  <span className="ml-2 text-sm text-gray-700">
                     ({filteredCourses.length} of {deptCourses?.length} courses)
                   </span>
                 )}
@@ -96,13 +96,13 @@ export default function CoursesPage() {
                 </div>
               ) : deptCourses && deptCourses.length > 0 ? (
                 <div className="text-center py-8">
-                  <p className="text-gray-500">
+                  <p className="text-gray-700">
                     No courses match the current filters. Try adjusting your filters.
                   </p>
                 </div>
               ) : (
                 <div className="text-center py-8">
-                  <p className="text-gray-500">
+                  <p className="text-gray-700">
                     No courses found for {selectedDept}.
                   </p>
                 </div>

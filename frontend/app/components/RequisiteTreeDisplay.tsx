@@ -30,12 +30,12 @@ const CourseDisplay: React.FC<{ course: CourseReference }> = ({ course }) => {
         </span>
       </div>
       {course.minimumGrade && (
-        <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded">
+        <span className="text-xs text-gray-700 bg-gray-100 px-2 py-1 rounded">
           {course.minimumGrade} or better
         </span>
       )}
       {course.name && (
-        <span className="text-xs text-gray-500 italic truncate max-w-xs">
+        <span className="text-xs text-gray-700 italic truncate max-w-xs">
           {course.name}
         </span>
       )}
@@ -85,7 +85,7 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeProps> = ({
   if (node.type === 'course') {
     if (!node.course || !node.course.department || !node.course.number) {
       return (
-        <div className="flex items-center space-x-2 text-gray-500 italic">
+        <div className="flex items-center space-x-2 text-gray-700 italic">
           <TreeConnector isLast={isLast} level={level} />
           <span className="text-sm">[Course not selected]</span>
         </div>
@@ -103,7 +103,7 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeProps> = ({
   if (node.type === 'group') {
     if (!node.children || node.children.length === 0) {
       return (
-        <div className="flex items-center space-x-2 text-gray-500 italic">
+        <div className="flex items-center space-x-2 text-gray-700 italic">
           <TreeConnector isLast={isLast} level={level} />
           <span className="text-sm">[Empty group]</span>
         </div>
@@ -139,16 +139,16 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeProps> = ({
               className="flex items-center space-x-1 p-1 hover:bg-gray-100 rounded"
             >
               {isExpanded ? (
-                <ChevronDown className="w-3 h-3 text-gray-500" />
+                <ChevronDown className="w-3 h-3 text-gray-700" />
               ) : (
-                <ChevronRight className="w-3 h-3 text-gray-500" />
+                <ChevronRight className="w-3 h-3 text-gray-700" />
               )}
             </button>
           )}
 
           <OperatorBadge operator={operator} variant={level === 0 ? 'primary' : 'secondary'} />
 
-          <span className="text-sm text-gray-600">
+          <span className="text-sm text-gray-700">
             ({node.children.length} {operator === 'AND' ? 'requirement' : 'option'}{node.children.length !== 1 ? 's' : ''})
           </span>
         </div>
@@ -168,7 +168,7 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeProps> = ({
                 {/* Operator connector between children (except last) */}
                 {index < node.children.length - 1 && (
                   <div className="flex items-center my-1 ml-6">
-                    <div className="flex items-center space-x-2 text-xs text-gray-500">
+                    <div className="flex items-center space-x-2 text-xs text-gray-700">
                       <LinkIcon className="w-3 h-3" />
                       <OperatorBadge operator={operator} variant="secondary" />
                     </div>
@@ -181,7 +181,7 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeProps> = ({
 
         {/* Show collapsed summary if not expanded */}
         {!isExpanded && hasMultipleLevels && (
-          <div className="ml-8 text-xs text-gray-500 italic">
+          <div className="ml-8 text-xs text-gray-700 italic">
             Click to expand {node.children.length} nested requirements...
           </div>
         )}

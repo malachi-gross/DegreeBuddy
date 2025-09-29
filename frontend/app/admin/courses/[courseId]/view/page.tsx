@@ -40,7 +40,7 @@ export default function ViewCoursePage() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex items-center justify-center min-h-64">
           <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-          <span className="ml-2 text-gray-600">Loading course...</span>
+          <span className="ml-2 text-gray-700">Loading course...</span>
         </div>
       </div>
     );
@@ -90,14 +90,14 @@ export default function ViewCoursePage() {
           <div className="flex items-center space-x-4">
             <button
               onClick={() => router.push('/admin/courses')}
-              className="flex items-center text-gray-600 hover:text-gray-900"
+              className="flex items-center text-gray-700 hover:text-gray-900"
             >
               <ArrowLeft className="w-5 h-5 mr-2" />
               Back
             </button>
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Course Details</h1>
-              <p className="mt-2 text-gray-600">
+              <p className="mt-2 text-gray-700">
                 View comprehensive course information and requirements
               </p>
             </div>
@@ -132,18 +132,18 @@ export default function ViewCoursePage() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
               <div className="flex items-center space-x-2">
-                <GraduationCap className="w-4 h-4 text-gray-500" />
-                <span className="text-sm text-gray-600">Credits:</span>
+                <GraduationCap className="w-4 h-4 text-gray-700" />
+                <span className="text-sm text-gray-700">Credits:</span>
                 <span className="font-medium">{course.credits}</span>
               </div>
               <div className="flex items-center space-x-2">
-                <CheckCircle className="w-4 h-4 text-gray-500" />
-                <span className="text-sm text-gray-600">Grading:</span>
+                <CheckCircle className="w-4 h-4 text-gray-700" />
+                <span className="text-sm text-gray-700">Grading:</span>
                 <span className="font-medium">{course.gradingStatus}</span>
               </div>
               <div className="flex items-center space-x-2">
-                <Clock className="w-4 h-4 text-gray-500" />
-                <span className="text-sm text-gray-600">Status:</span>
+                <Clock className="w-4 h-4 text-gray-700" />
+                <span className="text-sm text-gray-700">Status:</span>
                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${course.isActive
                     ? 'bg-green-100 text-green-800'
                     : 'bg-red-100 text-red-800'
@@ -200,7 +200,7 @@ export default function ViewCoursePage() {
                       ...prev,
                       [rule.id]: !prev[rule.id]
                     }))}
-                    className="text-xs text-gray-500 hover:text-gray-700 font-medium"
+                    className="text-xs text-gray-700 hover:text-gray-700 font-medium"
                   >
                     {showTextView[rule.id] ? 'Show as tree' : 'Show as text'}
                   </button>
