@@ -184,11 +184,36 @@ function GenEdRequirementItem({ requirement, onAddCourse }: GenEdRequirementItem
         )}>
           {requirement.categoryName}
         </span>
+        {requirement.isConflicted && (
+          <span className="text-xs bg-orange-100 text-orange-700 px-2 py-1 rounded" title="Course could fulfill other FC requirements">
+            Multi-FC
+          </span>
+        )}
       </div>
 
-      {requirement.fulfillingCourses.length > 0 && (
-        <div className="ml-6 text-xs text-green-600">
-          Fulfilled by: {requirement.fulfillingCourses.join(', ')}
+      {/* Show assigned course (not all fulfilling courses) */}
+      {requirement.assignedCourse && (
+        <div className="ml-6 space-y-1">
+          <div className="text-xs text-green-600">
+            Fulfilled by: {requirement.assignedCourse}
+          </div>
+          {requirement.isConflicted && requirement.conflictingRequirements && requirement.conflictingRequirements.length > 0 && (
+            <div className="text-xs text-orange-600">
+              Could also fulfill: {requirement.conflictingRequirements.join(', ')}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Show unfulfilled courses for FC requirements */}
+      {!requirement.isCompleted && requirement.fulfillingCourses.length > 0 && requirement.categoryCode.startsWith('FC-') && (
+        <div className="ml-6 space-y-1">
+          <div className="text-xs text-gray-500">
+            Available courses (assigned elsewhere):
+          </div>
+          <div className="text-xs text-gray-400">
+            {requirement.fulfillingCourses.join(', ')}
+          </div>
         </div>
       )}
 

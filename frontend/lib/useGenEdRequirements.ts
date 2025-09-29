@@ -3,6 +3,86 @@ import { useState, useEffect, useMemo } from 'react';
 import { genEdApi, courseApi } from '@/lib/api';
 import { GenEdCategory, GenEdRequirement, GenEdProgress } from '@/types/gen-ed';
 
+// Optimize Focus Capacity (FC) gen ed assignments to maximize fulfillments
+function optimizeGenEdAssignments(
+  categories: GenEdCategory[],
+  courseGenEdMap: Record<string, string[]>,
+  completedCourses: string[]
+): Record<string, string> {
+  // Map of requirement code -> assigned course
+  const assignments: Record<string, string> = {};
+
+  // Identify FC requirements
+  const fcRequirements = categories.filter(cat => cat.category_code.startsWith('FC-'));
+  const fcCodes = fcRequirements.map(req => req.category_code);
+
+  // Build capability matrix: course -> FC requirements it can fulfill
+  const courseCapabilities: Record<string, string[]> = {};
+  completedCourses.forEach(courseId => {
+    const genEdFulfillments = courseGenEdMap[courseId] || [];
+    const fcFulfillments = genEdFulfillments.filter(code => code.startsWith('FC-'));
+    if (fcFulfillments.length > 0) {
+      courseCapabilities[courseId] = fcFulfillments;
+    }
+  });
+
+  // First pass: Assign courses that can only fulfill one FC requirement
+  Object.entries(courseCapabilities).forEach(([courseId, capabilities]) => {
+    if (capabilities.length === 1) {
+      const fcCode = capabilities[0];
+      if (!assignments[fcCode]) { // Only assign if not already assigned
+        assignments[fcCode] = courseId;
+      }
+    }
+  });
+
+  // Second pass: Assign remaining courses to maximize total fulfillments
+  const unassignedFCs = fcCodes.filter(fc => !assignments[fc]);
+  const unassignedCourses = Object.entries(courseCapabilities)
+    .filter(([courseId, capabilities]) => {
+      // Course is unassigned if it's not used in any current assignment
+      return !Object.values(assignments).includes(courseId) && capabilities.length > 1;
+    });
+
+  // Greedy assignment: assign each unassigned course to the FC with fewest options
+  unassignedCourses.forEach(([courseId, capabilities]) => {
+    const availableFCs = capabilities.filter(fc => unassignedFCs.includes(fc));
+    if (availableFCs.length > 0) {
+      // Choose the FC requirement with the fewest other course options
+      const bestFC = availableFCs.reduce((best, fc) => {
+        const otherOptions = Object.entries(courseCapabilities)
+          .filter(([otherId, otherCaps]) => otherId !== courseId && otherCaps.includes(fc))
+          .length;
+
+        const bestOptions = Object.entries(courseCapabilities)
+          .filter(([otherId, otherCaps]) => otherId !== courseId && otherCaps.includes(best))
+          .length;
+
+        return otherOptions < bestOptions ? fc : best;
+      });
+
+      if (!assignments[bestFC]) {
+        assignments[bestFC] = courseId;
+        unassignedFCs.splice(unassignedFCs.indexOf(bestFC), 1);
+      }
+    }
+  });
+
+  // Handle non-FC requirements normally (first course that can fulfill)
+  categories.filter(cat => !cat.category_code.startsWith('FC-')).forEach(category => {
+    const fulfillingCourse = completedCourses.find(courseId => {
+      const courseGenEd = courseGenEdMap[courseId] || [];
+      return courseGenEd.includes(category.category_code);
+    });
+
+    if (fulfillingCourse) {
+      assignments[category.category_code] = fulfillingCourse;
+    }
+  });
+
+  return assignments;
+}
+
 export function useGenEdRequirements(completedCourses: string[] = []) {
   const [categories, setCategories] = useState<GenEdCategory[]>([]);
   const [courseGenEdMap, setCourseGenEdMap] = useState<Record<string, string[]>>({});
@@ -65,6 +145,9 @@ export function useGenEdRequirements(completedCourses: string[] = []) {
   }, [stableCompletedCourses]);
 
   const genEdProgress = useMemo((): GenEdProgress => {
+    // Get optimized assignments
+    const assignments = optimizeGenEdAssignments(categories, courseGenEdMap, stableCompletedCourses);
+
     const requirements: GenEdRequirement[] = categories.map(category => {
       // Find courses that fulfill this gen ed requirement
       const fulfillingCourses = stableCompletedCourses.filter(courseId => {
@@ -72,7 +155,21 @@ export function useGenEdRequirements(completedCourses: string[] = []) {
         return courseGenEd.includes(category.category_code);
       });
 
-      const isCompleted = fulfillingCourses.length > 0;
+      // Get the specifically assigned course for this requirement
+      const assignedCourse = assignments[category.category_code];
+      const isCompleted = !!assignedCourse;
+
+      // For FC requirements, find conflicting assignments
+      let conflictingRequirements: string[] = [];
+      let isConflicted = false;
+
+      if (assignedCourse && category.category_code.startsWith('FC-')) {
+        const courseGenEd = courseGenEdMap[assignedCourse] || [];
+        conflictingRequirements = courseGenEd.filter(code =>
+          code.startsWith('FC-') && code !== category.category_code
+        );
+        isConflicted = conflictingRequirements.length > 0;
+      }
 
       return {
         id: `gen-ed-${category.id}`,
@@ -82,6 +179,9 @@ export function useGenEdRequirements(completedCourses: string[] = []) {
         categoryGroup: category.category_group,
         isCompleted,
         fulfillingCourses,
+        assignedCourse,
+        conflictingRequirements,
+        isConflicted,
         availableCourses: [] // TODO: Fetch courses that fulfill this requirement
       };
     });

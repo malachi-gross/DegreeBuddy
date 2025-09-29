@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AdminCourse, CourseSearchFilters } from '../../../types/admin';
 import { adminCourseApi, adminStatsApi } from '../../../lib/admin-api';
 import { departmentApi } from '@/lib/api';
+import { formatGenEdFulfillments, getGenEdBadgeClasses } from '../../../lib/utils/genEdFormatting';
 import {
   Search,
   Plus,

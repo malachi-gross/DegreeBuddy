@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { adminCourseApi } from '../../../../../lib/admin-api';
 import { requisiteTreeToText } from '../../../../../lib/utils/requisites';
+import { formatGenEdFulfillments, getGenEdBadgeClasses } from '../../../../../lib/utils/genEdFormatting';
 import RequisiteTreeDisplay from '../../../../components/RequisiteTreeDisplay';
 import { ArrowLeft, Edit, AlertCircle, Loader2, BookOpen, GraduationCap, Clock, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
@@ -170,12 +171,13 @@ export default function ViewCoursePage() {
         <div className="bg-white rounded-lg shadow-sm border p-6 mb-8">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">General Education Requirements</h3>
           <div className="flex flex-wrap gap-2">
-            {course.genEdFulfillments.map((genEd, index) => (
+            {formatGenEdFulfillments(course.genEdFulfillments).map((item, index) => (
               <span
                 key={index}
-                className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-purple-100 text-purple-800"
+                className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${getGenEdBadgeClasses(item.isFocusCapacity)}`}
+                title={item.isFocusCapacity && item.originalCodes.length > 1 ? `Can fulfill any one of: ${item.originalCodes.join(', ')}` : undefined}
               >
-                {genEd}
+                {item.text}
               </span>
             ))}
           </div>

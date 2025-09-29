@@ -9,6 +9,7 @@ import type { CourseFormData } from '../../../../../types/admin';
 import { COMMON_CREDIT_VALUES } from '../../../../../lib/constants/admin';
 import { courseFormSchema } from '../../../../../lib/validation/course';
 import { requisiteTreeToText } from '../../../../../lib/utils/requisites';
+import { formatGenEdFulfillments, getGenEdBadgeClasses } from '../../../../../lib/utils/genEdFormatting';
 import RequisiteTreeDisplay from '../../../../components/RequisiteTreeDisplay';
 import { adminCourseApi } from '../../../../../lib/admin-api';
 import GenEdSelector from '../../../components/GenEdSelector';
@@ -208,12 +209,13 @@ export default function EditCoursePage() {
           <div>
             <span className="text-sm font-medium text-gray-500">General Education:</span>
             <div className="mt-1 flex flex-wrap gap-2">
-              {watchedData.genEdFulfillments.map((fulfillment) => (
+              {formatGenEdFulfillments(watchedData.genEdFulfillments).map((item, index) => (
                 <span
-                  key={fulfillment}
-                  className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
+                  key={index}
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getGenEdBadgeClasses(item.isFocusCapacity)}`}
+                  title={item.isFocusCapacity && item.originalCodes.length > 1 ? `Can fulfill any one of: ${item.originalCodes.join(', ')}` : undefined}
                 >
-                  {fulfillment}
+                  {item.text}
                 </span>
               ))}
             </div>
