@@ -45,12 +45,46 @@ const searchCourses = async (query: string): Promise<CourseReference[]> => {
       is_active: true, // Only get active courses
     });
 
-    // Filter courses based on the search query
-    const filteredCourses = courses.filter((course: AdminCourse) =>
-      course.department.toLowerCase().includes(query.toLowerCase()) ||
-      course.courseNumber.toLowerCase().includes(query.toLowerCase()) ||
-      course.courseName.toLowerCase().includes(query.toLowerCase())
-    );
+    const searchQuery = query.toLowerCase().trim();
+
+    // Check if query looks like a course code (e.g., "COMP 210", "comp210", "COMP210")
+    const courseCodeRegex = /^([a-zA-Z]+)\s*(\d+[a-zA-Z]*)$/;
+    const courseCodeMatch = searchQuery.match(courseCodeRegex);
+
+    let exactMatches: AdminCourse[] = [];
+    let partialMatches: AdminCourse[] = [];
+
+    if (courseCodeMatch) {
+      const [, dept, num] = courseCodeMatch;
+      const deptClean = dept.toUpperCase();
+      const numClean = num.toUpperCase();
+
+      // Look for exact course code matches first
+      exactMatches = courses.filter((course: AdminCourse) =>
+        course.department.toUpperCase() === deptClean &&
+        course.courseNumber.toUpperCase() === numClean
+      );
+
+      // If no exact matches, look for partial matches within the same department
+      if (exactMatches.length === 0) {
+        partialMatches = courses.filter((course: AdminCourse) =>
+          course.department.toLowerCase() === dept.toLowerCase() &&
+          course.courseNumber.toLowerCase().includes(num.toLowerCase())
+        );
+      }
+    }
+
+    // If no course code pattern or no exact/partial matches found, do general search
+    if (exactMatches.length === 0 && partialMatches.length === 0) {
+      partialMatches = courses.filter((course: AdminCourse) =>
+        course.department.toLowerCase().includes(searchQuery) ||
+        course.courseNumber.toLowerCase().includes(searchQuery) ||
+        course.courseName.toLowerCase().includes(searchQuery)
+      );
+    }
+
+    // Combine results with exact matches first
+    const filteredCourses = [...exactMatches, ...partialMatches];
 
     // Transform API response to CourseReference format
     return filteredCourses.map((course: AdminCourse) => ({
