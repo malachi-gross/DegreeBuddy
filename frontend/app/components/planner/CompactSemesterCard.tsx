@@ -50,8 +50,8 @@ export function CompactSemesterCard({ semester, onAddCourse, isLast = false }: C
     data: { type: 'semester', semester },
   });
 
-  const creditWarning = totalCredits > 18 || (totalCredits > 0 && totalCredits < 12);
   const isSummer = semester.term === 'Summer I' || semester.term === 'Summer II';
+  const creditWarning = totalCredits > 18 || (totalCredits > 0 && totalCredits < 12 && !isSummer);
 
   return (
     <div
@@ -59,8 +59,7 @@ export function CompactSemesterCard({ semester, onAddCourse, isLast = false }: C
       className={cn(
         'flex-shrink-0 bg-white rounded-lg shadow-sm border transition-all duration-200',
         // Desktop: Fixed widths, Mobile: Full width
-        'w-full md:w-auto',
-        isSummer ? 'md:w-48' : 'md:w-64',
+        'w-full md:w-64',
         isOver && 'border-blue-500 bg-blue-50'
       )}
     >
