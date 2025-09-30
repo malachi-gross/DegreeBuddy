@@ -148,10 +148,17 @@ export function useGenEdRequirements(completedCourses: string[] = []) {
     // Get optimized assignments
     const assignments = optimizeGenEdAssignments(categories, courseGenEdMap, stableCompletedCourses);
 
-    // Process categories and combine FY-SEMINAR and FY-LAUNCH
+    // Process categories and combine FY-SEMINAR and FY-LAUNCH, and HI- requirements
     const processedCategories = categories.filter(category => {
       // Skip FY-LAUNCH since we'll combine it with FY-SEMINAR
-      return category.category_code !== 'FY-LAUNCH';
+      // Skip all HI- requirements except the first one (we'll combine them all)
+      const hiRequirements = ['HI-INTERN', 'HI-SERVICE', 'HI-PERFORM', 'HI-LEARNTA', 'HI-GENERAL', 'HI-COIL'];
+      const isHiRequirement = hiRequirements.includes(category.category_code);
+
+      if (category.category_code === 'FY-LAUNCH') return false;
+      if (isHiRequirement && category.category_code !== 'HI-INTERN') return false; // Keep only the first HI- as representative
+
+      return true;
     });
 
     const requirements: GenEdRequirement[] = processedCategories.map(category => {
@@ -184,6 +191,52 @@ export function useGenEdRequirements(completedCourses: string[] = []) {
           categoryId: category.id,
           categoryCode: 'FY-SEMINAR/FY-LAUNCH', // Combined code
           categoryName: 'First-Year Seminar/Launch', // Combined name
+          categoryGroup: category.category_group,
+          isCompleted,
+          fulfillingCourses: combinedFulfillingCourses,
+          assignedCourse,
+          conflictingRequirements: [],
+          isConflicted: false,
+          availableCourses: []
+        };
+      }
+
+      // Special handling for HI- requirements to combine with second RESEARCH option
+      if (category.category_code === 'HI-INTERN') {
+        const hiRequirements = ['HI-INTERN', 'HI-SERVICE', 'HI-PERFORM', 'HI-LEARNTA', 'HI-GENERAL', 'HI-COIL'];
+
+        // Find courses that fulfill any HI- requirement
+        const hiCourses = stableCompletedCourses.filter(courseId => {
+          const courseGenEd = courseGenEdMap[courseId] || [];
+          return hiRequirements.some(hiCode => courseGenEd.includes(hiCode));
+        });
+
+        // Find courses that fulfill RESEARCH requirement
+        const researchCourses = stableCompletedCourses.filter(courseId => {
+          const courseGenEd = courseGenEdMap[courseId] || [];
+          return courseGenEd.includes('RESEARCH');
+        });
+
+        // Check if any HI- requirement is fulfilled
+        const hiAssignedCourse = hiRequirements
+          .map(hiCode => assignments[hiCode])
+          .find(course => course);
+
+        // Check if we have a second RESEARCH course (different from the one assigned to RESEARCH requirement)
+        const researchAssignedCourse = assignments['RESEARCH'];
+        const secondResearchCourse = researchCourses.find(course => course !== researchAssignedCourse);
+
+        // The High-Impact Experience is fulfilled by either an HI- course or a second RESEARCH course
+        const assignedCourse = hiAssignedCourse || secondResearchCourse;
+        const isCompleted = !!assignedCourse;
+
+        const combinedFulfillingCourses = [...hiCourses, ...researchCourses.filter(course => course !== researchAssignedCourse)];
+
+        return {
+          id: `gen-ed-${category.id}`,
+          categoryId: category.id,
+          categoryCode: 'HIGH-IMPACT', // Combined code for all HI- requirements
+          categoryName: 'High-Impact Experience/Research and Discovery', // Combined name
           categoryGroup: category.category_group,
           isCompleted,
           fulfillingCourses: combinedFulfillingCourses,

@@ -239,6 +239,58 @@ function GenEdRequirementItem({ requirement, onAddCourse }: GenEdRequirementItem
                 Search Launch
               </button>
             </div>
+          ) : requirement.categoryCode === 'HIGH-IMPACT' ? (
+            <div className="flex gap-1 flex-wrap">
+              <button
+                onClick={() => onAddCourse('search:HI-INTERN')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for Internship courses"
+              >
+                Internship
+              </button>
+              <button
+                onClick={() => onAddCourse('search:HI-SERVICE')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for Public Service courses"
+              >
+                Service
+              </button>
+              <button
+                onClick={() => onAddCourse('search:HI-PERFORM')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for Performance courses"
+              >
+                Performance
+              </button>
+              <button
+                onClick={() => onAddCourse('search:HI-LEARNTA')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for Learning Assistant courses"
+              >
+                Learning Assistant
+              </button>
+              <button
+                onClick={() => onAddCourse('search:HI-GENERAL')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for General High-Impact courses"
+              >
+                General HI
+              </button>
+              <button
+                onClick={() => onAddCourse('search:HI-COIL')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for COIL courses"
+              >
+                COIL
+              </button>
+              <button
+                onClick={() => onAddCourse('search:RESEARCH')}
+                className="px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded hover:bg-blue-200 transition-colors"
+                title="Search for additional Research courses"
+              >
+                Research (2nd)
+              </button>
+            </div>
           ) : (
             <button
               onClick={() => onAddCourse(`search:${requirement.categoryCode}`)}
