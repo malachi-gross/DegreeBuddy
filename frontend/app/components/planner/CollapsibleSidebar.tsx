@@ -177,11 +177,6 @@ export function CollapsibleSidebar({
               >
                 <Icon className="w-4 h-4" />
                 <span className="hidden sm:inline">{tab.label}</span>
-                {tab.count !== null && tab.count > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-blue-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                    {tab.count}
-                  </span>
-                )}
               </button>
             );
           })}
