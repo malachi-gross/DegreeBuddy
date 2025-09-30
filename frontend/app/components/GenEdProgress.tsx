@@ -222,13 +222,32 @@ function GenEdRequirementItem({ requirement, onAddCourse }: GenEdRequirementItem
           <div className="text-xs text-gray-700">
             <p>{requirement.categoryCode}</p>
           </div>
-          <button
-            onClick={() => onAddCourse(`search:${requirement.categoryCode}`)}
-            className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
-            title="Search for courses"
-          >
-            Search Courses
-          </button>
+          {requirement.categoryCode === 'FY-SEMINAR/FY-LAUNCH' ? (
+            <div className="flex gap-1">
+              <button
+                onClick={() => onAddCourse('search:FY-SEMINAR')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for FY-SEMINAR courses"
+              >
+                Search Seminars
+              </button>
+              <button
+                onClick={() => onAddCourse('search:FY-LAUNCH')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for FY-LAUNCH courses"
+              >
+                Search Launch
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => onAddCourse(`search:${requirement.categoryCode}`)}
+              className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+              title="Search for courses"
+            >
+              Search Courses
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -148,8 +148,53 @@ export function useGenEdRequirements(completedCourses: string[] = []) {
     // Get optimized assignments
     const assignments = optimizeGenEdAssignments(categories, courseGenEdMap, stableCompletedCourses);
 
-    const requirements: GenEdRequirement[] = categories.map(category => {
-      // Find courses that fulfill this gen ed requirement
+    // Process categories and combine FY-SEMINAR and FY-LAUNCH
+    const processedCategories = categories.filter(category => {
+      // Skip FY-LAUNCH since we'll combine it with FY-SEMINAR
+      return category.category_code !== 'FY-LAUNCH';
+    });
+
+    const requirements: GenEdRequirement[] = processedCategories.map(category => {
+      // Special handling for FY-SEMINAR to combine with FY-LAUNCH
+      if (category.category_code === 'FY-SEMINAR') {
+        // Find FY-LAUNCH category
+        const fyLaunchCategory = categories.find(cat => cat.category_code === 'FY-LAUNCH');
+
+        // Find courses that fulfill either FY-SEMINAR or FY-LAUNCH
+        const fySeminarCourses = stableCompletedCourses.filter(courseId => {
+          const courseGenEd = courseGenEdMap[courseId] || [];
+          return courseGenEd.includes('FY-SEMINAR');
+        });
+
+        const fyLaunchCourses = stableCompletedCourses.filter(courseId => {
+          const courseGenEd = courseGenEdMap[courseId] || [];
+          return courseGenEd.includes('FY-LAUNCH');
+        });
+
+        const combinedFulfillingCourses = [...fySeminarCourses, ...fyLaunchCourses];
+
+        // Check if either requirement is fulfilled
+        const fySeminarAssigned = assignments['FY-SEMINAR'];
+        const fyLaunchAssigned = assignments['FY-LAUNCH'];
+        const assignedCourse = fySeminarAssigned || fyLaunchAssigned;
+        const isCompleted = !!assignedCourse;
+
+        return {
+          id: `gen-ed-${category.id}`,
+          categoryId: category.id,
+          categoryCode: 'FY-SEMINAR/FY-LAUNCH', // Combined code
+          categoryName: 'First-Year Seminar/Launch', // Combined name
+          categoryGroup: category.category_group,
+          isCompleted,
+          fulfillingCourses: combinedFulfillingCourses,
+          assignedCourse,
+          conflictingRequirements: [],
+          isConflicted: false,
+          availableCourses: []
+        };
+      }
+
+      // Regular processing for other categories
       const fulfillingCourses = stableCompletedCourses.filter(courseId => {
         const courseGenEd = courseGenEdMap[courseId] || [];
         return courseGenEd.includes(category.category_code);
