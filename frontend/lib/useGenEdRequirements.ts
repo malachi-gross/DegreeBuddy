@@ -83,7 +83,7 @@ function optimizeGenEdAssignments(
   return assignments;
 }
 
-export function useGenEdRequirements(completedCourses: string[] = []) {
+export function useGenEdRequirements(completedCourses: string[] = [], startingYear?: number) {
   const [categories, setCategories] = useState<GenEdCategory[]>([]);
   const [courseGenEdMap, setCourseGenEdMap] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
@@ -158,15 +158,15 @@ export function useGenEdRequirements(completedCourses: string[] = []) {
       if (category.category_code === 'FY-LAUNCH') return false;
       if (isHiRequirement && category.category_code !== 'HI-INTERN') return false; // Keep only the first HI- as representative
 
+      // Skip FAD (Foundations of American Democracy) for students starting before 2025
+      if (category.category_code === 'FAD' && startingYear && startingYear < 2025) return false;
+
       return true;
     });
 
     const requirements: GenEdRequirement[] = processedCategories.map(category => {
       // Special handling for FY-SEMINAR to combine with FY-LAUNCH
       if (category.category_code === 'FY-SEMINAR') {
-        // Find FY-LAUNCH category
-        const fyLaunchCategory = categories.find(cat => cat.category_code === 'FY-LAUNCH');
-
         // Find courses that fulfill either FY-SEMINAR or FY-LAUNCH
         const fySeminarCourses = stableCompletedCourses.filter(courseId => {
           const courseGenEd = courseGenEdMap[courseId] || [];
@@ -301,7 +301,7 @@ export function useGenEdRequirements(completedCourses: string[] = []) {
       categories: requirements,
       groupedCategories
     };
-  }, [categories, stableCompletedCourses, courseGenEdMap]);
+  }, [categories, stableCompletedCourses, courseGenEdMap, startingYear]);
 
   return {
     genEdProgress,

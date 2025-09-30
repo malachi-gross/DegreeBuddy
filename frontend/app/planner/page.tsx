@@ -57,7 +57,8 @@ function PlannerContent() {
 
   const completedCourses = getCompletedCourses();
   const requirementProgress = calculateRequirementProgress(selectedPrograms, completedCourses);
-  const { genEdProgress } = useGenEdRequirements(completedCourses);
+  const currentAcademicYear = schedule.semesters.length > 0 ? schedule.semesters[0].year : getCurrentAcademicYear();
+  const { genEdProgress } = useGenEdRequirements(completedCourses, currentAcademicYear);
 
   const handleDragStart = (event: any) => {
     const { active } = event;
@@ -208,7 +209,7 @@ function PlannerContent() {
                 genEdProgress={genEdProgress}
                 onAddCourseFromRequirement={handleAddCourseFromRequirement}
                 onStartingYearChange={setStartingYear}
-                currentAcademicYear={schedule.semesters.length > 0 ? schedule.semesters[0].year : getCurrentAcademicYear()}
+                currentAcademicYear={currentAcademicYear}
               />
             </div>
           </div>
