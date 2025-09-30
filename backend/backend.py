@@ -913,7 +913,7 @@ def create_course(course: CourseCreate):
 def get_all_courses(
     department: Optional[str] = None,
     is_active: Optional[bool] = None,
-    limit: int = 100,
+    limit: Optional[int] = None,
     offset: int = 0
 ):
     with get_db_connection() as conn:
@@ -941,9 +941,15 @@ def get_all_courses(
                 params.append(is_active)
 
             query += """ GROUP BY c.id, d.code
-                        ORDER BY d.code, c.course_number
-                        LIMIT %s OFFSET %s"""
-            params.extend([limit, offset])
+                        ORDER BY d.code, c.course_number"""
+
+            if limit is not None:
+                query += " LIMIT %s"
+                params.append(limit)
+
+            if offset > 0:
+                query += " OFFSET %s"
+                params.append(offset)
 
             cur.execute(query, params)
             courses = cur.fetchall()

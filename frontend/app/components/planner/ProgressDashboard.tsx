@@ -20,7 +20,7 @@ export function ProgressDashboard({
   onProgramSelect,
   onProgramRemove,
 }: ProgressDashboardProps) {
-  const { schedule, transferCredits, getCompletedCourses } = useSchedule();
+  const { schedule, transferCredits, getCompletedCourses, getCurrentAcademicYear } = useSchedule();
 
   // Calculate credit progress
   const targetCredits = 120;
@@ -53,7 +53,8 @@ export function ProgressDashboard({
     : 0;
 
   // Calculate gen ed progress
-  const { genEdProgress } = useGenEdRequirements(completedCourses);
+  const currentAcademicYear = schedule.semesters.length > 0 ? schedule.semesters[0].year : getCurrentAcademicYear();
+  const { genEdProgress } = useGenEdRequirements(completedCourses, currentAcademicYear);
   const genEdPercentage = genEdProgress.totalRequirements > 0
     ? (genEdProgress.completedRequirements / genEdProgress.totalRequirements) * 100
     : 0;
