@@ -2,7 +2,6 @@
 'use client';
 
 import { useState } from 'react';
-import { DndContext, DragEndEvent, DragOverlay, closestCenter, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { Plus, Save, Download, Calendar, CalendarDays } from 'lucide-react';
 import { ScheduleProvider, useSchedule } from '@/contexts/ScheduleContext';
 import { SemesterCard } from '@/app/components/planner/SemesterCard';
@@ -35,17 +34,7 @@ function PlannerContent() {
   } = useSchedule();
   const [showCourseSelector, setShowCourseSelector] = useState(false);
   const [selectedSemesterId, setSelectedSemesterId] = useState<string | null>(null);
-  const [activeCourse, setActiveCourse] = useState<PlannedCourse | null>(null);
   const [genEdFilter, setGenEdFilter] = useState<string | undefined>(undefined);
-
-  // Configure drag sensors
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8,
-      },
-    })
-  );
 
   // Handle clicking outside the course selector modal to close it
   const closeCourseSelector = () => {
@@ -59,54 +48,6 @@ function PlannerContent() {
   const requirementProgress = calculateRequirementProgress(selectedPrograms, completedCourses);
   const currentAcademicYear = schedule.semesters.length > 0 ? schedule.semesters[0].year : getCurrentAcademicYear();
   const { genEdProgress } = useGenEdRequirements(completedCourses, currentAcademicYear);
-
-  const handleDragStart = (event: any) => {
-    const { active } = event;
-    if (active.data.current?.type === 'course') {
-      setActiveCourse(active.data.current.course);
-    } else if (active.data.current?.type === 'requirement-course') {
-      setActiveCourse(active.data.current.course);
-    }
-  };
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    setActiveCourse(null);
-
-    if (!over || !active.data.current) return;
-
-    const activeData = active.data.current;
-    const overData = over.data.current;
-
-    if (!overData) return;
-
-    // Handle course dragging between semesters
-    if (activeData.type === 'course') {
-      const fromSemesterId = activeData.semesterId;
-      const course = activeData.course;
-
-      // Check if dropping on a semester
-      if (overData.type === 'semester' && overData.semester) {
-        const toSemesterId = overData.semester.id;
-
-        if (fromSemesterId !== toSemesterId) {
-          moveCourse(fromSemesterId, toSemesterId, course.course_id);
-        }
-      }
-    }
-
-    // Handle requirement course dragging to semesters
-    if (activeData.type === 'requirement-course') {
-      const course = activeData.course;
-
-      // Check if dropping on a semester
-      if (overData.type === 'semester' && overData.semester) {
-        const semesterId = overData.semester.id;
-        // Use validation when adding from requirements
-        addCourseWithValidation(semesterId, course).catch(console.error);
-      }
-    }
-  };
 
   const handleAddCourse = () => {
     // This callback is triggered when course is successfully added via validation
@@ -153,12 +94,6 @@ function PlannerContent() {
   };
 
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-    >
       <div className="max-w-full mx-auto px-4 py-6">
         {/* Header */}
         <div className="mb-6">
@@ -166,7 +101,7 @@ function PlannerContent() {
             Schedule Planner
           </h1>
           <p className="text-gray-700">
-            Plan your academic journey by selecting your program and dragging courses into semesters.
+            Plan your academic journey by selecting your program and adding courses to semesters.
           </p>
         </div>
 
@@ -188,8 +123,7 @@ function PlannerContent() {
               <div className="px-4 md:px-6 py-4 border-b bg-gray-50">
                 <h2 className="text-lg font-semibold text-gray-900">Your Academic Timeline</h2>
                 <p className="text-sm text-gray-700 mt-1">
-                  <span className="hidden sm:inline">Drag courses from the sidebar or use the + buttons to add courses to each semester</span>
-                  <span className="sm:hidden">Tap + buttons to add courses to each semester</span>
+                  Use the + buttons to add courses to each semester
                 </p>
               </div>
 
@@ -240,23 +174,6 @@ function PlannerContent() {
           </div>
         )}
       </div>
-
-      <DragOverlay>
-        {activeCourse ? (
-          <div className="bg-gray-50 p-3 rounded border flex items-center gap-2 shadow-lg ring-2 ring-blue-500 bg-white border-blue-200">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-medium text-sm text-blue-900">{activeCourse.course_id}</span>
-                <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
-                  {activeCourse.credits} credits
-                </span>
-              </div>
-              <p className="text-xs text-blue-700 truncate">{activeCourse.name}</p>
-            </div>
-          </div>
-        ) : null}
-      </DragOverlay>
-    </DndContext>
   );
 }
 

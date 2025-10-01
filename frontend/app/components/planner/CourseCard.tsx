@@ -3,9 +3,7 @@
 
 import { PlannedCourse } from '@/types/planner';
 import { useSchedule } from '@/contexts/ScheduleContext';
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, X, AlertCircle, CheckCircle } from 'lucide-react';
+import { X, AlertCircle, CheckCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { findCourseRequirementMatches } from '@/lib/requirementTracking';
 
@@ -20,40 +18,13 @@ export function CourseCard({ course, semesterId }: CourseCardProps) {
   const requirementMatches = findCourseRequirementMatches(course.course_id, selectedPrograms);
   const hasRequirementMatch = requirementMatches.length > 0;
 
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
-    id: course.course_id,
-    data: { type: 'course', course, semesterId },
-  });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
-
   return (
     <div
-      ref={setNodeRef}
-      style={style}
       className={cn(
         'bg-gray-50 p-3 rounded border flex items-center gap-2 group',
-        isDragging && 'opacity-50',
         course.prereqsMet === false && 'border-red-300 bg-red-50'
       )}
     >
-      <div
-        {...attributes}
-        {...listeners}
-        className="cursor-grab active:cursor-grabbing text-gray-400 hover:text-gray-700"
-      >
-        <GripVertical className="w-4 h-4" />
-      </div>
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">

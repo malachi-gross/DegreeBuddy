@@ -5,8 +5,6 @@ import { Semester } from '@/types/planner';
 import { useSchedule } from '@/contexts/ScheduleContext';
 import { Calendar, Trash2, AlertCircle } from 'lucide-react';
 import { CourseCard } from './CourseCard';
-import { useDroppable } from '@dnd-kit/core';
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { cn } from '@/lib/utils';
 
 interface SemesterCardProps {
@@ -41,20 +39,11 @@ export function SemesterCard({ semester }: SemesterCardProps) {
     return true;
   };
 
-  const { setNodeRef, isOver } = useDroppable({
-    id: semester.id,
-    data: { type: 'semester', semester },
-  });
-
   const creditWarning = totalCredits > 18 || (totalCredits > 0 && totalCredits < 12);
 
   return (
     <div
-      ref={setNodeRef}
-      className={cn(
-        'bg-white rounded-lg shadow-sm border p-4 min-h-[300px] transition-colors',
-        isOver && 'border-blue-500 bg-blue-50'
-      )}
+      className="bg-white rounded-lg shadow-sm border p-4 min-h-[300px] transition-colors"
     >
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center">
@@ -93,25 +82,20 @@ export function SemesterCard({ semester }: SemesterCardProps) {
         </div>
       </div>
 
-      <SortableContext
-        items={semester.courses.map(c => c.course_id)}
-        strategy={verticalListSortingStrategy}
-      >
-        <div className="space-y-2 min-h-[200px]">
-          {semester.courses.map((course) => (
-            <CourseCard
-              key={course.course_id}
-              course={course}
-              semesterId={semester.id}
-            />
-          ))}
-          {semester.courses.length === 0 && (
-            <div className="text-center py-8 text-gray-400">
-              Drag courses here
-            </div>
-          )}
-        </div>
-      </SortableContext>
+      <div className="space-y-2 min-h-[200px]">
+        {semester.courses.map((course) => (
+          <CourseCard
+            key={course.course_id}
+            course={course}
+            semesterId={semester.id}
+          />
+        ))}
+        {semester.courses.length === 0 && (
+          <div className="text-center py-8 text-gray-400">
+            No courses added
+          </div>
+        )}
+      </div>
     </div>
   );
 }
