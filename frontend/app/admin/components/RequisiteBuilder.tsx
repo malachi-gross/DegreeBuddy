@@ -10,7 +10,7 @@ import {
   generateNodeId,
 } from '../../../lib/utils/requisites';
 import { adminCourseApi } from '../../../lib/admin-api';
-import { Search, Plus, Trash2, Copy, Eye, EyeOff } from 'lucide-react';
+import { Search, Plus, Trash2, Eye, EyeOff } from 'lucide-react';
 import RequisiteSimpleTree from '../../components/RequisiteSimpleTree';
 
 const formatRequisiteType = (type: string): string => {
@@ -495,18 +495,6 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
     onChange(updatedRules);
   };
 
-  const duplicateRule = (index: number) => {
-    const ruleToDuplicate = rules[index];
-    const duplicatedRule: RequisiteRule = {
-      id: generateNodeId(),
-      requisiteType: ruleToDuplicate.requisiteType,
-      expression: { ...ruleToDuplicate.expression, id: generateNodeId() }
-    };
-    const updatedRules = [...rules];
-    updatedRules.splice(index + 1, 0, duplicatedRule);
-    onChange(updatedRules);
-  };
-
   // Get all courses used across all rules to prevent duplicates
   const getAllUsedCourses = (): string[] => {
     const usedCourses: string[] = [];
@@ -526,6 +514,11 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
 
   const usedCourses = getAllUsedCourses();
 
+  // Check if each rule type already exists
+  const hasPrerequisite = rules.some(r => r.requisiteType === 'prerequisite');
+  const hasCorequisite = rules.some(r => r.requisiteType === 'corequisite');
+  const hasPreOrCorequisite = rules.some(r => r.requisiteType === 'pre_or_corequisite');
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -539,21 +532,36 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
           <button
             type="button"
             onClick={() => addRule('prerequisite')}
-            className="px-4 py-2 text-sm bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 transition-colors"
+            disabled={hasPrerequisite}
+            className={`px-4 py-2 text-sm rounded-md transition-colors ${hasPrerequisite
+                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
+              }`}
+            title={hasPrerequisite ? 'Prerequisite rule already exists' : 'Add prerequisite rule'}
           >
             + Prerequisites
           </button>
           <button
             type="button"
             onClick={() => addRule('corequisite')}
-            className="px-4 py-2 text-sm bg-green-100 text-green-700 rounded-md hover:bg-green-200 transition-colors"
+            disabled={hasCorequisite}
+            className={`px-4 py-2 text-sm rounded-md transition-colors ${hasCorequisite
+                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                : 'bg-green-100 text-green-700 hover:bg-green-200'
+              }`}
+            title={hasCorequisite ? 'Corequisite rule already exists' : 'Add corequisite rule'}
           >
             + Corequisites
           </button>
           <button
             type="button"
             onClick={() => addRule('pre_or_corequisite')}
-            className="px-4 py-2 text-sm bg-purple-100 text-purple-700 rounded-md hover:bg-purple-200 transition-colors"
+            disabled={hasPreOrCorequisite}
+            className={`px-4 py-2 text-sm rounded-md transition-colors ${hasPreOrCorequisite
+                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                : 'bg-purple-100 text-purple-700 hover:bg-purple-200'
+              }`}
+            title={hasPreOrCorequisite ? 'Pre/Corequisite rule already exists' : 'Add pre/corequisite rule'}
           >
             + Pre/Co
           </button>
@@ -582,18 +590,8 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
               <h4 className="text-lg font-medium text-gray-900">
                 {formatRequisiteType(rule.requisiteType)}
               </h4>
-              <span className="text-sm px-3 py-1 bg-gray-100 text-gray-700 rounded-full">
-                Rule {index + 1}
-              </span>
             </div>
             <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => duplicateRule(index)}
-                className="text-sm px-3 py-1 text-gray-700 hover:text-gray-800 border border-gray-300 rounded-md hover:bg-gray-50"
-              >
-                <Copy className="w-4 h-4" />
-              </button>
               <button
                 type="button"
                 onClick={() => removeRule(index)}
@@ -655,7 +653,7 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
           <h4 className="text-sm font-medium text-blue-900 mb-2">Summary</h4>
           <div className="space-y-1 text-sm text-blue-800">
-            <p>Total prerequisite rules: {rules.length}</p>
+            <p>Total requisite rules: {rules.length}</p>
             <p>Courses referenced: {usedCourses.length}</p>
           </div>
         </div>
