@@ -157,20 +157,24 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
 
               {/* Summer Session Dropdown */}
               {showSummerDropdown && (
-                <div className="absolute top-full left-0 right-0 mt-2 bg-white border rounded-lg shadow-lg z-30 max-h-60 overflow-y-auto">
-                  {availableSummerSessions.map((session) => (
-                    <button
-                      key={`${session.year}-${session.term}`}
-                      onClick={() => {
-                        addSummerSemester(session.year, session.term);
-                        setShowSummerDropdown(false);
-                      }}
-                      className="w-full px-4 py-3 text-left hover:bg-orange-50 transition-colors border-b last:border-b-0 flex items-center gap-2"
-                    >
-                      <Plus className="w-4 h-4 text-orange-600" />
-                      <span className="text-sm">{session.label}</span>
-                    </button>
-                  ))}
+                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3">
+                  <div className="bg-white border-2 border-orange-400 rounded-lg shadow-2xl z-40 w-64 max-h-48 overflow-y-auto relative">
+                    {availableSummerSessions.map((session) => (
+                      <button
+                        key={`${session.year}-${session.term}`}
+                        onClick={() => {
+                          addSummerSemester(session.year, session.term);
+                          setShowSummerDropdown(false);
+                        }}
+                        className="w-full px-4 py-2.5 text-left hover:bg-orange-50 transition-colors flex items-center gap-2 border-b last:border-b-0"
+                      >
+                        <Plus className="w-4 h-4 text-orange-600" />
+                        <span className="text-sm font-medium text-gray-900">{session.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {/* Arrow indicator */}
+                  <div className="absolute left-1/2 -translate-x-1/2 -bottom-2 w-0 h-0 border-l-8 border-r-8 border-t-8 border-l-transparent border-r-transparent border-t-orange-400"></div>
                 </div>
               )}
             </div>
