@@ -1,10 +1,9 @@
 // app/components/planner/CompactSemesterCard.tsx
 'use client';
 
-import { useState } from 'react';
 import { Semester } from '@/types/planner';
 import { useSchedule } from '@/contexts/ScheduleContext';
-import { Calendar, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
+import { Calendar, Plus, Trash2 } from 'lucide-react';
 import { CourseCard } from './CourseCard';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -17,7 +16,6 @@ interface CompactSemesterCardProps {
 }
 
 export function CompactSemesterCard({ semester, onAddCourse, isLast = false }: CompactSemesterCardProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
   const { removeSemester, getTotalCredits, schedule } = useSchedule();
   const totalCredits = getTotalCredits(semester.id);
 
@@ -58,18 +56,17 @@ export function CompactSemesterCard({ semester, onAddCourse, isLast = false }: C
       ref={setNodeRef}
       className={cn(
         'flex-shrink-0 bg-white rounded-lg shadow-sm border transition-all duration-200',
-        // Desktop: Fixed widths, Mobile: Full width
-        'w-full md:w-64',
+        // Desktop: Flexible width, Mobile: Full width
+        'w-full',
         isOver && 'border-blue-500 bg-blue-50'
       )}
     >
       {/* Header */}
       <div
         className={cn(
-          'p-3 border-b bg-gray-50 rounded-t-lg cursor-pointer',
+          'p-3 border-b bg-gray-50 rounded-t-lg',
           isSummer && 'bg-orange-50 border-orange-200'
         )}
-        onClick={() => setIsExpanded(!isExpanded)}
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
@@ -111,25 +108,15 @@ export function CompactSemesterCard({ semester, onAddCourse, isLast = false }: C
                 <Trash2 className="w-3 h-3" />
               </button>
             )}
-            {isExpanded ? (
-              <ChevronUp className="w-4 h-4 text-gray-400" />
-            ) : (
-              <ChevronDown className="w-4 h-4 text-gray-400" />
-            )}
           </div>
         </div>
       </div>
 
-      {/* Course List (Collapsible) */}
-      <div
-        className={cn(
-          'transition-all duration-200 overflow-hidden',
-          isExpanded ? 'max-h-96' : 'max-h-0'
-        )}
-      >
+      {/* Course List */}
+      <div className="overflow-hidden">
         <div className="p-3 flex flex-col h-full">
           {/* Scrollable Course List */}
-          <div className="flex-1 overflow-y-auto max-h-64">
+          <div className="flex-1 overflow-y-auto max-h-48">
             <SortableContext
               items={semester.courses.map(c => c.course_id)}
               strategy={verticalListSortingStrategy}
@@ -161,19 +148,6 @@ export function CompactSemesterCard({ semester, onAddCourse, isLast = false }: C
           </button>
         </div>
       </div>
-
-      {/* Collapsed View Summary */}
-      {!isExpanded && semester.courses.length > 0 && (
-        <div className="p-3">
-          <div className="text-xs text-gray-700">
-            {semester.courses.map((course) => (
-              <div key={course.course_id} className="truncate">
-                {course.course_id}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

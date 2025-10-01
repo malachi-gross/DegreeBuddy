@@ -21,7 +21,7 @@ export function CourseCard({ course, semesterId }: CourseCardProps) {
   return (
     <div
       className={cn(
-        'bg-gray-50 p-3 rounded border flex items-center gap-2 group',
+        'bg-gray-50 p-2 rounded border flex items-center gap-2 group',
         course.prereqsMet === false && 'border-red-300 bg-red-50'
       )}
     >

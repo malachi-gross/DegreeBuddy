@@ -135,9 +135,9 @@ export function CollapsibleSidebar({
       className={cn(
         'bg-white border rounded-lg shadow-sm transition-all duration-300 flex flex-col',
         // Mobile: Full width when expanded, smaller when collapsed
-        // Desktop: Full width when expanded, smaller when collapsed, full height
+        // Desktop: Fixed width when expanded, narrow when collapsed, full height
         'w-full h-full',
-        isCollapsed ? 'xl:w-16' : 'xl:w-full'
+        isCollapsed ? 'xl:w-16' : 'xl:w-[500px]'
       )}
     >
       {/* Header */}
@@ -152,9 +152,9 @@ export function CollapsibleSidebar({
           aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {isCollapsed ? (
-            <ChevronRight className="w-4 h-4" />
-          ) : (
             <ChevronLeft className="w-4 h-4" />
+          ) : (
+            <ChevronRight className="w-4 h-4" />
           )}
         </button>
       </div>
@@ -187,7 +187,7 @@ export function CollapsibleSidebar({
       <div className="flex-1 overflow-hidden">
         {isCollapsed ? (
           // Collapsed state - show icons only
-          <div className="p-4 space-y-4">
+          <div className="p-2 space-y-2 flex flex-col items-center">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               return (
@@ -198,19 +198,14 @@ export function CollapsibleSidebar({
                     setIsCollapsed(false);
                   }}
                   className={cn(
-                    'w-full p-3 rounded-lg transition-colors relative',
+                    'p-3 rounded-lg transition-colors relative flex items-center justify-center',
                     activeTab === tab.id
                       ? 'bg-blue-100 text-blue-600'
                       : 'hover:bg-gray-100 text-gray-700'
                   )}
                   title={tab.label}
                 >
-                  <Icon className="w-5 h-5 mx-auto" />
-                  {tab.count !== null && tab.count > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-blue-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
-                      {tab.count > 9 ? '9+' : tab.count}
-                    </span>
-                  )}
+                  <Icon className="w-5 h-5" />
                 </button>
               );
             })}

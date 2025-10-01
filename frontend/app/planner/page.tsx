@@ -117,7 +117,7 @@ function PlannerContent() {
         {/* Main Layout */}
         <div className="flex flex-col xl:flex-row gap-6">
           {/* Main Timeline */}
-          <div className="order-2 xl:order-1 xl:w-[65%]">
+          <div className="flex-1 order-2 xl:order-1">
             <div className="bg-white rounded-lg border shadow-sm sticky top-6 z-0">
               {/* Timeline Header */}
               <div className="px-4 md:px-6 py-4 border-b bg-gray-50">
@@ -135,7 +135,7 @@ function PlannerContent() {
           </div>
 
           {/* Collapsible Sidebar */}
-          <div className="flex-1 order-1 xl:order-2">
+          <div className="order-1 xl:order-2 xl:w-auto">
             <div className="xl:sticky xl:top-6 h-full">
               <CollapsibleSidebar
                 selectedPrograms={selectedPrograms}
