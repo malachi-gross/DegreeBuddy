@@ -695,15 +695,25 @@ function processOrGroup(
   const completedChildren = childEvaluations.filter(child => child.isCompleted);
   const isCompleted = completedChildren.length > 0;
 
-  // Flatten all options from children into alternatives
-  const allOptions: RequirementOption[] = [];
-  childEvaluations.forEach(child => {
-    child.options.forEach(option => {
-      allOptions.push({
-        ...option,
-        isRequired: false // In OR group, individual options are not required
-      });
-    });
+  // Create options from children - keep AND groups together as single options
+  const allOptions: RequirementOption[] = childEvaluations.map(child => {
+    // If child is an AND group or has multiple options, keep it as a grouped option
+    if (child.type === 'group' || child.options.length > 1) {
+      return {
+        type: 'group',
+        id: child.name,
+        name: child.name,
+        isCompleted: child.isCompleted,
+        isRequired: false,
+        alternatives: child.options
+      };
+    } else {
+      // Single course - return it directly
+      return {
+        ...child.options[0],
+        isRequired: false
+      };
+    }
   });
 
   // Generate meaningful name from course options
@@ -770,7 +780,20 @@ function processAndGroup(
     });
   });
 
-  const meaningfulName = `Complete all ${totalRequired} requirements`;
+  // Generate meaningful name from child course names
+  const courseNames = childEvaluations
+    .map(child => {
+      // Extract course ID from child
+      if (child.type === 'simple' && child.options.length > 0) {
+        return child.options[0].id || child.name;
+      }
+      return child.name;
+    })
+    .filter(name => name && !name.startsWith('Complete'));
+
+  const meaningfulName = courseNames.length > 0
+    ? courseNames.join(' AND ')
+    : `Complete all ${totalRequired} requirements`;
 
   return {
     id: meaningfulName,
@@ -801,32 +824,29 @@ function processChooseNGroup(
   const completedCount = childEvaluations.filter(child => child.isCompleted).length;
   const isCompleted = completedCount >= selectCount;
 
-  // Flatten all options from children into alternatives
-  const allOptions: RequirementOption[] = [];
-  childEvaluations.forEach(child => {
-    child.options.forEach(option => {
-      allOptions.push({
-        ...option,
-        isRequired: false // In CHOOSE_N group, individual options are not all required
-      });
-    });
+  // Create options from children - keep AND groups together as single options
+  const allOptions: RequirementOption[] = childEvaluations.map(child => {
+    // If child is an AND group or has multiple options, keep it as a grouped option
+    if (child.type === 'group' || child.options.length > 1) {
+      return {
+        type: 'group',
+        id: child.name,
+        name: child.name,
+        isCompleted: child.isCompleted,
+        isRequired: false,
+        alternatives: child.options
+      };
+    } else {
+      // Single course - return it directly
+      return {
+        ...child.options[0],
+        isRequired: false
+      };
+    }
   });
 
-  // Generate meaningful name from course options
-  const courseNames = childEvaluations
-    .map(child => {
-      // Extract course ID from child name or options
-      if (child.type === 'simple' && child.options.length > 0) {
-        return child.options[0].id || child.name;
-      }
-      return child.name;
-    })
-    .filter(name => name && !name.startsWith('Choose') && !name.startsWith('Complete'))
-    .slice(0, 3); // Limit to first 3 for readability
-
-  const meaningfulName = courseNames.length > 0
-    ? `Choose ${selectCount} from: ${courseNames.join(', ')}`
-    : `Choose ${selectCount} of ${childEvaluations.length} options`;
+  // Simple, clean name for Choose N requirements
+  const meaningfulName = `Choose ${selectCount} from ${childEvaluations.length} options`;
 
   return {
     id: meaningfulName,
