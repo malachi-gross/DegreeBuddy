@@ -1,5 +1,62 @@
 import { Program, RequirementEvaluation, RequirementOption, RequirementCompletionStatus, LevelRequirementEvaluation } from '@/types/program';
 import { PlannedCourse } from '@/types/planner';
+import { Course } from '@/types/course';
+
+/**
+ * Helper function to check if a course satisfies a level requirement,
+ * considering "same as" equivalents.
+ *
+ * For example, if requirement is "3 MATH 500+ courses" and student took STOR 435
+ * which is same as MATH 535, then STOR 435 should count toward the requirement.
+ */
+function courseMatchesLevelRequirement(
+  courseId: string,
+  department: string,
+  minLevel: number,
+  maxLevel: number | undefined,
+  courseDetailsMap?: Map<string, Course>
+): boolean {
+  // Check if the course itself matches
+  const [courseDept, courseNumber] = courseId.split(' ');
+  const courseNum = parseInt(courseNumber);
+
+  if (courseDept === department && !isNaN(courseNum)) {
+    if (courseNum >= minLevel && (!maxLevel || courseNum <= maxLevel)) {
+      return true;
+    }
+  }
+
+  // Check if the course has a "same as" equivalent that matches
+  if (courseDetailsMap) {
+    const courseDetails = courseDetailsMap.get(courseId);
+    if (courseDetails?.same_as_course_id) {
+      const [sameAsDept, sameAsNumber] = courseDetails.same_as_course_id.split(' ');
+      const sameAsNum = parseInt(sameAsNumber);
+
+      if (sameAsDept === department && !isNaN(sameAsNum)) {
+        if (sameAsNum >= minLevel && (!maxLevel || sameAsNum <= maxLevel)) {
+          return true;
+        }
+      }
+    }
+
+    // Also check if any course that lists this course as "same as" matches
+    for (const [otherCourseId, otherCourse] of courseDetailsMap.entries()) {
+      if (otherCourse.same_as_course_id === courseId) {
+        const [otherDept, otherNumber] = otherCourseId.split(' ');
+        const otherNum = parseInt(otherNumber);
+
+        if (otherDept === department && !isNaN(otherNum)) {
+          if (otherNum >= minLevel && (!maxLevel || otherNum <= maxLevel)) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+
+  return false;
+}
 
 export interface RequirementProgress {
   id: string;
@@ -484,7 +541,8 @@ function extractCourseIdsFromAnyFormat(expression: any): string[] {
 export function evaluateRequirementTree(
   expression: any,
   completedCourses: string[],
-  plannedCourses: PlannedCourse[] = []
+  plannedCourses: PlannedCourse[] = [],
+  courseDetailsMap?: Map<string, Course>
 ): RequirementEvaluation {
   const allCoursesInPlan = [...completedCourses, ...plannedCourses.map(c => c.course_id)];
 
@@ -492,7 +550,7 @@ export function evaluateRequirementTree(
     return createEmptyRequirementEvaluation('unknown', 'Unknown Requirement');
   }
 
-  const evaluation = processRequirementNode(expression, completedCourses, allCoursesInPlan);
+  const evaluation = processRequirementNode(expression, completedCourses, allCoursesInPlan, courseDetailsMap);
 
   return evaluation;
 }
@@ -500,7 +558,8 @@ export function evaluateRequirementTree(
 function processRequirementNode(
   node: any,
   completedCourses: string[],
-  allPlannedCourses: string[]
+  allPlannedCourses: string[],
+  courseDetailsMap?: Map<string, Course>
 ): RequirementEvaluation {
   if (!node) {
     return createEmptyRequirementEvaluation('empty', 'Empty Requirement');
@@ -508,22 +567,22 @@ function processRequirementNode(
 
   switch (node.type) {
     case 'course':
-      return processCourseRequirement(node, completedCourses);
+      return processCourseRequirement(node, completedCourses, courseDetailsMap);
 
     case 'group':
-      return processGroupRequirement(node, completedCourses, allPlannedCourses);
+      return processGroupRequirement(node, completedCourses, allPlannedCourses, courseDetailsMap);
 
     case 'level':
-      return processLevelRequirement(node, completedCourses, allPlannedCourses);
+      return processLevelRequirement(node, completedCourses, allPlannedCourses, courseDetailsMap);
 
     default:
       // Try to infer the type
       if (node.course) {
-        return processCourseRequirement(node, completedCourses);
+        return processCourseRequirement(node, completedCourses, courseDetailsMap);
       } else if (node.children) {
-        return processGroupRequirement(node, completedCourses, allPlannedCourses);
+        return processGroupRequirement(node, completedCourses, allPlannedCourses, courseDetailsMap);
       } else if (node.minLevel || node.department) {
-        return processLevelRequirement(node, completedCourses, allPlannedCourses);
+        return processLevelRequirement(node, completedCourses, allPlannedCourses, courseDetailsMap);
       }
 
       return createEmptyRequirementEvaluation(node.id || 'unknown', 'Unknown Requirement Type');
@@ -532,7 +591,8 @@ function processRequirementNode(
 
 function processCourseRequirement(
   node: any,
-  completedCourses: string[]
+  completedCourses: string[],
+  courseDetailsMap?: Map<string, Course>
 ): RequirementEvaluation {
   const course = node.course || node;
   const courseId = course.id || course.course_id || course.courseId;
@@ -542,7 +602,28 @@ function processCourseRequirement(
     return createEmptyRequirementEvaluation('invalid-course', 'Invalid Course');
   }
 
-  const isCompleted = completedCourses.includes(courseId);
+  // Check if the course is completed directly OR if a "same as" equivalent is completed
+  let isCompleted = completedCourses.includes(courseId);
+
+  if (!isCompleted && courseDetailsMap) {
+    // Check if any completed course is "same as" this course
+    for (const completedCourseId of completedCourses) {
+      const completedCourseDetails = courseDetailsMap.get(completedCourseId);
+
+      // If the completed course is same as the required course
+      if (completedCourseDetails?.same_as_course_id === courseId) {
+        isCompleted = true;
+        break;
+      }
+
+      // If the required course is same as the completed course
+      const requiredCourseDetails = courseDetailsMap.get(courseId);
+      if (requiredCourseDetails?.same_as_course_id === completedCourseId) {
+        isCompleted = true;
+        break;
+      }
+    }
+  }
 
   return {
     id: courseName || courseId,
@@ -574,7 +655,8 @@ function processCourseRequirement(
 function processGroupRequirement(
   node: any,
   completedCourses: string[],
-  allPlannedCourses: string[]
+  allPlannedCourses: string[],
+  courseDetailsMap?: Map<string, Course>
 ): RequirementEvaluation {
   const operator = node.operator || 'AND';
   const children = node.children || [];
@@ -584,7 +666,7 @@ function processGroupRequirement(
   }
 
   const childEvaluations = children.map((child: any) =>
-    processRequirementNode(child, completedCourses, allPlannedCourses)
+    processRequirementNode(child, completedCourses, allPlannedCourses, courseDetailsMap)
   );
 
   switch (operator) {
@@ -776,7 +858,8 @@ function processChooseNGroup(
 function processLevelRequirement(
   node: any,
   completedCourses: string[],
-  allPlannedCourses: string[]
+  allPlannedCourses: string[],
+  courseDetailsMap?: Map<string, Course>
 ): RequirementEvaluation {
   const department = node.department || '';
   const minLevel = node.minLevel || 100;
@@ -786,19 +869,10 @@ function processLevelRequirement(
   const excludeCourses = node.excludeCourses || [];
 
   // Find courses that match the level requirement
+  // Note: For "same as" courses, we check if either the course itself OR its equivalent satisfies the requirement
   const matchingCourses = allPlannedCourses.filter(courseId => {
     if (excludeCourses.includes(courseId)) return false;
-
-    const [courseDept, courseNumber] = courseId.split(' ');
-    if (courseDept !== department) return false;
-
-    const courseNum = parseInt(courseNumber);
-    if (isNaN(courseNum)) return false;
-
-    if (courseNum < minLevel) return false;
-    if (maxLevel && courseNum > maxLevel) return false;
-
-    return true;
+    return courseMatchesLevelRequirement(courseId, department, minLevel, maxLevel, courseDetailsMap);
   });
 
   const completedMatchingCourses = matchingCourses.filter(courseId =>
@@ -876,7 +950,8 @@ function generateUniqueId(): string {
 export function calculateEnhancedRequirementProgress(
   programs: Program[],
   completedCourses: string[],
-  plannedCourses: PlannedCourse[] = []
+  plannedCourses: PlannedCourse[] = [],
+  courseDetailsMap?: Map<string, Course>
 ): RequirementProgress[] {
   const progress: RequirementProgress[] = [];
 
@@ -890,7 +965,8 @@ export function calculateEnhancedRequirementProgress(
         const evaluation = evaluateRequirementTree(
           requirement.expression,
           completedCourses,
-          plannedCourses
+          plannedCourses,
+          courseDetailsMap
         );
 
         // Override name if requirement has a custom name

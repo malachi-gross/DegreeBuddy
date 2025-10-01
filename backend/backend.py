@@ -56,6 +56,7 @@ class CourseCreate(BaseModel):
     grading_status: str = "Letter Grade"
     gen_ed_fulfillments: List[str] = []
     requisites: Optional[List[Dict[str, Any]]] = None  # New requisite rules structure
+    same_as_course_id: Optional[str] = None  # For courses that are identical to another course
 
 class CourseUpdate(BaseModel):
     name: Optional[str] = None
@@ -64,6 +65,7 @@ class CourseUpdate(BaseModel):
     grading_status: Optional[str] = None
     gen_ed_fulfillments: Optional[List[str]] = None
     requisites: Optional[List[Dict[str, Any]]] = None  # New requisite rules structure
+    same_as_course_id: Optional[str] = None  # For courses that are identical to another course
     is_active: Optional[bool] = None
 
 class PrerequisiteGroup(BaseModel):
@@ -386,18 +388,20 @@ def get_course(course_id: str):
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("""
                 SELECT c.*, d.code as department_code,
+                       same_as.course_id as same_as_course_id,
                        COALESCE(
                            ARRAY_AGG(gec.category_code) FILTER (WHERE gec.category_code IS NOT NULL),
                            ARRAY[]::text[]
                        ) as gen_ed_fulfillments
                 FROM courses c
                 JOIN departments d ON c.department_id = d.id
+                LEFT JOIN courses same_as ON c.same_as_course_id = same_as.id
                 LEFT JOIN course_gen_ed_fulfillments cgef ON c.id = cgef.course_id
                 LEFT JOIN gen_ed_categories gec ON cgef.gen_ed_category_id = gec.id
                 WHERE c.course_id = %s
-                GROUP BY c.id, d.code
+                GROUP BY c.id, d.code, same_as.course_id
             """, (course_id,))
-            
+
             course = cur.fetchone()
             if not course:
                 raise HTTPException(status_code=404, detail="Course not found")
@@ -808,9 +812,17 @@ def create_course(course: CourseCreate):
                     import json
                     requisites_json = json.dumps({"rules": course.requisites})
 
+                # Handle same_as_course_id - convert course_id string to database ID
+                same_as_id = None
+                if course.same_as_course_id:
+                    cur.execute("SELECT id FROM courses WHERE course_id = %s", (course.same_as_course_id,))
+                    same_as_course = cur.fetchone()
+                    if same_as_course:
+                        same_as_id = same_as_course['id']
+
                 cur.execute("""
-                    INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status, requisites)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status, requisites, same_as_course_id)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING *
                 """, (
                     dept['id'],
@@ -820,7 +832,8 @@ def create_course(course: CourseCreate):
                     course.description,
                     course.credits,
                     course.grading_status,
-                    requisites_json
+                    requisites_json,
+                    same_as_id
                 ))
 
                 new_course = cur.fetchone()
@@ -920,12 +933,14 @@ def get_all_courses(
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             query = """
                 SELECT c.*, d.code as department_code,
+                       same_as.course_id as same_as_course_id,
                        COALESCE(
                            ARRAY_AGG(gec.category_code) FILTER (WHERE gec.category_code IS NOT NULL),
                            ARRAY[]::text[]
                        ) as gen_ed_fulfillments
                 FROM courses c
                 JOIN departments d ON c.department_id = d.id
+                LEFT JOIN courses same_as ON c.same_as_course_id = same_as.id
                 LEFT JOIN course_gen_ed_fulfillments cgef ON c.id = cgef.course_id
                 LEFT JOIN gen_ed_categories gec ON cgef.gen_ed_category_id = gec.id
                 WHERE 1=1
@@ -940,7 +955,7 @@ def get_all_courses(
                 query += " AND c.is_active = %s"
                 params.append(is_active)
 
-            query += """ GROUP BY c.id, d.code
+            query += """ GROUP BY c.id, d.code, same_as.course_id
                         ORDER BY d.code, c.course_number"""
 
             if limit is not None:
@@ -972,16 +987,18 @@ def get_course_for_admin(course_id: str):
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("""
                 SELECT c.*, d.code as department_code,
+                       same_as.course_id as same_as_course_id,
                        COALESCE(
                            ARRAY_AGG(gec.category_code) FILTER (WHERE gec.category_code IS NOT NULL),
                            ARRAY[]::text[]
                        ) as gen_ed_fulfillments
                 FROM courses c
                 JOIN departments d ON c.department_id = d.id
+                LEFT JOIN courses same_as ON c.same_as_course_id = same_as.id
                 LEFT JOIN course_gen_ed_fulfillments cgef ON c.id = cgef.course_id
                 LEFT JOIN gen_ed_categories gec ON cgef.gen_ed_category_id = gec.id
                 WHERE c.course_id = %s
-                GROUP BY c.id, d.code
+                GROUP BY c.id, d.code, same_as.course_id
             """, (course_id,))
 
             course = cur.fetchone()
@@ -1066,6 +1083,16 @@ def update_course(course_id: str, course_update: CourseUpdate):
                     requisites_json = json.dumps({"rules": value}) if value else None
                     update_fields.append("requisites = %s")
                     params.append(requisites_json)
+                elif field == 'same_as_course_id':
+                    # Handle same_as_course_id - convert course_id string to database ID
+                    same_as_id = None
+                    if value:
+                        cur.execute("SELECT id FROM courses WHERE course_id = %s", (value,))
+                        same_as_course = cur.fetchone()
+                        if same_as_course:
+                            same_as_id = same_as_course['id']
+                    update_fields.append("same_as_course_id = %s")
+                    params.append(same_as_id)
                 elif field != 'gen_ed_fulfillments':
                     update_fields.append(f"{field} = %s")
                     params.append(value)

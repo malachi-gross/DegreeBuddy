@@ -63,6 +63,7 @@ export interface AdminCourse {
   genEdFulfillments: GenEdFulfillment[];
   requisites: RequisiteRule[];
   isActive: boolean;
+  sameAsCourseId?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -76,6 +77,7 @@ export interface CourseFormData {
   gradingStatus: 'Letter Grade' | 'Pass/Fail';
   genEdFulfillments: GenEdFulfillment[];
   requisites: RequisiteRule[];
+  sameAsCourseId?: string;
 }
 
 // Program Management

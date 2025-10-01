@@ -113,10 +113,20 @@ export async function validateCoursePrerequisites(
     };
   }
 
+  // Get all courses from all semesters for the courseDetailsMap
+  const allCourseIds = new Set<string>();
+  semesters.forEach(sem => {
+    sem.courses.forEach(c => allCourseIds.add(c.course_id));
+  });
+  transferCredits.forEach(c => allCourseIds.add(c.course_id));
+
+  // Fetch all course details to build the map (for same_as_course_id resolution)
+  const courseDetailsMap = await courseCache.getMultipleCourses(Array.from(allCourseIds));
+
   // Import validation function dynamically to avoid circular dependencies
   const { validatePrerequisites } = await import('./prerequisiteValidation');
 
-  const validation = validatePrerequisites(courseId, semesterId, semesters, course, transferCredits);
+  const validation = validatePrerequisites(courseId, semesterId, semesters, course, transferCredits, courseDetailsMap);
 
   return {
     isValid: validation.isValid,

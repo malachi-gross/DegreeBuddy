@@ -11,6 +11,8 @@ import { RequirementProgress as RequirementProgressType, calculateEnhancedRequir
 import { useSchedule } from '@/contexts/ScheduleContext';
 import { GenEdProgress as GenEdProgressType } from '@/types/gen-ed';
 import { cn } from '@/lib/utils';
+import { useQuery } from '@tanstack/react-query';
+import { courseCache } from '@/lib/courseCache';
 
 interface CollapsibleSidebarProps {
   selectedPrograms: Program[];
@@ -57,10 +59,26 @@ export function CollapsibleSidebar({
   // Calculate enhanced requirement progress that considers planned courses
   const completedCourses = getCompletedCourses();
   const allPlannedCourses = schedule.semesters.flatMap(sem => sem.courses);
+
+  // Fetch course details for all courses in the schedule
+  const allCourseIds = Array.from(new Set([
+    ...completedCourses,
+    ...allPlannedCourses.map(c => c.course_id)
+  ]));
+
+  const { data: courseDetailsMap } = useQuery({
+    queryKey: ['course-details-map', allCourseIds],
+    queryFn: async () => {
+      return await courseCache.getMultipleCourses(allCourseIds);
+    },
+    enabled: allCourseIds.length > 0,
+  });
+
   const enhancedRequirementProgress = calculateEnhancedRequirementProgress(
     selectedPrograms,
     completedCourses,
-    allPlannedCourses
+    allPlannedCourses,
+    courseDetailsMap
   );
   // Initialize with defaults first to avoid hydration issues
   const [isCollapsed, setIsCollapsed] = useState(false);

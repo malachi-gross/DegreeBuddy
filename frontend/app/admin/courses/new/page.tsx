@@ -40,6 +40,9 @@ export default function NewCoursePage() {
   const [autofillData, setAutofillData] = useState<AutofillData | null>(null);
   const [showAutofillModal, setShowAutofillModal] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [createSameAsCourse, setCreateSameAsCourse] = useState(false);
+  const [sameAsDepartment, setSameAsDepartment] = useState('');
+  const [sameAsCourseNumber, setSameAsCourseNumber] = useState('');
 
   const {
     register,
@@ -59,6 +62,7 @@ export default function NewCoursePage() {
       gradingStatus: 'Letter Grade',
       genEdFulfillments: [],
       requisites: [],
+      sameAsCourseId: undefined,
     },
     mode: 'onChange'
   });
@@ -99,10 +103,68 @@ export default function NewCoursePage() {
         return;
       }
 
-      // Call the API to create the course
-      await adminCourseApi.create(data);
+      // If creating a "same as" course, create both courses
+      if (createSameAsCourse && sameAsDepartment && sameAsCourseNumber) {
+        const primaryCourseId = `${data.department} ${data.courseNumber}`;
+        const sameAsCourseId = `${sameAsDepartment} ${sameAsCourseNumber}`;
 
-      console.log('Course created successfully:', data);
+        // Create the primary course first
+        await adminCourseApi.create(data);
+        console.log('Primary course created successfully:', data);
+
+        // Check if the identical course already exists
+        let sameAsCourseExists = false;
+        try {
+          await adminCourseApi.getById(sameAsCourseId);
+          sameAsCourseExists = true;
+          console.log('Same as course already exists:', sameAsCourseId);
+        } catch (error) {
+          console.log('Same as course does not exist, will create it');
+        }
+
+        if (sameAsCourseExists) {
+          // Update the existing course to match
+          await adminCourseApi.update(sameAsCourseId, {
+            department: sameAsDepartment,
+            courseNumber: sameAsCourseNumber,
+            courseName: data.courseName,
+            courseDescription: data.courseDescription,
+            credits: data.credits,
+            gradingStatus: data.gradingStatus,
+            genEdFulfillments: data.genEdFulfillments,
+            requisites: data.requisites,
+            sameAsCourseId: primaryCourseId,
+          });
+          console.log('Existing same as course updated to match');
+        } else {
+          // Create the "same as" course with reference to primary
+          const sameAsCourseData: CourseFormData = {
+            department: sameAsDepartment,
+            courseNumber: sameAsCourseNumber,
+            courseName: data.courseName,
+            courseDescription: data.courseDescription,
+            credits: data.credits,
+            gradingStatus: data.gradingStatus,
+            genEdFulfillments: data.genEdFulfillments,
+            requisites: data.requisites,
+            sameAsCourseId: primaryCourseId,
+          };
+
+          await adminCourseApi.create(sameAsCourseData);
+          console.log('Same as course created successfully:', sameAsCourseData);
+        }
+
+        // Now update the primary course to point back to the same as course
+        await adminCourseApi.update(primaryCourseId, {
+          ...data,
+          sameAsCourseId: sameAsCourseId,
+        });
+        console.log('Primary course updated with same as reference');
+      } else {
+        // Call the API to create the course
+        await adminCourseApi.create(data);
+        console.log('Course created successfully:', data);
+      }
 
       // Invalidate course-related queries to refresh the dashboard
       queryClient.invalidateQueries({ queryKey: ['admin-courses'] });
@@ -356,6 +418,72 @@ export default function NewCoursePage() {
                   )}
                 </div>
               </div>
+            </div>
+
+            {/* Same As Course */}
+            <div className="bg-white shadow rounded-lg p-6">
+              <h2 className="text-lg font-medium text-gray-900 mb-4">Same As Course (Optional)</h2>
+              <p className="text-sm text-gray-600 mb-4">
+                If this course is identical to another course, you can create both at once.
+                They will share the same description, requisites, and gen ed fulfillments.
+              </p>
+
+              <div className="flex items-center mb-4">
+                <input
+                  type="checkbox"
+                  id="createSameAsCourse"
+                  checked={createSameAsCourse}
+                  onChange={(e) => setCreateSameAsCourse(e.target.checked)}
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                />
+                <label htmlFor="createSameAsCourse" className="ml-2 text-sm font-medium text-gray-700">
+                  Create identical course with different course code
+                </label>
+              </div>
+
+              {createSameAsCourse && (
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 mt-4 p-4 bg-blue-50 rounded-lg">
+                  <div>
+                    <label htmlFor="sameAsDepartment" className="block text-sm font-medium text-gray-700">
+                      Same As Department *
+                    </label>
+                    <input
+                      type="text"
+                      id="sameAsDepartment"
+                      value={sameAsDepartment}
+                      onChange={(e) => setSameAsDepartment(e.target.value.toUpperCase())}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
+                      placeholder="e.g., MATH, STOR"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="sameAsCourseNumber" className="block text-sm font-medium text-gray-700">
+                      Same As Course Number *
+                    </label>
+                    <input
+                      type="text"
+                      id="sameAsCourseNumber"
+                      value={sameAsCourseNumber}
+                      onChange={(e) => setSameAsCourseNumber(e.target.value)}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
+                      placeholder="e.g., 535"
+                    />
+                  </div>
+
+                  {sameAsDepartment && sameAsCourseNumber && (
+                    <div className="sm:col-span-2 bg-white p-3 rounded border border-blue-200">
+                      <p className="text-sm text-gray-700">
+                        <strong>Will create:</strong> {formData.department} {formData.courseNumber} and {sameAsDepartment} {sameAsCourseNumber}
+                        <br />
+                        <span className="text-xs text-gray-500 mt-1 block">
+                          Both courses will be identical and satisfy each other's prerequisites.
+                        </span>
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* General Education Fulfillments */}

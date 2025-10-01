@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import type { CourseFormData } from '../../../../../types/admin';
 import { COMMON_CREDIT_VALUES } from '../../../../../lib/constants/admin';
 import { courseFormSchema } from '../../../../../lib/validation/course';
@@ -41,6 +42,9 @@ export default function EditCoursePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [autofillData, setAutofillData] = useState<AutofillData | null>(null);
   const [showAutofillModal, setShowAutofillModal] = useState(false);
+  const [addSameAsCourse, setAddSameAsCourse] = useState(false);
+  const [sameAsDepartment, setSameAsDepartment] = useState('');
+  const [sameAsCourseNumber, setSameAsCourseNumber] = useState('');
 
   // Fetch existing course data
   const { data: course, isLoading, error } = useQuery({
@@ -106,7 +110,75 @@ export default function EditCoursePage() {
   const onSubmit = async (data: CourseFormData) => {
     setIsSubmitting(true);
     try {
-      await adminCourseApi.update(courseId, data);
+      // If adding a same as course
+      if (addSameAsCourse && sameAsDepartment && sameAsCourseNumber) {
+        const sameAsCourseId = `${sameAsDepartment} ${sameAsCourseNumber}`;
+
+        // Check if the identical course already exists
+        let sameAsCourseExists = false;
+        try {
+          await adminCourseApi.getById(sameAsCourseId);
+          sameAsCourseExists = true;
+          console.log('Same as course already exists:', sameAsCourseId);
+        } catch (error) {
+          console.log('Same as course does not exist, will create it');
+        }
+
+        if (sameAsCourseExists) {
+          // Update the existing course to match
+          await adminCourseApi.update(sameAsCourseId, {
+            department: sameAsDepartment,
+            courseNumber: sameAsCourseNumber,
+            courseName: data.courseName,
+            courseDescription: data.courseDescription,
+            credits: data.credits,
+            gradingStatus: data.gradingStatus,
+            genEdFulfillments: data.genEdFulfillments,
+            requisites: data.requisites,
+            sameAsCourseId: courseId,
+          });
+          console.log('Existing same as course updated to match');
+        } else {
+          // Create the "same as" course
+          const sameAsCourseData: CourseFormData = {
+            department: sameAsDepartment,
+            courseNumber: sameAsCourseNumber,
+            courseName: data.courseName,
+            courseDescription: data.courseDescription,
+            credits: data.credits,
+            gradingStatus: data.gradingStatus,
+            genEdFulfillments: data.genEdFulfillments,
+            requisites: data.requisites,
+            sameAsCourseId: courseId,
+          };
+
+          await adminCourseApi.create(sameAsCourseData);
+          console.log('Same as course created successfully:', sameAsCourseData);
+        }
+
+        // Update the current course with the same as reference
+        await adminCourseApi.update(courseId, {
+          ...data,
+          sameAsCourseId: sameAsCourseId,
+        });
+      } else {
+        // Update the current course
+        await adminCourseApi.update(courseId, data);
+
+        // If this course has a "same as" course, update that one too
+        if (course?.sameAsCourseId) {
+          // Extract just the department and course number from the same as course
+          const [sameAsDept, sameAsNum] = course.sameAsCourseId.split(' ');
+
+          // Update the same as course with the same data but keeping its own dept/number
+          await adminCourseApi.update(course.sameAsCourseId, {
+            ...data,
+            department: sameAsDept,
+            courseNumber: sameAsNum,
+          });
+        }
+      }
+
       router.push('/admin/courses');
     } catch (error) {
       console.error('Failed to update course:', error);
@@ -281,6 +353,29 @@ export default function EditCoursePage() {
         </div>
       </div>
 
+      {/* Same As Course Warning */}
+      {course?.sameAsCourseId && (
+        <div className="mb-6 p-4 bg-purple-50 border border-purple-200 rounded-lg">
+          <div className="flex items-start">
+            <AlertCircle className="h-5 w-5 text-purple-600 mt-0.5 mr-3 flex-shrink-0" />
+            <div>
+              <h3 className="text-sm font-semibold text-purple-900">Identical Course Link</h3>
+              <p className="text-sm text-purple-800 mt-1">
+                This course is identical to{' '}
+                <Link
+                  href={`/admin/courses/${encodeURIComponent(course.sameAsCourseId)}/view`}
+                  className="font-semibold underline hover:text-purple-900"
+                >
+                  {course.sameAsCourseId}
+                </Link>
+                . Any changes you make here will automatically be applied to {course.sameAsCourseId} as well,
+                except for the department and course number.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className={`grid grid-cols-1 gap-8 ${isPreviewMode ? 'lg:grid-cols-5' : 'lg:grid-cols-3'}`}>
         {/* Form */}
         <div className={`${isPreviewMode ? 'lg:col-span-3' : 'lg:col-span-3'}`}>
@@ -404,6 +499,74 @@ export default function EditCoursePage() {
                 </div>
               </div>
             </div>
+
+            {/* Add Identical Course Section (only show if no same as course exists) */}
+            {!course?.sameAsCourseId && (
+              <div className="bg-white shadow rounded-lg p-6">
+                <h2 className="text-lg font-medium text-gray-900 mb-4">Link Identical Course (Optional)</h2>
+                <p className="text-sm text-gray-600 mb-4">
+                  If this course is identical to another course (e.g., STOR 435 = MATH 535), you can link them here.
+                  If the other course already exists, it will be updated to match. If it doesn't exist, it will be created.
+                </p>
+
+                <div className="flex items-center mb-4">
+                  <input
+                    type="checkbox"
+                    id="addSameAsCourse"
+                    checked={addSameAsCourse}
+                    onChange={(e) => setAddSameAsCourse(e.target.checked)}
+                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                  />
+                  <label htmlFor="addSameAsCourse" className="ml-2 text-sm font-medium text-gray-700">
+                    Link to identical course
+                  </label>
+                </div>
+
+                {addSameAsCourse && (
+                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 mt-4 p-4 bg-blue-50 rounded-lg">
+                    <div>
+                      <label htmlFor="sameAsDepartment" className="block text-sm font-medium text-gray-700">
+                        Identical Course Department *
+                      </label>
+                      <input
+                        type="text"
+                        id="sameAsDepartment"
+                        value={sameAsDepartment}
+                        onChange={(e) => setSameAsDepartment(e.target.value.toUpperCase())}
+                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
+                        placeholder="e.g., MATH, STOR"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="sameAsCourseNumber" className="block text-sm font-medium text-gray-700">
+                        Identical Course Number *
+                      </label>
+                      <input
+                        type="text"
+                        id="sameAsCourseNumber"
+                        value={sameAsCourseNumber}
+                        onChange={(e) => setSameAsCourseNumber(e.target.value)}
+                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
+                        placeholder="e.g., 535"
+                      />
+                    </div>
+
+                    {sameAsDepartment && sameAsCourseNumber && (
+                      <div className="sm:col-span-2 bg-white p-3 rounded border border-blue-200">
+                        <p className="text-sm text-gray-700">
+                          <strong>Will link:</strong> {course?.department} {course?.courseNumber} ↔ {sameAsDepartment} {sameAsCourseNumber}
+                          <br />
+                          <span className="text-xs text-gray-500 mt-1 block">
+                            Both courses will be identical and changes to one will apply to the other.
+                          </span>
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* General Education Requirements */}
             <div className="bg-white rounded-lg shadow-sm border p-6">

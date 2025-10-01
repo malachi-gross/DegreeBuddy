@@ -88,6 +88,7 @@ export const adminCourseApi = {
         genEdFulfillments: course.gen_ed_fulfillments || [],
         requisites: course.requisites || [],
         isActive: course.is_active,
+        sameAsCourseId: course.same_as_course_id,
         createdAt: course.created_at,
         updatedAt: course.updated_at,
       }));
@@ -111,6 +112,7 @@ export const adminCourseApi = {
         genEdFulfillments: data.gen_ed_fulfillments || [],
         requisites: data.requisites || [],
         isActive: data.is_active,
+        sameAsCourseId: data.same_as_course_id,
         createdAt: data.created_at,
         updatedAt: data.updated_at,
       };
@@ -131,6 +133,7 @@ export const adminCourseApi = {
         grading_status: courseData.gradingStatus,
         gen_ed_fulfillments: courseData.genEdFulfillments,
         requisites: courseData.requisites || null,
+        same_as_course_id: courseData.sameAsCourseId || null,
       };
 
       const { data } = await adminApi.post('/api/admin/courses', backendData);
@@ -151,6 +154,7 @@ export const adminCourseApi = {
       if (updates.gradingStatus !== undefined) backendUpdates.grading_status = updates.gradingStatus;
       if (updates.genEdFulfillments !== undefined) backendUpdates.gen_ed_fulfillments = updates.genEdFulfillments;
       if (updates.requisites !== undefined) backendUpdates.requisites = updates.requisites || null;
+      if (updates.sameAsCourseId !== undefined) backendUpdates.same_as_course_id = updates.sameAsCourseId || null;
 
       const { data } = await adminApi.put(`/api/admin/courses/${encodeURIComponent(courseId)}`, backendUpdates);
       return data;

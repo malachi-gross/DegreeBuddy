@@ -27,12 +27,41 @@ export interface CourseWithRequisites extends Course {
   };
 }
 
+/**
+ * Expands a list of course IDs to include their "same as" equivalents.
+ * For example, if STOR 435 is same as MATH 535, then having STOR 435
+ * will also count as having MATH 535.
+ */
+function expandCoursesWithSameAs(
+  courseIds: string[],
+  courseDetailsMap: Map<string, CourseWithRequisites>
+): string[] {
+  const expanded = new Set<string>(courseIds);
+
+  for (const courseId of courseIds) {
+    const courseDetails = courseDetailsMap.get(courseId);
+    if (courseDetails?.same_as_course_id) {
+      expanded.add(courseDetails.same_as_course_id);
+    }
+
+    // Also check if any other course lists this course as their "same as"
+    for (const [otherCourseId, otherCourse] of courseDetailsMap.entries()) {
+      if (otherCourse.same_as_course_id === courseId) {
+        expanded.add(otherCourseId);
+      }
+    }
+  }
+
+  return Array.from(expanded);
+}
+
 export function validatePrerequisites(
   courseId: string,
   semesterId: string,
   semesters: Semester[],
   courseDetails?: CourseWithRequisites,
-  transferCredits: Array<{ course_id: string }> = []
+  transferCredits: Array<{ course_id: string }> = [],
+  courseDetailsMap?: Map<string, CourseWithRequisites>
 ): PrerequisiteValidation {
   const errors: PrerequisiteError[] = [];
   const warnings: PrerequisiteWarning[] = [];
@@ -46,8 +75,14 @@ export function validatePrerequisites(
     };
   }
 
-  const completedCourses = getCompletedCoursesBeforeSemester(semesterId, semesters, transferCredits);
-  const concurrentCourses = getConcurrentCourses(semesterId, semesters);
+  let completedCourses = getCompletedCoursesBeforeSemester(semesterId, semesters, transferCredits);
+  let concurrentCourses = getConcurrentCourses(semesterId, semesters);
+
+  // Expand course lists to include "same as" equivalents if we have the course details map
+  if (courseDetailsMap) {
+    completedCourses = expandCoursesWithSameAs(completedCourses, courseDetailsMap);
+    concurrentCourses = expandCoursesWithSameAs(concurrentCourses, courseDetailsMap);
+  }
 
   // Process each requisite rule
   for (const requisite of courseDetails.requisites) {
@@ -156,7 +191,9 @@ export function validateBulkPrerequisites(
         course.course_id,
         semester.id,
         semesters,
-        courseDetails
+        courseDetails,
+        [],
+        courseDetailsMap // Pass the map so "same as" courses are considered
       );
       validations.set(`${semester.id}-${course.course_id}`, validation);
     }

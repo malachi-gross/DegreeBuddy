@@ -8,6 +8,7 @@ export interface Course {
   gen_ed: string[] | null;
   gen_ed_fulfillments?: string[] | null;
   grading_status: string | null;
+  same_as_course_id?: string | null;
   requisites?: Array<{
     id: string;
     requisiteType: string;

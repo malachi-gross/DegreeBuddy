@@ -8,6 +8,8 @@ import { GraduationCap, BookOpen, Award, Save, Download, Target } from 'lucide-r
 import { calculateRequirementProgress, calculateEnhancedRequirementProgress } from '@/lib/requirementTracking';
 import { useGenEdRequirements } from '@/lib/useGenEdRequirements';
 import { cn } from '@/lib/utils';
+import { useQuery } from '@tanstack/react-query';
+import { courseCache } from '@/lib/courseCache';
 
 interface ProgressDashboardProps {
   selectedPrograms: Program[];
@@ -40,7 +42,27 @@ export function ProgressDashboard({
   // Calculate program progress using enhanced evaluation
   const completedCourses = getCompletedCourses();
   const allPlannedCourses = schedule.semesters.flatMap(sem => sem.courses);
-  const requirementProgress = calculateEnhancedRequirementProgress(selectedPrograms, completedCourses, allPlannedCourses);
+
+  // Fetch course details for all courses in the schedule
+  const allCourseIds = Array.from(new Set([
+    ...completedCourses,
+    ...allPlannedCourses.map(c => c.course_id)
+  ]));
+
+  const { data: courseDetailsMap } = useQuery({
+    queryKey: ['course-details-map', allCourseIds],
+    queryFn: async () => {
+      return await courseCache.getMultipleCourses(allCourseIds);
+    },
+    enabled: allCourseIds.length > 0,
+  });
+
+  const requirementProgress = calculateEnhancedRequirementProgress(
+    selectedPrograms,
+    completedCourses,
+    allPlannedCourses,
+    courseDetailsMap
+  );
 
   // Calculate overall program progress percentage
   const programProgress = selectedPrograms.length > 0 && requirementProgress.length > 0

@@ -130,6 +130,23 @@ export default function ViewCoursePage() {
               </div>
             </div>
 
+            {/* Same As Course Badge */}
+            {course.sameAsCourseId && (
+              <div className="mb-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm font-medium text-purple-900">
+                    Same as:
+                  </span>
+                  <Link
+                    href={`/admin/courses/${encodeURIComponent(course.sameAsCourseId)}/view`}
+                    className="text-sm font-semibold text-purple-700 hover:text-purple-900 underline"
+                  >
+                    {course.sameAsCourseId}
+                  </Link>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
               <div className="flex items-center space-x-2">
                 <GraduationCap className="w-4 h-4 text-gray-700" />
@@ -145,8 +162,8 @@ export default function ViewCoursePage() {
                 <Clock className="w-4 h-4 text-gray-700" />
                 <span className="text-sm text-gray-700">Status:</span>
                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${course.isActive
-                    ? 'bg-green-100 text-green-800'
-                    : 'bg-red-100 text-red-800'
+                  ? 'bg-green-100 text-green-800'
+                  : 'bg-red-100 text-red-800'
                   }`}>
                   {course.isActive ? 'Active' : 'Inactive'}
                 </span>
