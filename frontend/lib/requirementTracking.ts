@@ -870,10 +870,15 @@ function processLevelRequirement(
 
   // Find courses that match the level requirement
   // Note: For "same as" courses, we check if either the course itself OR its equivalent satisfies the requirement
-  const matchingCourses = allPlannedCourses.filter(courseId => {
-    if (excludeCourses.includes(courseId)) return false;
-    return courseMatchesLevelRequirement(courseId, department, minLevel, maxLevel, courseDetailsMap);
+  // Use a Set to deduplicate courses
+  const matchingCoursesSet = new Set<string>();
+  allPlannedCourses.forEach(courseId => {
+    if (excludeCourses.includes(courseId)) return;
+    if (courseMatchesLevelRequirement(courseId, department, minLevel, maxLevel, courseDetailsMap)) {
+      matchingCoursesSet.add(courseId);
+    }
   });
+  const matchingCourses = Array.from(matchingCoursesSet);
 
   const completedMatchingCourses = matchingCourses.filter(courseId =>
     completedCourses.includes(courseId)
@@ -881,6 +886,20 @@ function processLevelRequirement(
 
   const isCompleted = completedMatchingCourses.length >= requiredCount;
   const completedCount = Math.min(completedMatchingCourses.length, requiredCount);
+
+  // Debug logging for level requirements
+  if (department === 'COMP' && minLevel >= 400) {
+    console.log('Level requirement evaluation:', {
+      department,
+      minLevel,
+      requiredCount,
+      excludeCourses,
+      matchingCourses,
+      completedMatchingCourses,
+      completedCount,
+      isCompleted
+    });
+  }
 
   const levelDescription = maxLevel
     ? `${minLevel}-${maxLevel}`
@@ -961,7 +980,34 @@ export function calculateEnhancedRequirementProgress(
     for (const section of program.requirements) {
       const enhancedRequirements: RequirementEvaluation[] = [];
 
+      // First pass: collect all explicitly required courses in this section
+      const explicitlyRequiredCourses = new Set<string>();
+
       for (const requirement of section.requirements) {
+        // Extract courses from the expression tree
+        const extractCourses = (expr: any): void => {
+          if (!expr) return;
+          if (expr.type === 'course') {
+            const courseId = expr.course?.id || expr.course_id || expr.courseId;
+            if (courseId) explicitlyRequiredCourses.add(courseId);
+          } else if (expr.children) {
+            expr.children.forEach((child: any) => extractCourses(child));
+          }
+        };
+        extractCourses(requirement.expression);
+      }
+
+      // Second pass: process requirements and exclude explicitly required courses from level requirements
+      for (const requirement of section.requirements) {
+        // If this is a level requirement, add explicit courses to excludeCourses
+        if (requirement.expression?.type === 'level') {
+          const currentExcludes = requirement.expression.excludeCourses || [];
+          requirement.expression.excludeCourses = Array.from(new Set([
+            ...currentExcludes,
+            ...Array.from(explicitlyRequiredCourses)
+          ]));
+        }
+
         const evaluation = evaluateRequirementTree(
           requirement.expression,
           completedCourses,
@@ -984,6 +1030,15 @@ export function calculateEnhancedRequirementProgress(
         ) {
           // Process each child as a separate requirement
           for (const child of requirement.expression.children) {
+            // Also apply excludeCourses to level requirements in children
+            if (child.type === 'level') {
+              const currentExcludes = child.excludeCourses || [];
+              child.excludeCourses = Array.from(new Set([
+                ...currentExcludes,
+                ...Array.from(explicitlyRequiredCourses)
+              ]));
+            }
+
             const childEvaluation = evaluateRequirementTree(
               child,
               completedCourses,
@@ -1006,11 +1061,11 @@ export function calculateEnhancedRequirementProgress(
           // For level requirements, extract the matching courses
           const levelOption = evaluation.options[0];
           if (levelOption && 'matchingCourses' in levelOption && levelOption.matchingCourses) {
-            // Create course options from matching courses
-            const matchingCourses = levelOption.matchingCourses;
-            const completedMatchingCourses = matchingCourses.filter(courseId =>
-              completedCourses.includes(courseId)
-            );
+            // Create course options from matching courses (deduplicate using Set)
+            const matchingCourses = Array.from(new Set(levelOption.matchingCourses));
+            const completedMatchingCourses = Array.from(new Set(
+              matchingCourses.filter(courseId => completedCourses.includes(courseId))
+            ));
 
             courseOptions = completedMatchingCourses.map(courseId => ({
               courseId,

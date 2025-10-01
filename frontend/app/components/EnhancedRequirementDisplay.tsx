@@ -42,8 +42,25 @@ export function EnhancedRequirementDisplay({ requirement, onAddCourse }: Enhance
 
         {/* Requirement Info */}
         <div className="flex-1 min-w-0">
-          <div className="font-medium text-gray-900">
-            {requirement.name}
+          <div className="flex items-center gap-2">
+            <div className="font-medium text-gray-900">
+              {requirement.name}
+            </div>
+
+            {/* Show count for group/level requirements */}
+            {(hasAlternatives || isChooseNRequirement || isLevelRequirement) &&
+             requirement.courseOptions.length > 1 && (
+              <span className={cn(
+                "text-xs font-medium px-1.5 py-0.5 rounded",
+                requirement.isCompleted
+                  ? "bg-green-200 text-green-800"
+                  : completedCount > 0
+                  ? "bg-blue-200 text-blue-800"
+                  : "bg-gray-200 text-gray-600"
+              )}>
+                {completedCount}/{requiredCount}
+              </span>
+            )}
           </div>
 
           {/* Show fulfilled by text ONLY for group requirements */}
