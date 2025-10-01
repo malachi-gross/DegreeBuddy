@@ -626,8 +626,8 @@ function processCourseRequirement(
   }
 
   return {
-    id: courseName || courseId,
-    name: courseName || courseId,
+    id: courseId,
+    name: courseId, // Use course ID (e.g., "COMP 210") instead of course name
     type: 'simple',
     isCompleted,
     completionStatus: {
@@ -640,12 +640,12 @@ function processCourseRequirement(
     options: [{
       type: 'course',
       id: courseId,
-      name: courseName || courseId,
+      name: courseId, // Use course ID for consistency
       isCompleted,
       isRequired: true,
       credits: course.credits ? parseInt(course.credits) : 3
     }],
-    description: `Complete ${courseName || courseId}`,
+    description: `Complete ${courseId}`,
     requiredCount: 1,
     completedCount: isCompleted ? 1 : 0,
     expression: node
@@ -974,28 +974,92 @@ export function calculateEnhancedRequirementProgress(
           evaluation.name = requirement.name;
         }
 
-        enhancedRequirements.push(evaluation);
+        // Check if this is a top-level AND group wrapper (like "Core Requirements")
+        // If so, flatten it and add each child as a separate requirement
+        if (
+          evaluation.type === 'group' &&
+          requirement.expression?.operator === 'AND' &&
+          requirement.expression?.children &&
+          requirement.expression.children.length > 0
+        ) {
+          // Process each child as a separate requirement
+          for (const child of requirement.expression.children) {
+            const childEvaluation = evaluateRequirementTree(
+              child,
+              completedCourses,
+              plannedCourses,
+              courseDetailsMap
+            );
+            enhancedRequirements.push(childEvaluation);
+          }
+        } else {
+          enhancedRequirements.push(evaluation);
+        }
       }
 
       // Convert enhanced evaluations back to the original format for compatibility
-      const requirementItems: RequirementItemProgress[] = enhancedRequirements.map(evaluation => ({
-        id: evaluation.id,
-        name: evaluation.name,
-        isCompleted: evaluation.isCompleted,
-        courseOptions: evaluation.options.map(option => ({
-          courseId: option.id,
-          courseName: option.name,
-          credits: option.credits?.toString() || '3',
-          isCompleted: option.isCompleted,
-          isRequired: option.isRequired
-        })),
-        expression: evaluation.expression,
-        completedCourses: evaluation.options
-          .filter(opt => opt.isCompleted)
-          .map(opt => opt.id),
-        requiredCount: evaluation.requiredCount,
-        completedCount: evaluation.completedCount
-      }));
+      const requirementItems: RequirementItemProgress[] = enhancedRequirements.map(evaluation => {
+        let courseOptions: CourseOption[] = [];
+        let completedCoursesForReq: string[] = [];
+
+        if (evaluation.type === 'level') {
+          // For level requirements, extract the matching courses
+          const levelOption = evaluation.options[0];
+          if (levelOption && 'matchingCourses' in levelOption && levelOption.matchingCourses) {
+            // Create course options from matching courses
+            const matchingCourses = levelOption.matchingCourses;
+            const completedMatchingCourses = matchingCourses.filter(courseId =>
+              completedCourses.includes(courseId)
+            );
+
+            courseOptions = completedMatchingCourses.map(courseId => ({
+              courseId,
+              courseName: courseDetailsMap?.get(courseId)?.name || courseId,
+              credits: courseDetailsMap?.get(courseId)?.credits || '3',
+              isCompleted: true,
+              isRequired: false
+            }));
+
+            completedCoursesForReq = completedMatchingCourses;
+          }
+        } else if (evaluation.type === 'group' && evaluation.options[0]?.alternatives) {
+          // For group requirements with alternatives (OR/CHOOSE_N)
+          const alternatives = evaluation.options[0].alternatives;
+          courseOptions = alternatives.map(alt => ({
+            courseId: alt.id,
+            courseName: alt.name,
+            credits: alt.credits?.toString() || '3',
+            isCompleted: alt.isCompleted,
+            isRequired: alt.isRequired
+          }));
+          completedCoursesForReq = alternatives
+            .filter(alt => alt.isCompleted)
+            .map(alt => alt.id);
+        } else {
+          // For simple requirements or regular groups
+          courseOptions = evaluation.options.map(option => ({
+            courseId: option.id,
+            courseName: option.name,
+            credits: option.credits?.toString() || '3',
+            isCompleted: option.isCompleted,
+            isRequired: option.isRequired
+          }));
+          completedCoursesForReq = evaluation.options
+            .filter(opt => opt.isCompleted)
+            .map(opt => opt.id);
+        }
+
+        return {
+          id: evaluation.id,
+          name: evaluation.name,
+          isCompleted: evaluation.isCompleted,
+          courseOptions,
+          expression: evaluation.expression,
+          completedCourses: completedCoursesForReq,
+          requiredCount: evaluation.requiredCount,
+          completedCount: evaluation.completedCount
+        };
+      });
 
       // Calculate total and completed requirements properly
       let totalRequirements = 0;
