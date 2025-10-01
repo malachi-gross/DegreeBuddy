@@ -39,7 +39,8 @@ export interface CourseReference {
 export interface RequisiteNode {
   id: string;
   type: 'course' | 'group';
-  operator?: 'AND' | 'OR';
+  operator?: 'AND' | 'OR' | 'CHOOSE_N';
+  selectCount?: number; // For CHOOSE_N operator - specifies how many to pick
   course?: CourseReference;
   children?: RequisiteNode[];
 }

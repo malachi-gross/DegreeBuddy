@@ -32,18 +32,24 @@ const SimpleCourseDisplay: React.FC<{ course: CourseReference; compact?: boolean
   );
 };
 
-const SimpleOperatorBadge: React.FC<{ operator: 'AND' | 'OR'; compact?: boolean }> = ({
+const SimpleOperatorBadge: React.FC<{ operator: 'AND' | 'OR' | 'CHOOSE_N'; compact?: boolean; selectCount?: number }> = ({
   operator,
-  compact = false
+  compact = false,
+  selectCount
 }) => {
-  const isAnd = operator === 'AND';
-  const badgeClass = isAnd
+  const badgeClass = operator === 'AND'
     ? "bg-green-100 text-green-700 border-green-200"
-    : "bg-orange-100 text-orange-700 border-orange-200";
+    : operator === 'OR'
+    ? "bg-orange-100 text-orange-700 border-orange-200"
+    : "bg-purple-100 text-purple-700 border-purple-200";
+
+  const displayText = operator === 'CHOOSE_N' && selectCount
+    ? `PICK ${selectCount}`
+    : operator;
 
   return (
     <span className={`inline-flex items-center px-1.5 py-0.5 rounded border font-semibold uppercase tracking-wide ${compact ? 'text-xs' : 'text-xs'} ${badgeClass}`}>
-      {operator}
+      {displayText}
     </span>
   );
 };
@@ -88,15 +94,16 @@ const SimpleNodeComponent: React.FC<SimpleNodeProps> = ({
     }
 
     const operator = node.operator || 'AND';
+    const selectCount = node.selectCount;
 
     // For simple inline display
     if (isInline || level > 1) {
       return (
         <span className="inline-flex items-center gap-1 flex-wrap">
           <span className="text-gray-700 text-xs">
-            ({node.children.length} {operator === 'AND' ? 'req' : 'opt'})
+            ({node.children.length} {operator === 'AND' ? 'req' : operator === 'OR' ? 'opt' : `pick ${selectCount}`})
           </span>
-          <SimpleOperatorBadge operator={operator} compact={compact} />
+          <SimpleOperatorBadge operator={operator} compact={compact} selectCount={selectCount} />
           <span className="inline-flex items-center gap-1 flex-wrap">
             {node.children.map((child, index) => (
               <span key={child.id} className="inline-flex items-center gap-1">
@@ -122,9 +129,12 @@ const SimpleNodeComponent: React.FC<SimpleNodeProps> = ({
     return (
       <div className={`space-y-1 ${compact ? 'text-xs' : 'text-sm'}`}>
         <div className="flex items-center gap-2 mb-1">
-          <SimpleOperatorBadge operator={operator} compact={compact} />
+          <SimpleOperatorBadge operator={operator} compact={compact} selectCount={selectCount} />
           <span className="text-gray-700 text-xs">
-            {node.children.length} {operator === 'AND' ? 'requirement' : 'option'}{node.children.length !== 1 ? 's' : ''}
+            {operator === 'CHOOSE_N'
+              ? `Pick ${selectCount} from ${node.children.length} option${node.children.length !== 1 ? 's' : ''}`
+              : `${node.children.length} ${operator === 'AND' ? 'requirement' : 'option'}${node.children.length !== 1 ? 's' : ''}`
+            }
           </span>
         </div>
 

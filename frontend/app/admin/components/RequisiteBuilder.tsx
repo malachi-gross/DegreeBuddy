@@ -185,7 +185,7 @@ interface RequisiteNodeComponentProps {
   onRemove: () => void;
   onAddSibling: (type: 'course' | 'group') => void;
   showOperator: boolean;
-  parentOperator?: 'AND' | 'OR'; // The parent's operator for display between siblings
+  parentOperator?: 'AND' | 'OR' | 'CHOOSE_N'; // The parent's operator for display between siblings
   usedCourses: string[];
 }
 
@@ -259,7 +259,7 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
         {/* Operator display for non-first siblings */}
         {showOperator && !isFirst && (
           <div className="text-center text-sm font-semibold text-gray-700 mb-3 py-1 px-3 bg-white rounded">
-            {parentOperator || 'AND'}
+            {parentOperator === 'CHOOSE_N' ? 'OR' : (parentOperator || 'AND')}
           </div>
         )}
 
@@ -355,17 +355,45 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
         {node.type === 'group' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 flex-wrap">
                 <span className="text-sm font-medium text-gray-700">Group</span>
                 {node.children && node.children.length > 1 && (
-                  <select
-                    value={node.operator || 'AND'}
-                    onChange={(e) => updateNode({ operator: e.target.value as 'AND' | 'OR' })}
-                    className="text-sm rounded-md border-gray-300 focus:border-blue-500 focus:ring-blue-500"
-                  >
-                    <option value="AND">ALL of (AND)</option>
-                    <option value="OR">ANY of (OR)</option>
-                  </select>
+                  <>
+                    <select
+                      value={node.operator || 'AND'}
+                      onChange={(e) => {
+                        const newOperator = e.target.value as 'AND' | 'OR' | 'CHOOSE_N';
+                        updateNode({
+                          operator: newOperator,
+                          selectCount: newOperator === 'CHOOSE_N' ? (node.selectCount || 1) : undefined
+                        });
+                      }}
+                      className="text-sm rounded-md border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                    >
+                      <option value="AND">ALL of (AND)</option>
+                      <option value="OR">ANY of (OR)</option>
+                      <option value="CHOOSE_N">PICK N of</option>
+                    </select>
+                    {node.operator === 'CHOOSE_N' && (
+                      <div className="flex items-center gap-2">
+                        <label htmlFor={`select-count-${node.id}`} className="text-sm text-gray-700">
+                          Pick
+                        </label>
+                        <input
+                          id={`select-count-${node.id}`}
+                          type="number"
+                          min="1"
+                          max={node.children.length}
+                          value={node.selectCount || 1}
+                          onChange={(e) => updateNode({ selectCount: parseInt(e.target.value) || 1 })}
+                          className="w-16 text-sm rounded-md border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                        />
+                        <span className="text-sm text-gray-700">
+                          of {node.children.length}
+                        </span>
+                      </div>
+                    )}
+                  </>
                 )}
                 {node.children && node.children.length > 0 && (
                   <button

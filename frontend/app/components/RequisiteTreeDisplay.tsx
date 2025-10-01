@@ -15,7 +15,7 @@ interface RequisiteNodeProps {
   node: RequisiteNode;
   level: number;
   isLast: boolean;
-  parentOperator?: 'AND' | 'OR';
+  parentOperator?: 'AND' | 'OR' | 'CHOOSE_N';
 }
 
 const CourseDisplay: React.FC<{ course: CourseReference }> = ({ course }) => {
@@ -43,23 +43,31 @@ const CourseDisplay: React.FC<{ course: CourseReference }> = ({ course }) => {
   );
 };
 
-const OperatorBadge: React.FC<{ operator: 'AND' | 'OR'; variant?: 'primary' | 'secondary' }> = ({
+const OperatorBadge: React.FC<{ operator: 'AND' | 'OR' | 'CHOOSE_N'; variant?: 'primary' | 'secondary'; selectCount?: number }> = ({
   operator,
-  variant = 'primary'
+  variant = 'primary',
+  selectCount
 }) => {
-  const isAnd = operator === 'AND';
   const baseClasses = "px-2 py-1 rounded-full text-xs font-semibold uppercase tracking-wide";
   const variantClasses = variant === 'primary'
-    ? (isAnd
+    ? (operator === 'AND'
       ? "bg-green-100 text-green-800 border border-green-200"
-      : "bg-orange-100 text-orange-800 border border-orange-200")
-    : (isAnd
+      : operator === 'OR'
+      ? "bg-orange-100 text-orange-800 border border-orange-200"
+      : "bg-purple-100 text-purple-800 border border-purple-200")
+    : (operator === 'AND'
       ? "bg-green-50 text-green-700 border border-green-100"
-      : "bg-orange-50 text-orange-700 border border-orange-100");
+      : operator === 'OR'
+      ? "bg-orange-50 text-orange-700 border border-orange-100"
+      : "bg-purple-50 text-purple-700 border border-purple-100");
+
+  const displayText = operator === 'CHOOSE_N' && selectCount
+    ? `PICK ${selectCount}`
+    : operator;
 
   return (
     <span className={`${baseClasses} ${variantClasses}`}>
-      {operator}
+      {displayText}
     </span>
   );
 };
@@ -123,6 +131,7 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeProps> = ({
     }
 
     const operator = node.operator || 'AND';
+    const selectCount = node.selectCount;
     const hasMultipleLevels = node.children.some(child =>
       child.type === 'group' && child.children && child.children.length > 0
     );
@@ -146,10 +155,13 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeProps> = ({
             </button>
           )}
 
-          <OperatorBadge operator={operator} variant={level === 0 ? 'primary' : 'secondary'} />
+          <OperatorBadge operator={operator} variant={level === 0 ? 'primary' : 'secondary'} selectCount={selectCount} />
 
           <span className="text-sm text-gray-700">
-            ({node.children.length} {operator === 'AND' ? 'requirement' : 'option'}{node.children.length !== 1 ? 's' : ''})
+            {operator === 'CHOOSE_N'
+              ? `(Pick ${selectCount} from ${node.children.length} option${node.children.length !== 1 ? 's' : ''})`
+              : `(${node.children.length} ${operator === 'AND' ? 'requirement' : 'option'}${node.children.length !== 1 ? 's' : ''})`
+            }
           </span>
         </div>
 
@@ -170,7 +182,7 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeProps> = ({
                   <div className="flex items-center my-1 ml-6">
                     <div className="flex items-center space-x-2 text-xs text-gray-700">
                       <LinkIcon className="w-3 h-3" />
-                      <OperatorBadge operator={operator} variant="secondary" />
+                      <OperatorBadge operator={operator} variant="secondary" selectCount={selectCount} />
                     </div>
                   </div>
                 )}

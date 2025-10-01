@@ -206,6 +206,22 @@ function validateRequisiteExpression(
           const orMissing = orValid ? [] : groupResults[0]?.missingCourses || [];
           return { isValid: orValid, missingCourses: orMissing };
 
+        case 'CHOOSE_N':
+          const validCount = groupResults.filter((result: any) => result.isValid).length;
+          const requiredCount = expression.selectCount || 1;
+
+          if (validCount >= requiredCount) {
+            return { isValid: true, missingCourses: [] };
+          }
+
+          const needed = requiredCount - validCount;
+          const availableOptions = groupResults
+            .filter((result: any) => !result.isValid)
+            .slice(0, needed)
+            .flatMap((result: any) => result.missingCourses);
+
+          return { isValid: false, missingCourses: availableOptions };
+
         default:
           // Default to AND behavior
           const defaultMissing = groupResults.flatMap((result: any) => result.missingCourses);
