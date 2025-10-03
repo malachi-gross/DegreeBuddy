@@ -272,18 +272,18 @@ export default function EditCoursePage() {
         <div className="grid grid-cols-2 gap-4">
           <div>
             <span className="text-sm font-medium text-gray-700">Credits:</span>
-            <div className="text-lg">{watchedData.credits}</div>
+            <div className="text-lg text-gray-900">{watchedData.credits}</div>
           </div>
           <div>
             <span className="text-sm font-medium text-gray-700">Grading:</span>
-            <div className="text-lg">{watchedData.gradingStatus}</div>
+            <div className="text-lg text-gray-900">{watchedData.gradingStatus}</div>
           </div>
         </div>
 
         {watchedData.repeatCreditLimit !== null && watchedData.repeatCreditLimit !== undefined && (
           <div className="mt-4">
             <span className="text-sm font-medium text-gray-700">Repeatable for Credit:</span>
-            <div className="text-lg">
+            <div className="text-lg text-gray-900">
               {watchedData.repeatCreditLimit === 0
                 ? 'Unlimited'
                 : `Up to ${watchedData.repeatCreditLimit} time${watchedData.repeatCreditLimit > 1 ? 's' : ''}`}
@@ -402,326 +402,326 @@ export default function EditCoursePage() {
         {!isPreviewMode && (
           <div>
             <form onSubmit={handleSubmit(onSubmit as any)} className="space-y-8">
-            {/* Basic Information */}
-            <div className="bg-white rounded-lg shadow-sm border p-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-6">Basic Information</h2>
+              {/* Basic Information */}
+              <div className="bg-white rounded-lg shadow-sm border p-6">
+                <h2 className="text-lg font-semibold text-gray-900 mb-6">Basic Information</h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Department */}
-                <div>
-                  <label htmlFor="department" className="block text-sm font-medium text-gray-700 mb-2">
-                    Department <span className="text-red-500">*</span>
-                  </label>
-                  <Controller
-                    name="department"
-                    control={control}
-                    render={({ field }) => (
-                      <DepartmentAutocomplete
-                        value={field.value}
-                        onChange={field.onChange}
-                        error={errors.department?.message}
-                      />
-                    )}
-                  />
-                </div>
-
-                {/* Course Number */}
-                <div>
-                  <label htmlFor="courseNumber" className="block text-sm font-medium text-gray-700 mb-2">
-                    Course Number <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    {...register('courseNumber')}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                    placeholder="e.g., 110, 232A, 550L"
-                  />
-                  {errors.courseNumber && (
-                    <p className="mt-1 text-sm text-red-600">{errors.courseNumber.message}</p>
-                  )}
-
-                  {/* Autofill Button */}
-                  <div className="mt-3">
-                    <AutofillButton
-                      department={watchedData.department}
-                      courseNumber={watchedData.courseNumber}
-                      onAutofillData={handleAutofillData}
-                      disabled={isSubmitting}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Department */}
+                  <div>
+                    <label htmlFor="department" className="block text-sm font-medium text-gray-700 mb-2">
+                      Department <span className="text-red-500">*</span>
+                    </label>
+                    <Controller
+                      name="department"
+                      control={control}
+                      render={({ field }) => (
+                        <DepartmentAutocomplete
+                          value={field.value}
+                          onChange={field.onChange}
+                          error={errors.department?.message}
+                        />
+                      )}
                     />
                   </div>
-                </div>
-              </div>
 
-              {/* Course Name */}
-              <div className="mt-6">
-                <label htmlFor="courseName" className="block text-sm font-medium text-gray-700 mb-2">
-                  Course Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  {...register('courseName')}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                  placeholder="e.g., Introduction to Computer Science"
-                />
-                {errors.courseName && (
-                  <p className="mt-1 text-sm text-red-600">{errors.courseName.message}</p>
-                )}
-              </div>
+                  {/* Course Number */}
+                  <div>
+                    <label htmlFor="courseNumber" className="block text-sm font-medium text-gray-700 mb-2">
+                      Course Number <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      {...register('courseNumber')}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                      placeholder="e.g., 110, 232A, 550L"
+                    />
+                    {errors.courseNumber && (
+                      <p className="mt-1 text-sm text-red-600">{errors.courseNumber.message}</p>
+                    )}
 
-              {/* Course Description */}
-              <div className="mt-6">
-                <label htmlFor="courseDescription" className="block text-sm font-medium text-gray-700 mb-2">
-                  Course Description
-                </label>
-                <textarea
-                  {...register('courseDescription')}
-                  rows={4}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                  placeholder="Detailed description of the course content, objectives, and learning outcomes..."
-                />
-                {errors.courseDescription && (
-                  <p className="mt-1 text-sm text-red-600">{errors.courseDescription.message}</p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-                {/* Credits */}
-                <div>
-                  <label htmlFor="credits" className="block text-sm font-medium text-gray-700 mb-2">
-                    Credits <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    {...register('credits', { valueAsNumber: true })}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                  >
-                    {COMMON_CREDIT_VALUES.map(credit => (
-                      <option key={credit} value={credit}>
-                        {credit} {credit === 1 ? 'Credit' : 'Credits'}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.credits && (
-                    <p className="mt-1 text-sm text-red-600">{errors.credits.message}</p>
-                  )}
-                </div>
-
-                {/* Grading Status */}
-                <div>
-                  <label htmlFor="gradingStatus" className="block text-sm font-medium text-gray-700 mb-2">
-                    Grading Status <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    {...register('gradingStatus')}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                  >
-                    <option value="Letter Grade">Letter Grade</option>
-                    <option value="Pass/Fail">Pass/Fail</option>
-                  </select>
-                  {errors.gradingStatus && (
-                    <p className="mt-1 text-sm text-red-600">{errors.gradingStatus.message}</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Repeatable for Credit */}
-              <div className="mt-6">
-                <div className="flex items-center mb-3">
-                  <input
-                    type="checkbox"
-                    id="isRepeatableForCredit"
-                    checked={isRepeatableForCredit}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      setIsRepeatableForCredit(checked);
-                      if (!checked) {
-                        setIsUnlimitedRepeat(false);
-                        setValue('repeatCreditLimit', null);
-                      } else if (isUnlimitedRepeat) {
-                        setValue('repeatCreditLimit', 0);
-                      }
-                    }}
-                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                  />
-                  <label htmlFor="isRepeatableForCredit" className="ml-2 text-sm font-medium text-gray-700">
-                    Course is repeatable for credit
-                  </label>
-                </div>
-
-                {isRepeatableForCredit && (
-                  <div className="ml-6 p-4 bg-blue-50 rounded-lg space-y-3">
-                    <div className="flex items-center">
-                      <input
-                        type="checkbox"
-                        id="isUnlimitedRepeat"
-                        checked={isUnlimitedRepeat}
-                        onChange={(e) => {
-                          const checked = e.target.checked;
-                          setIsUnlimitedRepeat(checked);
-                          if (checked) {
-                            setValue('repeatCreditLimit', 0);
-                          } else {
-                            setValue('repeatCreditLimit', 1);
-                          }
-                        }}
-                        className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                    {/* Autofill Button */}
+                    <div className="mt-3">
+                      <AutofillButton
+                        department={watchedData.department}
+                        courseNumber={watchedData.courseNumber}
+                        onAutofillData={handleAutofillData}
+                        disabled={isSubmitting}
                       />
-                      <label htmlFor="isUnlimitedRepeat" className="ml-2 text-sm font-medium text-gray-700">
-                        Can be repeated unlimited times
-                      </label>
                     </div>
+                  </div>
+                </div>
 
-                    {!isUnlimitedRepeat && (
+                {/* Course Name */}
+                <div className="mt-6">
+                  <label htmlFor="courseName" className="block text-sm font-medium text-gray-700 mb-2">
+                    Course Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    {...register('courseName')}
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    placeholder="e.g., Introduction to Computer Science"
+                  />
+                  {errors.courseName && (
+                    <p className="mt-1 text-sm text-red-600">{errors.courseName.message}</p>
+                  )}
+                </div>
+
+                {/* Course Description */}
+                <div className="mt-6">
+                  <label htmlFor="courseDescription" className="block text-sm font-medium text-gray-700 mb-2">
+                    Course Description
+                  </label>
+                  <textarea
+                    {...register('courseDescription')}
+                    rows={4}
+                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    placeholder="Detailed description of the course content, objectives, and learning outcomes..."
+                  />
+                  {errors.courseDescription && (
+                    <p className="mt-1 text-sm text-red-600">{errors.courseDescription.message}</p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                  {/* Credits */}
+                  <div>
+                    <label htmlFor="credits" className="block text-sm font-medium text-gray-700 mb-2">
+                      Credits <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      {...register('credits', { valueAsNumber: true })}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    >
+                      {COMMON_CREDIT_VALUES.map(credit => (
+                        <option key={credit} value={credit}>
+                          {credit} {credit === 1 ? 'Credit' : 'Credits'}
+                        </option>
+                      ))}
+                    </select>
+                    {errors.credits && (
+                      <p className="mt-1 text-sm text-red-600">{errors.credits.message}</p>
+                    )}
+                  </div>
+
+                  {/* Grading Status */}
+                  <div>
+                    <label htmlFor="gradingStatus" className="block text-sm font-medium text-gray-700 mb-2">
+                      Grading Status <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      {...register('gradingStatus')}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    >
+                      <option value="Letter Grade">Letter Grade</option>
+                      <option value="Pass/Fail">Pass/Fail</option>
+                    </select>
+                    {errors.gradingStatus && (
+                      <p className="mt-1 text-sm text-red-600">{errors.gradingStatus.message}</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Repeatable for Credit */}
+                <div className="mt-6">
+                  <div className="flex items-center mb-3">
+                    <input
+                      type="checkbox"
+                      id="isRepeatableForCredit"
+                      checked={isRepeatableForCredit}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setIsRepeatableForCredit(checked);
+                        if (!checked) {
+                          setIsUnlimitedRepeat(false);
+                          setValue('repeatCreditLimit', null);
+                        } else if (isUnlimitedRepeat) {
+                          setValue('repeatCreditLimit', 0);
+                        }
+                      }}
+                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                    />
+                    <label htmlFor="isRepeatableForCredit" className="ml-2 text-sm font-medium text-gray-700">
+                      Course is repeatable for credit
+                    </label>
+                  </div>
+
+                  {isRepeatableForCredit && (
+                    <div className="ml-6 p-4 bg-blue-50 rounded-lg space-y-3">
+                      <div className="flex items-center">
+                        <input
+                          type="checkbox"
+                          id="isUnlimitedRepeat"
+                          checked={isUnlimitedRepeat}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setIsUnlimitedRepeat(checked);
+                            if (checked) {
+                              setValue('repeatCreditLimit', 0);
+                            } else {
+                              setValue('repeatCreditLimit', 1);
+                            }
+                          }}
+                          className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                        />
+                        <label htmlFor="isUnlimitedRepeat" className="ml-2 text-sm font-medium text-gray-700">
+                          Can be repeated unlimited times
+                        </label>
+                      </div>
+
+                      {!isUnlimitedRepeat && (
+                        <div>
+                          <label htmlFor="repeatCreditLimit" className="block text-sm font-medium text-gray-700 mb-2">
+                            Maximum number of times course can be repeated
+                          </label>
+                          <input
+                            type="number"
+                            {...register('repeatCreditLimit', { valueAsNumber: true })}
+                            min="1"
+                            max="99"
+                            className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                            placeholder="e.g., 3"
+                          />
+                          {errors.repeatCreditLimit && (
+                            <p className="mt-1 text-sm text-red-600">{errors.repeatCreditLimit.message}</p>
+                          )}
+                          <p className="mt-1 text-xs text-gray-500">
+                            Enter how many times this course can be taken for credit
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Add Identical Course Section (only show if no same as course exists) */}
+              {!course?.sameAsCourseId && (
+                <div className="bg-white shadow rounded-lg p-6">
+                  <h2 className="text-lg font-medium text-gray-900 mb-4">Link Identical Course (Optional)</h2>
+                  <p className="text-sm text-gray-600 mb-4">
+                    If this course is identical to another course (e.g., STOR 435 = MATH 535), you can link them here.
+                    If the other course already exists, it will be updated to match. If it doesn't exist, it will be created.
+                  </p>
+
+                  <div className="flex items-center mb-4">
+                    <input
+                      type="checkbox"
+                      id="addSameAsCourse"
+                      checked={addSameAsCourse}
+                      onChange={(e) => setAddSameAsCourse(e.target.checked)}
+                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                    />
+                    <label htmlFor="addSameAsCourse" className="ml-2 text-sm font-medium text-gray-700">
+                      Link to identical course
+                    </label>
+                  </div>
+
+                  {addSameAsCourse && (
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 mt-4 p-4 bg-blue-50 rounded-lg">
                       <div>
-                        <label htmlFor="repeatCreditLimit" className="block text-sm font-medium text-gray-700 mb-2">
-                          Maximum number of times course can be repeated
+                        <label htmlFor="sameAsDepartment" className="block text-sm font-medium text-gray-700">
+                          Identical Course Department *
                         </label>
                         <input
-                          type="number"
-                          {...register('repeatCreditLimit', { valueAsNumber: true })}
-                          min="1"
-                          max="99"
-                          className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                          placeholder="e.g., 3"
+                          type="text"
+                          id="sameAsDepartment"
+                          value={sameAsDepartment}
+                          onChange={(e) => setSameAsDepartment(e.target.value.toUpperCase())}
+                          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
+                          placeholder="e.g., MATH, STOR"
                         />
-                        {errors.repeatCreditLimit && (
-                          <p className="mt-1 text-sm text-red-600">{errors.repeatCreditLimit.message}</p>
-                        )}
-                        <p className="mt-1 text-xs text-gray-500">
-                          Enter how many times this course can be taken for credit
-                        </p>
                       </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
 
-            {/* Add Identical Course Section (only show if no same as course exists) */}
-            {!course?.sameAsCourseId && (
-              <div className="bg-white shadow rounded-lg p-6">
-                <h2 className="text-lg font-medium text-gray-900 mb-4">Link Identical Course (Optional)</h2>
-                <p className="text-sm text-gray-600 mb-4">
-                  If this course is identical to another course (e.g., STOR 435 = MATH 535), you can link them here.
-                  If the other course already exists, it will be updated to match. If it doesn't exist, it will be created.
-                </p>
+                      <div>
+                        <label htmlFor="sameAsCourseNumber" className="block text-sm font-medium text-gray-700">
+                          Identical Course Number *
+                        </label>
+                        <input
+                          type="text"
+                          id="sameAsCourseNumber"
+                          value={sameAsCourseNumber}
+                          onChange={(e) => setSameAsCourseNumber(e.target.value)}
+                          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
+                          placeholder="e.g., 535"
+                        />
+                      </div>
 
-                <div className="flex items-center mb-4">
-                  <input
-                    type="checkbox"
-                    id="addSameAsCourse"
-                    checked={addSameAsCourse}
-                    onChange={(e) => setAddSameAsCourse(e.target.checked)}
-                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                  />
-                  <label htmlFor="addSameAsCourse" className="ml-2 text-sm font-medium text-gray-700">
-                    Link to identical course
-                  </label>
+                      {sameAsDepartment && sameAsCourseNumber && (
+                        <div className="sm:col-span-2 bg-white p-3 rounded border border-blue-200">
+                          <p className="text-sm text-gray-700">
+                            <strong>Will link:</strong> {course?.department} {course?.courseNumber} ↔ {sameAsDepartment} {sameAsCourseNumber}
+                            <br />
+                            <span className="text-xs text-gray-500 mt-1 block">
+                              Both courses will be identical and changes to one will apply to the other.
+                            </span>
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
+              )}
 
-                {addSameAsCourse && (
-                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 mt-4 p-4 bg-blue-50 rounded-lg">
-                    <div>
-                      <label htmlFor="sameAsDepartment" className="block text-sm font-medium text-gray-700">
-                        Identical Course Department *
-                      </label>
-                      <input
-                        type="text"
-                        id="sameAsDepartment"
-                        value={sameAsDepartment}
-                        onChange={(e) => setSameAsDepartment(e.target.value.toUpperCase())}
-                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
-                        placeholder="e.g., MATH, STOR"
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="sameAsCourseNumber" className="block text-sm font-medium text-gray-700">
-                        Identical Course Number *
-                      </label>
-                      <input
-                        type="text"
-                        id="sameAsCourseNumber"
-                        value={sameAsCourseNumber}
-                        onChange={(e) => setSameAsCourseNumber(e.target.value)}
-                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
-                        placeholder="e.g., 535"
-                      />
-                    </div>
-
-                    {sameAsDepartment && sameAsCourseNumber && (
-                      <div className="sm:col-span-2 bg-white p-3 rounded border border-blue-200">
-                        <p className="text-sm text-gray-700">
-                          <strong>Will link:</strong> {course?.department} {course?.courseNumber} ↔ {sameAsDepartment} {sameAsCourseNumber}
-                          <br />
-                          <span className="text-xs text-gray-500 mt-1 block">
-                            Both courses will be identical and changes to one will apply to the other.
-                          </span>
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                )}
+              {/* General Education Requirements */}
+              <div className="bg-white rounded-lg shadow-sm border p-6">
+                <h2 className="text-lg font-semibold text-gray-900 mb-6">General Education Requirements</h2>
+                <Controller
+                  name="genEdFulfillments"
+                  control={control}
+                  render={({ field }) => (
+                    <GenEdSelector
+                      selectedFulfillments={field.value}
+                      onChange={field.onChange}
+                      error={errors.genEdFulfillments?.message}
+                    />
+                  )}
+                />
               </div>
-            )}
 
-            {/* General Education Requirements */}
-            <div className="bg-white rounded-lg shadow-sm border p-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-6">General Education Requirements</h2>
-              <Controller
-                name="genEdFulfillments"
-                control={control}
-                render={({ field }) => (
-                  <GenEdSelector
-                    selectedFulfillments={field.value}
-                    onChange={field.onChange}
-                    error={errors.genEdFulfillments?.message}
-                  />
-                )}
-              />
-            </div>
+              {/* Prerequisites */}
+              <div className="bg-white rounded-lg shadow-sm border p-6">
+                <h2 className="text-lg font-semibold text-gray-900 mb-6">Prerequisites</h2>
+                <Controller
+                  name="requisites"
+                  control={control}
+                  render={({ field }) => (
+                    <RequisiteBuilder
+                      rules={field.value}
+                      onChange={field.onChange}
+                      error={errors.requisites?.message}
+                    />
+                  )}
+                />
+              </div>
 
-            {/* Prerequisites */}
-            <div className="bg-white rounded-lg shadow-sm border p-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-6">Prerequisites</h2>
-              <Controller
-                name="requisites"
-                control={control}
-                render={({ field }) => (
-                  <RequisiteBuilder
-                    rules={field.value}
-                    onChange={field.onChange}
-                    error={errors.requisites?.message}
-                  />
-                )}
-              />
-            </div>
-
-            {/* Submit Buttons */}
-            <div className="flex items-center justify-end space-x-4 pt-6">
-              <button
-                type="button"
-                onClick={handleCancel}
-                className="px-6 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={!isValid || isSubmitting}
-                className="flex items-center px-6 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Updating...
-                  </>
-                ) : (
-                  <>
-                    <Save className="w-4 h-4 mr-2" />
-                    Update Course
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
+              {/* Submit Buttons */}
+              <div className="flex items-center justify-end space-x-4 pt-6">
+                <button
+                  type="button"
+                  onClick={handleCancel}
+                  className="px-6 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!isValid || isSubmitting}
+                  className="flex items-center px-6 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Updating...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-4 h-4 mr-2" />
+                      Update Course
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
         )}
 
