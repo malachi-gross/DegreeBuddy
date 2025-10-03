@@ -13,6 +13,7 @@ export interface PlannedCourse {
   department_code: string;
   prereqsMet?: boolean;
   warnings?: string[];
+  repeat_credit_limit?: number | null;
 }
 
 export interface Schedule {

@@ -307,18 +307,46 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
     semesterId: string,
     course: PlannedCourse
   ): Promise<CourseValidationResult> => {
-    // Check if course is already in schedule
-    const existingCourse = schedule.semesters.some(sem =>
-      sem.courses.some(c => c.course_id === course.course_id)
-    );
+    // Check if course is already in THIS semester
+    const targetSemester = schedule.semesters.find(sem => sem.id === semesterId);
+    const isInThisSemester = targetSemester?.courses.some(c => c.course_id === course.course_id);
 
-    if (existingCourse) {
+    if (isInThisSemester) {
       return {
         isValid: false,
-        errors: [`${course.course_id} is already in your schedule`],
+        errors: [`${course.course_id} is already in this semester. A course cannot be taken twice in the same semester.`],
         warnings: []
       };
     }
+
+    // Count how many times this course already appears in the schedule
+    const courseCount = schedule.semesters.reduce((count, sem) => {
+      return count + sem.courses.filter(c => c.course_id === course.course_id).length;
+    }, 0);
+
+    // Check if course can be repeated
+    const repeatLimit = course.repeat_credit_limit;
+
+    // If course is not repeatable (null or undefined) and already exists once, block it
+    if ((repeatLimit === null || repeatLimit === undefined) && courseCount > 0) {
+      return {
+        isValid: false,
+        errors: [`${course.course_id} is already in your schedule and cannot be repeated for credit`],
+        warnings: []
+      };
+    }
+
+    // If course has a repeat limit (not 0 for unlimited) and we've hit the limit, block it
+    if (repeatLimit !== null && repeatLimit !== undefined && repeatLimit > 0 && courseCount >= repeatLimit) {
+      return {
+        isValid: false,
+        errors: [`${course.course_id} can only be taken ${repeatLimit} time${repeatLimit > 1 ? 's' : ''} for credit (already added ${courseCount} time${courseCount > 1 ? 's' : ''})`],
+        warnings: []
+      };
+    }
+
+    // If repeat limit is 0 (unlimited), allow any number of repetitions
+    // No check needed - just continue to validation
 
     // Validate prerequisites
     const validation = await validateCourseAddition(semesterId, course.course_id);

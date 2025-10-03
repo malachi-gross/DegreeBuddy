@@ -169,6 +169,23 @@ export default function ViewCoursePage() {
                 </span>
               </div>
             </div>
+
+            {/* Repeatable for Credit */}
+            {course.repeatCreditLimit !== null && course.repeatCreditLimit !== undefined && (
+              <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                <div className="flex items-start space-x-2">
+                  <CheckCircle className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <span className="text-sm font-medium text-blue-900">Repeatable for Credit</span>
+                    <p className="text-sm text-blue-800 mt-1">
+                      {course.repeatCreditLimit === 0
+                        ? 'This course can be repeated for credit unlimited times.'
+                        : `This course can be repeated for credit up to ${course.repeatCreditLimit} time${course.repeatCreditLimit > 1 ? 's' : ''}.`}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

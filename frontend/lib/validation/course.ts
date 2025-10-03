@@ -31,6 +31,13 @@ export const courseFormSchema = z.object({
   genEdFulfillments: z.array(z.string()).default([]),
 
   requisites: z.array(z.any()).default([]), // We'll validate requisites separately
+
+  repeatCreditLimit: z.number()
+    .int('Repeat limit must be a whole number')
+    .min(0, 'Repeat limit must be at least 0')
+    .max(99, 'Repeat limit cannot exceed 99')
+    .nullable()
+    .optional(),
 });
 
 export type CourseFormSchema = z.infer<typeof courseFormSchema>;

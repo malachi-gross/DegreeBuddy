@@ -57,6 +57,7 @@ class CourseCreate(BaseModel):
     gen_ed_fulfillments: List[str] = []
     requisites: Optional[List[Dict[str, Any]]] = None  # New requisite rules structure
     same_as_course_id: Optional[str] = None  # For courses that are identical to another course
+    repeat_credit_limit: Optional[int] = None  # Number of times course can be repeated for credit
 
 class CourseUpdate(BaseModel):
     name: Optional[str] = None
@@ -66,6 +67,7 @@ class CourseUpdate(BaseModel):
     gen_ed_fulfillments: Optional[List[str]] = None
     requisites: Optional[List[Dict[str, Any]]] = None  # New requisite rules structure
     same_as_course_id: Optional[str] = None  # For courses that are identical to another course
+    repeat_credit_limit: Optional[int] = None  # Number of times course can be repeated for credit
     is_active: Optional[bool] = None
 
 class PrerequisiteGroup(BaseModel):
@@ -821,8 +823,8 @@ def create_course(course: CourseCreate):
                         same_as_id = same_as_course['id']
 
                 cur.execute("""
-                    INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status, requisites, same_as_course_id)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status, requisites, same_as_course_id, repeat_credit_limit)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING *
                 """, (
                     dept['id'],
@@ -833,7 +835,8 @@ def create_course(course: CourseCreate):
                     course.credits,
                     course.grading_status,
                     requisites_json,
-                    same_as_id
+                    same_as_id,
+                    course.repeat_credit_limit
                 ))
 
                 new_course = cur.fetchone()

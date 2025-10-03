@@ -45,6 +45,8 @@ export default function EditCoursePage() {
   const [addSameAsCourse, setAddSameAsCourse] = useState(false);
   const [sameAsDepartment, setSameAsDepartment] = useState('');
   const [sameAsCourseNumber, setSameAsCourseNumber] = useState('');
+  const [isRepeatableForCredit, setIsRepeatableForCredit] = useState(false);
+  const [isUnlimitedRepeat, setIsUnlimitedRepeat] = useState(false);
 
   // Fetch existing course data
   const { data: course, isLoading, error } = useQuery({
@@ -71,6 +73,7 @@ export default function EditCoursePage() {
       gradingStatus: 'Letter Grade' as const,
       genEdFulfillments: [],
       requisites: [],
+      repeatCreditLimit: null,
     }
   });
 
@@ -86,7 +89,14 @@ export default function EditCoursePage() {
         gradingStatus: course.gradingStatus,
         genEdFulfillments: course.genEdFulfillments,
         requisites: course.requisites,
+        repeatCreditLimit: course.repeatCreditLimit,
       });
+
+      // Set checkbox states based on existing data
+      if (course.repeatCreditLimit !== null && course.repeatCreditLimit !== undefined) {
+        setIsRepeatableForCredit(true);
+        setIsUnlimitedRepeat(course.repeatCreditLimit === 0);
+      }
     }
   }, [course, reset]);
 
@@ -269,6 +279,17 @@ export default function EditCoursePage() {
             <div className="text-lg">{watchedData.gradingStatus}</div>
           </div>
         </div>
+
+        {watchedData.repeatCreditLimit !== null && watchedData.repeatCreditLimit !== undefined && (
+          <div className="mt-4">
+            <span className="text-sm font-medium text-gray-700">Repeatable for Credit:</span>
+            <div className="text-lg">
+              {watchedData.repeatCreditLimit === 0
+                ? 'Unlimited'
+                : `Up to ${watchedData.repeatCreditLimit} time${watchedData.repeatCreditLimit > 1 ? 's' : ''}`}
+            </div>
+          </div>
+        )}
 
         <div>
           <span className="text-sm font-medium text-gray-700">Description:</span>
@@ -497,6 +518,78 @@ export default function EditCoursePage() {
                     <p className="mt-1 text-sm text-red-600">{errors.gradingStatus.message}</p>
                   )}
                 </div>
+              </div>
+
+              {/* Repeatable for Credit */}
+              <div className="mt-6">
+                <div className="flex items-center mb-3">
+                  <input
+                    type="checkbox"
+                    id="isRepeatableForCredit"
+                    checked={isRepeatableForCredit}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setIsRepeatableForCredit(checked);
+                      if (!checked) {
+                        setIsUnlimitedRepeat(false);
+                        setValue('repeatCreditLimit', null);
+                      } else if (isUnlimitedRepeat) {
+                        setValue('repeatCreditLimit', 0);
+                      }
+                    }}
+                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                  />
+                  <label htmlFor="isRepeatableForCredit" className="ml-2 text-sm font-medium text-gray-700">
+                    Course is repeatable for credit
+                  </label>
+                </div>
+
+                {isRepeatableForCredit && (
+                  <div className="ml-6 p-4 bg-blue-50 rounded-lg space-y-3">
+                    <div className="flex items-center">
+                      <input
+                        type="checkbox"
+                        id="isUnlimitedRepeat"
+                        checked={isUnlimitedRepeat}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setIsUnlimitedRepeat(checked);
+                          if (checked) {
+                            setValue('repeatCreditLimit', 0);
+                          } else {
+                            setValue('repeatCreditLimit', 1);
+                          }
+                        }}
+                        className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                      />
+                      <label htmlFor="isUnlimitedRepeat" className="ml-2 text-sm font-medium text-gray-700">
+                        Can be repeated unlimited times
+                      </label>
+                    </div>
+
+                    {!isUnlimitedRepeat && (
+                      <div>
+                        <label htmlFor="repeatCreditLimit" className="block text-sm font-medium text-gray-700 mb-2">
+                          Maximum number of times course can be repeated
+                        </label>
+                        <input
+                          type="number"
+                          {...register('repeatCreditLimit', { valueAsNumber: true })}
+                          min="1"
+                          max="99"
+                          className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                          placeholder="e.g., 3"
+                        />
+                        {errors.repeatCreditLimit && (
+                          <p className="mt-1 text-sm text-red-600">{errors.repeatCreditLimit.message}</p>
+                        )}
+                        <p className="mt-1 text-xs text-gray-500">
+                          Enter how many times this course can be taken for credit
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 

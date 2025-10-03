@@ -64,6 +64,7 @@ export interface AdminCourse {
   requisites: RequisiteRule[];
   isActive: boolean;
   sameAsCourseId?: string;
+  repeatCreditLimit?: number | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -78,6 +79,7 @@ export interface CourseFormData {
   genEdFulfillments: GenEdFulfillment[];
   requisites: RequisiteRule[];
   sameAsCourseId?: string;
+  repeatCreditLimit?: number | null;
 }
 
 // Program Management

@@ -89,6 +89,7 @@ export const adminCourseApi = {
         requisites: course.requisites || [],
         isActive: course.is_active,
         sameAsCourseId: course.same_as_course_id,
+        repeatCreditLimit: course.repeat_credit_limit,
         createdAt: course.created_at,
         updatedAt: course.updated_at,
       }));
@@ -113,6 +114,7 @@ export const adminCourseApi = {
         requisites: data.requisites || [],
         isActive: data.is_active,
         sameAsCourseId: data.same_as_course_id,
+        repeatCreditLimit: data.repeat_credit_limit,
         createdAt: data.created_at,
         updatedAt: data.updated_at,
       };
@@ -134,6 +136,7 @@ export const adminCourseApi = {
         gen_ed_fulfillments: courseData.genEdFulfillments,
         requisites: courseData.requisites || null,
         same_as_course_id: courseData.sameAsCourseId || null,
+        repeat_credit_limit: courseData.repeatCreditLimit ?? null,
       };
 
       const { data } = await adminApi.post('/api/admin/courses', backendData);
@@ -155,6 +158,7 @@ export const adminCourseApi = {
       if (updates.genEdFulfillments !== undefined) backendUpdates.gen_ed_fulfillments = updates.genEdFulfillments;
       if (updates.requisites !== undefined) backendUpdates.requisites = updates.requisites || null;
       if (updates.sameAsCourseId !== undefined) backendUpdates.same_as_course_id = updates.sameAsCourseId || null;
+      if (updates.repeatCreditLimit !== undefined) backendUpdates.repeat_credit_limit = updates.repeatCreditLimit ?? null;
 
       const { data } = await adminApi.put(`/api/admin/courses/${encodeURIComponent(courseId)}`, backendUpdates);
       return data;

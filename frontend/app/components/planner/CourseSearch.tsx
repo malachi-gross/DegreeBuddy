@@ -36,10 +36,13 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
     enabled: debouncedQuery.length > 2 || (genEdFilter && debouncedQuery.length >= 0),
   });
 
-  // Get all courses already in the schedule
-  const scheduledCourseIds = new Set(
-    schedule.semesters.flatMap(sem => sem.courses.map(c => c.course_id))
-  );
+  // Get count of each course in the schedule (for repeat checking)
+  const scheduledCourseCounts = new Map<string, number>();
+  schedule.semesters.forEach(sem => {
+    sem.courses.forEach(c => {
+      scheduledCourseCounts.set(c.course_id, (scheduledCourseCounts.get(c.course_id) || 0) + 1);
+    });
+  });
 
   const handleAddCourse = async (course: any) => {
     const plannedCourse: PlannedCourse = {
@@ -47,6 +50,7 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
       name: course.name,
       credits: course.credits || '0',
       department_code: course.department_code,
+      repeat_credit_limit: course.repeat_credit_limit,
     };
 
     // If we have a target semester, validate before adding
@@ -115,7 +119,23 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
       {courses && courses.length > 0 && (
         <div className="space-y-2 max-h-[400px] overflow-y-auto">
           {courses.map((course) => {
-            const isScheduled = scheduledCourseIds.has(course.course_id);
+            const courseCount = scheduledCourseCounts.get(course.course_id) || 0;
+            const repeatLimit = course.repeat_credit_limit;
+
+            // Check if course can still be added
+            let isScheduled = false;
+            if (courseCount > 0) {
+              // If course is not repeatable (null/undefined), block after first instance
+              if (repeatLimit === null || repeatLimit === undefined) {
+                isScheduled = true;
+              }
+              // If course has a specific repeat limit (not 0), check if we've hit it
+              else if (repeatLimit > 0 && courseCount >= repeatLimit) {
+                isScheduled = true;
+              }
+              // If repeatLimit is 0 (unlimited), never block
+            }
+
             const requirementMatches = findCourseRequirementMatches(course.course_id, selectedPrograms);
             const hasRequirementMatch = requirementMatches.length > 0;
 
@@ -159,7 +179,13 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
                         ? 'bg-blue-500 text-white hover:bg-blue-600'
                         : 'bg-gray-500 text-white hover:bg-gray-600'
                   )}
-                  title={isScheduled ? 'Already in schedule' : 'Add to schedule'}
+                  title={
+                    isScheduled
+                      ? (repeatLimit !== null && repeatLimit !== undefined && repeatLimit > 0)
+                        ? `Can only be taken ${repeatLimit} time${repeatLimit > 1 ? 's' : ''} (already added ${courseCount})`
+                        : 'Already in schedule'
+                      : 'Add to schedule'
+                  }
                 >
                   <Plus className="w-4 h-4" />
                 </button>
