@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { RequisiteNode, CourseReference } from '../../types/admin';
-import { ChevronRight, ChevronDown, BookOpen, Link as LinkIcon } from 'lucide-react';
+import { ChevronRight, ChevronDown, BookOpen } from 'lucide-react';
 
 interface RequisiteTreeDisplayProps {
   node: RequisiteNode;
@@ -76,8 +76,19 @@ const TreeConnector: React.FC<{ isLast: boolean; level: number }> = ({ isLast, l
   if (level === 0) return null;
 
   return (
-    <div className="flex items-center h-6 w-6 mr-2">
-      <div className={`w-3 h-3 border-l-2 border-gray-300 ${!isLast ? 'border-b-2' : ''}`} />
+    <div className="relative flex items-center h-6 w-6 mr-2">
+      {isLast ? (
+        // Last item: L-shaped connector (└─)
+        <div className="w-3 h-3 border-l-2 border-b-2 border-gray-300" />
+      ) : (
+        // Non-last item: T-shaped connector (├─)
+        <>
+          {/* Vertical line extending through the full height */}
+          <div className="absolute left-0 top-0 bottom-0 w-0 border-l-2 border-gray-300" />
+          {/* Horizontal branch to the right - centered */}
+          <div className="absolute left-0 top-1/2 w-3 border-t-2 border-gray-300" />
+        </>
+      )}
     </div>
   );
 };
@@ -88,7 +99,7 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeProps> = ({
   isLast,
   parentOperator
 }) => {
-  const [isExpanded, setIsExpanded] = React.useState(level < 2); // Auto-expand first 2 levels
+  const [isExpanded, setIsExpanded] = React.useState(true); // Default all groups to expanded
 
   if (node.type === 'course') {
     if (!node.course || !node.course.department || !node.course.number) {
@@ -132,17 +143,15 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeProps> = ({
 
     const operator = node.operator || 'AND';
     const selectCount = node.selectCount;
-    const hasMultipleLevels = node.children.some(child =>
-      child.type === 'group' && child.children && child.children.length > 0
-    );
+    const hasChildren = node.children.length > 1; // Allow collapse for any group with multiple children
 
     return (
       <div className="space-y-1">
         <div className="flex items-center space-x-2">
           <TreeConnector isLast={isLast} level={level} />
 
-          {/* Expand/Collapse toggle for complex groups */}
-          {hasMultipleLevels && (
+          {/* Expand/Collapse toggle for any group with multiple children */}
+          {hasChildren && (
             <button
               onClick={() => setIsExpanded(!isExpanded)}
               className="flex items-center space-x-1 p-1 hover:bg-gray-100 rounded"
@@ -166,35 +175,24 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeProps> = ({
         </div>
 
         {/* Render children */}
-        {(isExpanded || !hasMultipleLevels) && (
+        {isExpanded && (
           <div className="ml-4 space-y-1">
             {node.children.map((child, index) => (
-              <div key={child.id} className="relative">
-                <RequisiteNodeComponent
-                  node={child}
-                  level={level + 1}
-                  isLast={index === node.children.length - 1}
-                  parentOperator={operator}
-                />
-
-                {/* Operator connector between children (except last) */}
-                {index < node.children.length - 1 && (
-                  <div className="flex items-center my-1 ml-6">
-                    <div className="flex items-center space-x-2 text-xs text-gray-700">
-                      <LinkIcon className="w-3 h-3" />
-                      <OperatorBadge operator={operator} variant="secondary" selectCount={selectCount} />
-                    </div>
-                  </div>
-                )}
-              </div>
+              <RequisiteNodeComponent
+                key={child.id}
+                node={child}
+                level={level + 1}
+                isLast={index === node.children.length - 1}
+                parentOperator={operator}
+              />
             ))}
           </div>
         )}
 
         {/* Show collapsed summary if not expanded */}
-        {!isExpanded && hasMultipleLevels && (
+        {!isExpanded && (
           <div className="ml-8 text-xs text-gray-700 italic">
-            Click to expand {node.children.length} nested requirements...
+            Click to expand {node.children.length} {operator === 'AND' ? 'requirement' : 'option'}{node.children.length !== 1 ? 's' : ''}...
           </div>
         )}
       </div>
