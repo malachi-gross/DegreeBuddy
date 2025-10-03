@@ -96,63 +96,30 @@ const SimpleNodeComponent: React.FC<SimpleNodeProps> = ({
     const operator = node.operator || 'AND';
     const selectCount = node.selectCount;
 
-    // For simple inline display
-    if (isInline || level > 1) {
-      return (
-        <span className="inline-flex items-center gap-1 flex-wrap">
-          <span className="text-gray-700 text-xs">
-            ({node.children.length} {operator === 'AND' ? 'req' : operator === 'OR' ? 'opt' : `pick ${selectCount}`})
-          </span>
-          <SimpleOperatorBadge operator={operator} compact={compact} selectCount={selectCount} />
-          <span className="inline-flex items-center gap-1 flex-wrap">
-            {node.children.map((child, index) => (
-              <span key={child.id} className="inline-flex items-center gap-1">
-                <SimpleNodeComponent
-                  node={child}
-                  level={level + 1}
-                  isInline={true}
-                  compact={compact}
-                />
-                {index < node.children.length - 1 && (
-                  <span className="text-gray-400 text-xs mx-0.5">
-                    {operator === 'AND' ? '&' : '|'}
-                  </span>
-                )}
-              </span>
-            ))}
-          </span>
-        </span>
-      );
-    }
-
-    // For block display at root level
+    // Tree-like block display
     return (
-      <div className={`space-y-1 ${compact ? 'text-xs' : 'text-sm'}`}>
-        <div className="flex items-center gap-2 mb-1">
+      <div className={`space-y-1.5 ${compact ? 'text-xs' : 'text-sm'}`}>
+        <div className="flex items-center gap-2">
           <SimpleOperatorBadge operator={operator} compact={compact} selectCount={selectCount} />
           <span className="text-gray-700 text-xs">
             {operator === 'CHOOSE_N'
-              ? `Pick ${selectCount} from ${node.children.length} option${node.children.length !== 1 ? 's' : ''}`
+              ? `Pick ${selectCount} from ${node.children.length}`
               : `${node.children.length} ${operator === 'AND' ? 'requirement' : 'option'}${node.children.length !== 1 ? 's' : ''}`
             }
           </span>
         </div>
 
-        <div className={`flex flex-wrap gap-1 ${compact ? 'gap-0.5' : 'gap-1'}`}>
-          {node.children.map((child, index) => (
-            <span key={child.id} className="inline-flex items-center gap-1">
+        <div className="ml-4 space-y-1">
+          {node.children.map((child) => (
+            <div key={child.id} className="flex items-start gap-2">
+              <span className="text-gray-400 text-xs mt-1">•</span>
               <SimpleNodeComponent
                 node={child}
                 level={level + 1}
-                isInline={true}
+                isInline={false}
                 compact={compact}
               />
-              {index < node.children.length - 1 && (
-                <span className="text-gray-400 text-xs">
-                  {operator === 'AND' ? ' & ' : ' | '}
-                </span>
-              )}
-            </span>
+            </div>
           ))}
         </div>
       </div>
