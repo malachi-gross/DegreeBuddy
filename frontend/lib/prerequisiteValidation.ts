@@ -6,6 +6,8 @@ export interface PrerequisiteValidation {
   isValid: boolean;
   errors: PrerequisiteError[];
   warnings: PrerequisiteWarning[];
+  needsInstructorPermission?: boolean;
+  instructorPermissionContext?: 'OR' | 'AND';
 }
 
 export interface PrerequisiteError {
@@ -55,13 +57,57 @@ function expandCoursesWithSameAs(
   return Array.from(expanded);
 }
 
+/**
+ * Checks if an expression tree contains instructor permission and determines the context
+ */
+function checkForInstructorPermission(
+  expression: any
+): { hasPermission: boolean; context?: 'OR' | 'AND' } {
+  if (!expression) {
+    return { hasPermission: false };
+  }
+
+  // Check if this is the instructor permission course
+  if (expression.type === 'course') {
+    const courseId = expression.course?.id || expression.course_id || expression.courseId;
+    if (courseId === 'INSTRUCTOR_PERMISSION') {
+      return { hasPermission: true };
+    }
+  }
+
+  // Check groups
+  if (expression.type === 'group' && expression.children) {
+    const childrenWithPermission = expression.children.filter((child: any) => {
+      const result = checkForInstructorPermission(child);
+      return result.hasPermission;
+    });
+
+    if (childrenWithPermission.length > 0) {
+      // Determine context based on operator
+      const operator = expression.operator;
+      if (operator === 'OR') {
+        return { hasPermission: true, context: 'OR' };
+      } else if (operator === 'AND') {
+        return { hasPermission: true, context: 'AND' };
+      } else if (operator === 'CHOOSE_N') {
+        // CHOOSE_N acts like OR for instructor permission
+        return { hasPermission: true, context: 'OR' };
+      }
+      return { hasPermission: true, context: 'AND' };
+    }
+  }
+
+  return { hasPermission: false };
+}
+
 export function validatePrerequisites(
   courseId: string,
   semesterId: string,
   semesters: Semester[],
   courseDetails?: CourseWithRequisites,
   transferCredits: Array<{ course_id: string }> = [],
-  courseDetailsMap?: Map<string, CourseWithRequisites>
+  courseDetailsMap?: Map<string, CourseWithRequisites>,
+  hasInstructorPermission: boolean = false
 ): PrerequisiteValidation {
   const errors: PrerequisiteError[] = [];
   const warnings: PrerequisiteWarning[] = [];
@@ -84,9 +130,20 @@ export function validatePrerequisites(
     concurrentCourses = expandCoursesWithSameAs(concurrentCourses, courseDetailsMap);
   }
 
+  // Check if expression contains instructor permission
+  let needsInstructorPermission = false;
+  let instructorPermissionContext: 'OR' | 'AND' | undefined = undefined;
+
   // Process each requisite rule
   for (const requisite of courseDetails.requisites) {
     const { requisiteType, expression } = requisite;
+
+    // Check if this expression contains instructor permission
+    const permissionInfo = checkForInstructorPermission(expression);
+    if (permissionInfo.hasPermission) {
+      needsInstructorPermission = true;
+      instructorPermissionContext = permissionInfo.context;
+    }
 
     switch (requisiteType) {
       case 'prerequisite':
@@ -94,7 +151,8 @@ export function validatePrerequisites(
         const prereqValidation = validateRequisiteExpression(
           expression,
           completedCourses,
-          [] // No concurrent courses allowed for prerequisites
+          [], // No concurrent courses allowed for prerequisites
+          hasInstructorPermission
         );
 
         if (!prereqValidation.isValid) {
@@ -111,7 +169,8 @@ export function validatePrerequisites(
         const preOrCoreqValidation = validateRequisiteExpression(
           expression,
           completedCourses,
-          concurrentCourses
+          concurrentCourses,
+          hasInstructorPermission
         );
 
         if (!preOrCoreqValidation.isValid) {
@@ -128,7 +187,8 @@ export function validatePrerequisites(
         const coreqValidation = validateRequisiteExpression(
           expression,
           [], // No completed courses count for corequisites
-          concurrentCourses
+          concurrentCourses,
+          hasInstructorPermission
         );
 
         if (!coreqValidation.isValid) {
@@ -145,7 +205,8 @@ export function validatePrerequisites(
         const defaultValidation = validateRequisiteExpression(
           expression,
           completedCourses,
-          []
+          [],
+          hasInstructorPermission
         );
 
         if (!defaultValidation.isValid) {
@@ -170,12 +231,21 @@ export function validatePrerequisites(
     });
   }
 
-  return {
+  // If there are errors and instructor permission is available, return special validation state
+  const result: PrerequisiteValidation = {
     courseId,
     isValid: errors.length === 0,
     errors,
     warnings
   };
+
+  // Add instructor permission info if available and there are errors
+  if (needsInstructorPermission && errors.length > 0 && !hasInstructorPermission) {
+    result.needsInstructorPermission = true;
+    result.instructorPermissionContext = instructorPermissionContext;
+  }
+
+  return result;
 }
 
 export function validateBulkPrerequisites(
@@ -205,7 +275,8 @@ export function validateBulkPrerequisites(
 function validateRequisiteExpression(
   expression: any,
   completedCourses: string[],
-  concurrentCourses: string[]
+  concurrentCourses: string[],
+  hasInstructorPermission: boolean = false
 ): { isValid: boolean; missingCourses: string[] } {
   if (!expression) {
     return { isValid: true, missingCourses: [] };
@@ -221,6 +292,11 @@ function validateRequisiteExpression(
         return { isValid: true, missingCourses: [] };
       }
 
+      // Instructor permission always satisfies itself
+      if (courseId === 'INSTRUCTOR_PERMISSION') {
+        return { isValid: hasInstructorPermission, missingCourses: hasInstructorPermission ? [] : [courseId] };
+      }
+
       if (allAvailableCourses.includes(courseId)) {
         return { isValid: true, missingCourses: [] };
       }
@@ -229,7 +305,7 @@ function validateRequisiteExpression(
     case 'group':
       // Handle group expressions with operators
       const groupResults = expression.children?.map((child: any) =>
-        validateRequisiteExpression(child, completedCourses, concurrentCourses)
+        validateRequisiteExpression(child, completedCourses, concurrentCourses, hasInstructorPermission)
       ) || [];
 
       switch (expression.operator) {
@@ -268,7 +344,7 @@ function validateRequisiteExpression(
 
     case 'and':
       const andResults = expression.children?.map((child: any) =>
-        validateRequisiteExpression(child, completedCourses, concurrentCourses)
+        validateRequisiteExpression(child, completedCourses, concurrentCourses, hasInstructorPermission)
       ) || [];
 
       const andMissing = andResults.flatMap((result: any) => result.missingCourses);
@@ -278,7 +354,7 @@ function validateRequisiteExpression(
 
     case 'or':
       const orResults = expression.children?.map((child: any) =>
-        validateRequisiteExpression(child, completedCourses, concurrentCourses)
+        validateRequisiteExpression(child, completedCourses, concurrentCourses, hasInstructorPermission)
       ) || [];
 
       const orValid = orResults.some((result: any) => result.isValid);
@@ -288,7 +364,7 @@ function validateRequisiteExpression(
 
     case 'count':
       const countResults = expression.children?.map((child: any) =>
-        validateRequisiteExpression(child, completedCourses, concurrentCourses)
+        validateRequisiteExpression(child, completedCourses, concurrentCourses, hasInstructorPermission)
       ) || [];
 
       const validCount = countResults.filter((result: any) => result.isValid).length;

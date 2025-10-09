@@ -11,16 +11,19 @@ export interface CourseValidationResult {
   isValid: boolean;
   errors: string[];
   warnings: string[];
+  needsInstructorPermission?: boolean;
+  instructorPermissionContext?: 'OR' | 'AND';
 }
 
 interface ScheduleContextType {
   schedule: Schedule;
   selectedPrograms: Program[];
   transferCredits: TransferCredit[];
+  instructorPermissions: Map<string, Set<string>>;
   addSemester: () => void;
   removeSemester: (semesterId: string) => void;
   addCourse: (semesterId: string, course: PlannedCourse) => void;
-  addCourseWithValidation: (semesterId: string, course: PlannedCourse) => Promise<CourseValidationResult>;
+  addCourseWithValidation: (semesterId: string, course: PlannedCourse, hasInstructorPermission?: boolean) => Promise<CourseValidationResult>;
   removeCourse: (semesterId: string, courseId: string) => void;
   moveCourse: (fromSemesterId: string, toSemesterId: string, courseId: string) => void;
   getCompletedCourses: (beforeSemesterId?: string) => string[];
@@ -35,6 +38,9 @@ interface ScheduleContextType {
   getCurrentAcademicYear: () => number;
   addNextSemester: () => void;
   getLastSemester: () => Semester | null;
+  addInstructorPermission: (semesterId: string, courseId: string) => void;
+  removeInstructorPermission: (semesterId: string, courseId: string) => void;
+  hasInstructorPermission: (semesterId: string, courseId: string) => boolean;
 }
 
 const ScheduleContext = createContext<ScheduleContextType | undefined>(undefined);
@@ -44,6 +50,7 @@ const STORAGE_KEYS = {
   SCHEDULE: 'pathfinder_schedule',
   SELECTED_PROGRAMS: 'pathfinder_selected_programs',
   TRANSFER_CREDITS: 'pathfinder_transfer_credits',
+  INSTRUCTOR_PERMISSIONS: 'pathfinder_instructor_permissions',
 } as const;
 
 // Safe localStorage utilities for SSR compatibility
@@ -117,6 +124,7 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
 
   const [selectedPrograms, setSelectedPrograms] = useState<Program[]>([]);
   const [transferCredits, setTransferCredits] = useState<TransferCredit[]>([]);
+  const [instructorPermissions, setInstructorPermissions] = useState<Map<string, Set<string>>>(new Map());
   const [isHydrated, setIsHydrated] = useState(false);
 
   // Load from localStorage after component mounts (client-side only)
@@ -124,6 +132,7 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
     const savedSchedule = storage.get(STORAGE_KEYS.SCHEDULE);
     const savedPrograms = storage.get(STORAGE_KEYS.SELECTED_PROGRAMS);
     const savedCredits = storage.get(STORAGE_KEYS.TRANSFER_CREDITS);
+    const savedPermissions = storage.get(STORAGE_KEYS.INSTRUCTOR_PERMISSIONS);
 
     if (savedSchedule) {
       setSchedule({
@@ -139,6 +148,15 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
 
     if (savedCredits) {
       setTransferCredits(savedCredits);
+    }
+
+    if (savedPermissions) {
+      // Convert saved object back to Map<string, Set<string>>
+      const permissionsMap = new Map<string, Set<string>>();
+      Object.entries(savedPermissions).forEach(([semesterId, courseIds]) => {
+        permissionsMap.set(semesterId, new Set(courseIds as string[]));
+      });
+      setInstructorPermissions(permissionsMap);
     }
 
     setIsHydrated(true);
@@ -162,6 +180,17 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
       storage.set(STORAGE_KEYS.TRANSFER_CREDITS, transferCredits);
     }
   }, [transferCredits, isHydrated]);
+
+  useEffect(() => {
+    if (isHydrated) {
+      // Convert Map<string, Set<string>> to plain object for storage
+      const permissionsObj: Record<string, string[]> = {};
+      instructorPermissions.forEach((courseIds, semesterId) => {
+        permissionsObj[semesterId] = Array.from(courseIds);
+      });
+      storage.set(STORAGE_KEYS.INSTRUCTOR_PERMISSIONS, permissionsObj);
+    }
+  }, [instructorPermissions, isHydrated]);
 
   const addSemester = useCallback(() => {
     const lastSemester = schedule.semesters[schedule.semesters.length - 1];
@@ -286,12 +315,49 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
     setSelectedPrograms((prev) => prev.filter((p) => p.program_id !== programId));
   }, []);
 
+  const addInstructorPermission = useCallback((semesterId: string, courseId: string) => {
+    setInstructorPermissions((prev) => {
+      const newMap = new Map(prev);
+      const semesterPermissions = newMap.get(semesterId) || new Set<string>();
+      semesterPermissions.add(courseId);
+      newMap.set(semesterId, semesterPermissions);
+      return newMap;
+    });
+  }, []);
+
+  const removeInstructorPermission = useCallback((semesterId: string, courseId: string) => {
+    setInstructorPermissions((prev) => {
+      const newMap = new Map(prev);
+      const semesterPermissions = newMap.get(semesterId);
+      if (semesterPermissions) {
+        semesterPermissions.delete(courseId);
+        if (semesterPermissions.size === 0) {
+          newMap.delete(semesterId);
+        } else {
+          newMap.set(semesterId, semesterPermissions);
+        }
+      }
+      return newMap;
+    });
+  }, []);
+
+  const hasInstructorPermission = useCallback((semesterId: string, courseId: string): boolean => {
+    return instructorPermissions.get(semesterId)?.has(courseId) || false;
+  }, [instructorPermissions]);
+
   const validateCourseAddition = useCallback(async (
     semesterId: string,
     courseId: string
   ): Promise<CourseValidationResult> => {
     try {
-      const validation = await validateCoursePrerequisites(courseId, semesterId, schedule.semesters, transferCredits);
+      const hasPermission = hasInstructorPermission(semesterId, courseId);
+      const validation = await validateCoursePrerequisites(
+        courseId,
+        semesterId,
+        schedule.semesters,
+        transferCredits,
+        hasPermission
+      );
       return validation;
     } catch (error) {
       console.error('Error validating course prerequisites:', error);
@@ -301,11 +367,12 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
         warnings: []
       };
     }
-  }, [schedule.semesters, transferCredits]);
+  }, [schedule.semesters, transferCredits, hasInstructorPermission]);
 
   const addCourseWithValidation = useCallback(async (
     semesterId: string,
-    course: PlannedCourse
+    course: PlannedCourse,
+    hasInstructorPermissionOverride?: boolean
   ): Promise<CourseValidationResult> => {
     // Check if course is already in THIS semester
     const targetSemester = schedule.semesters.find(sem => sem.id === semesterId);
@@ -348,6 +415,11 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
     // If repeat limit is 0 (unlimited), allow any number of repetitions
     // No check needed - just continue to validation
 
+    // If instructor permission override is provided, store it
+    if (hasInstructorPermissionOverride) {
+      addInstructorPermission(semesterId, course.course_id);
+    }
+
     // Validate prerequisites
     const validation = await validateCourseAddition(semesterId, course.course_id);
 
@@ -357,7 +429,7 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
     }
 
     return validation;
-  }, [schedule.semesters, validateCourseAddition, addCourse]);
+  }, [schedule.semesters, validateCourseAddition, addCourse, addInstructorPermission]);
 
   const addTransferCredit = useCallback((credit: TransferCredit) => {
     setTransferCredits((prev) => [...prev, credit]);
@@ -478,6 +550,7 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
         schedule,
         selectedPrograms,
         transferCredits,
+        instructorPermissions,
         addSemester,
         removeSemester,
         addCourse,
@@ -496,6 +569,9 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
         getCurrentAcademicYear,
         addNextSemester,
         getLastSemester,
+        addInstructorPermission,
+        removeInstructorPermission,
+        hasInstructorPermission,
       }}
     >
       {children}

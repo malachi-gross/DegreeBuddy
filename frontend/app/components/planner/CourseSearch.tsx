@@ -44,7 +44,7 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
     });
   });
 
-  const handleAddCourse = async (course: any) => {
+  const handleAddCourse = async (course: any, hasInstructorPermission: boolean = false) => {
     const plannedCourse: PlannedCourse = {
       course_id: course.course_id,
       name: course.name,
@@ -56,7 +56,7 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
     // If we have a target semester, validate before adding
     if (targetSemesterId) {
       try {
-        const validation = await addCourseWithValidation(targetSemesterId, plannedCourse);
+        const validation = await addCourseWithValidation(targetSemesterId, plannedCourse, hasInstructorPermission);
 
         if (validation.isValid || validation.errors.length === 0) {
           // Course was added successfully, call onAddCourse if provided
@@ -88,6 +88,13 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
       if (onAddCourse) {
         onAddCourse(plannedCourse);
       }
+    }
+  };
+
+  const handleInstructorPermission = () => {
+    if (validationModal.course) {
+      // Retry adding the course with instructor permission
+      handleAddCourse(validationModal.course, true);
     }
   };
 
@@ -207,6 +214,7 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
         onClose={() => setValidationModal({ isOpen: false, validation: null, course: null })}
         validation={validationModal.validation}
         courseId={validationModal.course?.course_id}
+        onInstructorPermission={handleInstructorPermission}
       />
     </div>
   );

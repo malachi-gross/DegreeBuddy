@@ -105,6 +105,14 @@ const CourseSearch: React.FC<CourseSearchProps> = ({ onSelect, exclude = [], pla
   const [isSearching, setIsSearching] = useState(false);
   const [showResults, setShowResults] = useState(false);
 
+  // Hardcoded instructor permission option
+  const instructorPermission: CourseReference = {
+    id: 'INSTRUCTOR_PERMISSION',
+    department: 'INSTRUCTOR',
+    number: 'PERMISSION',
+    name: 'Permission of Instructor'
+  };
+
   const handleSearch = async (searchQuery: string) => {
     setQuery(searchQuery);
     if (searchQuery.trim().length < 2) {
@@ -117,7 +125,21 @@ const CourseSearch: React.FC<CourseSearchProps> = ({ onSelect, exclude = [], pla
     setShowResults(true);
     try {
       const courses = await searchCourses(searchQuery);
-      setResults(courses.filter(course => !exclude.includes(`${course.department} ${course.number}`)));
+      const filteredCourses = courses.filter(course => !exclude.includes(`${course.department} ${course.number}`));
+
+      // Add instructor permission option if it matches the search and isn't excluded
+      const instructorPermissionMatches =
+        'permission'.includes(searchQuery.toLowerCase()) ||
+        'instructor'.includes(searchQuery.toLowerCase()) ||
+        'instr'.includes(searchQuery.toLowerCase());
+
+      const instructorPermissionExcluded = exclude.includes(`${instructorPermission.department} ${instructorPermission.number}`);
+
+      if (instructorPermissionMatches && !instructorPermissionExcluded) {
+        setResults([instructorPermission, ...filteredCourses]);
+      } else {
+        setResults(filteredCourses);
+      }
     } catch (error) {
       console.error('Error searching courses:', error);
       setResults([]);
@@ -157,7 +179,8 @@ const CourseSearch: React.FC<CourseSearchProps> = ({ onSelect, exclude = [], pla
                 key={course.id}
                 type="button"
                 onClick={() => handleSelect(course)}
-                className="w-full text-left p-3 hover:bg-gray-50 border-b last:border-b-0 focus:bg-blue-50 focus:outline-none"
+                className={`w-full text-left p-3 hover:bg-gray-50 border-b last:border-b-0 focus:bg-blue-50 focus:outline-none ${course.id === 'INSTRUCTOR_PERMISSION' ? 'bg-amber-50 hover:bg-amber-100' : ''
+                  }`}
               >
                 <div className="font-medium text-gray-900">
                   {course.department} {course.number}
@@ -302,36 +325,39 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
                   <div className="text-sm text-gray-700">{node.course.name}</div>
                 </div>
 
-                <div>
-                  <label htmlFor={`grade-${node.id}`} className="block text-sm font-medium text-gray-700 mb-1">
-                    Minimum Grade Required
-                  </label>
-                  <select
-                    id={`grade-${node.id}`}
-                    value={node.course.minimumGrade || ''}
-                    onChange={(e) => updateNode({
-                      course: {
-                        ...node.course!,
-                        minimumGrade: e.target.value as MinimumGrade || undefined
-                      }
-                    })}
-                    className="block w-full text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
-                  >
-                    <option value="">No minimum grade</option>
-                    <option value="A">A</option>
-                    <option value="A-">A-</option>
-                    <option value="B+">B+</option>
-                    <option value="B">B</option>
-                    <option value="B-">B-</option>
-                    <option value="C+">C+</option>
-                    <option value="C">C</option>
-                    <option value="C-">C-</option>
-                    <option value="D+">D+</option>
-                    <option value="D">D</option>
-                    <option value="D-">D-</option>
-                    <option value="F">F</option>
-                  </select>
-                </div>
+                {/* Only show minimum grade for actual courses, not instructor permission */}
+                {node.course.id !== 'INSTRUCTOR_PERMISSION' && (
+                  <div>
+                    <label htmlFor={`grade-${node.id}`} className="block text-sm font-medium text-gray-700 mb-1">
+                      Minimum Grade Required
+                    </label>
+                    <select
+                      id={`grade-${node.id}`}
+                      value={node.course.minimumGrade || ''}
+                      onChange={(e) => updateNode({
+                        course: {
+                          ...node.course!,
+                          minimumGrade: e.target.value as MinimumGrade || undefined
+                        }
+                      })}
+                      className="block w-full text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                    >
+                      <option value="">No minimum grade</option>
+                      <option value="A">A</option>
+                      <option value="A-">A-</option>
+                      <option value="B+">B+</option>
+                      <option value="B">B</option>
+                      <option value="B-">B-</option>
+                      <option value="C+">C+</option>
+                      <option value="C">C</option>
+                      <option value="C-">C-</option>
+                      <option value="D+">D+</option>
+                      <option value="D">D</option>
+                      <option value="D-">D-</option>
+                      <option value="F">F</option>
+                    </select>
+                  </div>
+                )}
 
                 <button
                   type="button"
@@ -534,8 +560,8 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
             onClick={() => addRule('prerequisite')}
             disabled={hasPrerequisite}
             className={`px-4 py-2 text-sm rounded-md transition-colors ${hasPrerequisite
-                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
+              ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+              : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
               }`}
             title={hasPrerequisite ? 'Prerequisite rule already exists' : 'Add prerequisite rule'}
           >
@@ -546,8 +572,8 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
             onClick={() => addRule('corequisite')}
             disabled={hasCorequisite}
             className={`px-4 py-2 text-sm rounded-md transition-colors ${hasCorequisite
-                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                : 'bg-green-100 text-green-700 hover:bg-green-200'
+              ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+              : 'bg-green-100 text-green-700 hover:bg-green-200'
               }`}
             title={hasCorequisite ? 'Corequisite rule already exists' : 'Add corequisite rule'}
           >
@@ -558,8 +584,8 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
             onClick={() => addRule('pre_or_corequisite')}
             disabled={hasPreOrCorequisite}
             className={`px-4 py-2 text-sm rounded-md transition-colors ${hasPreOrCorequisite
-                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                : 'bg-purple-100 text-purple-700 hover:bg-purple-200'
+              ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+              : 'bg-purple-100 text-purple-700 hover:bg-purple-200'
               }`}
             title={hasPreOrCorequisite ? 'Pre/Corequisite rule already exists' : 'Add pre/corequisite rule'}
           >
