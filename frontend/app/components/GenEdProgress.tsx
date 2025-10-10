@@ -184,11 +184,6 @@ function GenEdRequirementItem({ requirement, onAddCourse }: GenEdRequirementItem
         )}>
           {requirement.categoryName}
         </span>
-        {requirement.isConflicted && (
-          <span className="text-xs bg-orange-100 text-orange-700 px-2 py-1 rounded" title="Course could fulfill other FC requirements">
-            Multi-FC
-          </span>
-        )}
       </div>
 
       {/* Show assigned course (not all fulfilling courses) */}
