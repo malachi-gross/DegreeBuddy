@@ -2,7 +2,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { Semester, PlannedCourse, Schedule } from '@/types/planner';
+import { Semester, PlannedCourse, Schedule, ScheduleVersion } from '@/types/planner';
 import { Program } from '@/types/program';
 import { validateCoursePrerequisites, preloadScheduleCourses } from '@/lib/courseCache';
 import { TransferCredit } from '@/app/components/TransferCreditManager';
@@ -20,6 +20,7 @@ interface ScheduleContextType {
   selectedPrograms: Program[];
   transferCredits: TransferCredit[];
   instructorPermissions: Map<string, Set<string>>;
+  scheduleVersions: ScheduleVersion[];
   addSemester: () => void;
   removeSemester: (semesterId: string) => void;
   addCourse: (semesterId: string, course: PlannedCourse) => void;
@@ -41,6 +42,10 @@ interface ScheduleContextType {
   addInstructorPermission: (semesterId: string, courseId: string) => void;
   removeInstructorPermission: (semesterId: string, courseId: string) => void;
   hasInstructorPermission: (semesterId: string, courseId: string) => boolean;
+  saveScheduleVersion: (name: string, description?: string) => void;
+  loadScheduleVersion: (versionId: string) => void;
+  deleteScheduleVersion: (versionId: string) => void;
+  renameScheduleVersion: (versionId: string, newName: string) => void;
 }
 
 const ScheduleContext = createContext<ScheduleContextType | undefined>(undefined);
@@ -51,6 +56,7 @@ const STORAGE_KEYS = {
   SELECTED_PROGRAMS: 'pathfinder_selected_programs',
   TRANSFER_CREDITS: 'pathfinder_transfer_credits',
   INSTRUCTOR_PERMISSIONS: 'pathfinder_instructor_permissions',
+  SCHEDULE_VERSIONS: 'pathfinder_schedule_versions',
 } as const;
 
 // Safe localStorage utilities for SSR compatibility
@@ -125,6 +131,7 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
   const [selectedPrograms, setSelectedPrograms] = useState<Program[]>([]);
   const [transferCredits, setTransferCredits] = useState<TransferCredit[]>([]);
   const [instructorPermissions, setInstructorPermissions] = useState<Map<string, Set<string>>>(new Map());
+  const [scheduleVersions, setScheduleVersions] = useState<ScheduleVersion[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
 
   // Load from localStorage after component mounts (client-side only)
@@ -133,6 +140,7 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
     const savedPrograms = storage.get(STORAGE_KEYS.SELECTED_PROGRAMS);
     const savedCredits = storage.get(STORAGE_KEYS.TRANSFER_CREDITS);
     const savedPermissions = storage.get(STORAGE_KEYS.INSTRUCTOR_PERMISSIONS);
+    const savedVersions = storage.get(STORAGE_KEYS.SCHEDULE_VERSIONS);
 
     if (savedSchedule) {
       setSchedule({
@@ -157,6 +165,23 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
         permissionsMap.set(semesterId, new Set(courseIds as string[]));
       });
       setInstructorPermissions(permissionsMap);
+    }
+
+    if (savedVersions) {
+      // Parse dates in saved versions
+      const versionsWithDates = savedVersions.map((v: any) => ({
+        ...v,
+        savedAt: new Date(v.savedAt),
+        scheduleData: {
+          ...v.scheduleData,
+          schedule: {
+            ...v.scheduleData.schedule,
+            createdAt: new Date(v.scheduleData.schedule.createdAt),
+            updatedAt: new Date(v.scheduleData.schedule.updatedAt),
+          }
+        }
+      }));
+      setScheduleVersions(versionsWithDates);
     }
 
     setIsHydrated(true);
@@ -191,6 +216,12 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
       storage.set(STORAGE_KEYS.INSTRUCTOR_PERMISSIONS, permissionsObj);
     }
   }, [instructorPermissions, isHydrated]);
+
+  useEffect(() => {
+    if (isHydrated) {
+      storage.set(STORAGE_KEYS.SCHEDULE_VERSIONS, scheduleVersions);
+    }
+  }, [scheduleVersions, isHydrated]);
 
   const addSemester = useCallback(() => {
     const lastSemester = schedule.semesters[schedule.semesters.length - 1];
@@ -544,6 +575,64 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
     }));
   }, [getLastSemester]);
 
+  const saveScheduleVersion = useCallback((name: string, description?: string) => {
+    const permissionsObj: Record<string, string[]> = {};
+    instructorPermissions.forEach((courseIds, semesterId) => {
+      permissionsObj[semesterId] = Array.from(courseIds);
+    });
+
+    const newVersion: ScheduleVersion = {
+      id: `version-${Date.now()}`,
+      name,
+      description,
+      savedAt: new Date(),
+      scheduleData: {
+        schedule: { ...schedule },
+        selectedPrograms: [...selectedPrograms],
+        transferCredits: [...transferCredits],
+        instructorPermissions: permissionsObj,
+      },
+    };
+
+    setScheduleVersions((prev) => [newVersion, ...prev]);
+  }, [schedule, selectedPrograms, transferCredits, instructorPermissions]);
+
+  const loadScheduleVersion = useCallback((versionId: string) => {
+    const version = scheduleVersions.find((v) => v.id === versionId);
+    if (!version) return;
+
+    const { scheduleData } = version;
+
+    // Restore schedule
+    setSchedule({
+      ...scheduleData.schedule,
+      updatedAt: new Date(),
+    });
+
+    // Restore programs
+    setSelectedPrograms(scheduleData.selectedPrograms);
+
+    // Restore transfer credits
+    setTransferCredits(scheduleData.transferCredits);
+
+    // Restore instructor permissions
+    const permissionsMap = new Map<string, Set<string>>();
+    Object.entries(scheduleData.instructorPermissions).forEach(([semesterId, courseIds]) => {
+      permissionsMap.set(semesterId, new Set(courseIds));
+    });
+    setInstructorPermissions(permissionsMap);
+  }, [scheduleVersions]);
+
+  const deleteScheduleVersion = useCallback((versionId: string) => {
+    setScheduleVersions((prev) => prev.filter((v) => v.id !== versionId));
+  }, []);
+
+  const renameScheduleVersion = useCallback((versionId: string, newName: string) => {
+    setScheduleVersions((prev) =>
+      prev.map((v) => (v.id === versionId ? { ...v, name: newName } : v))
+    );
+  }, []);
+
   return (
     <ScheduleContext.Provider
       value={{
@@ -551,6 +640,7 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
         selectedPrograms,
         transferCredits,
         instructorPermissions,
+        scheduleVersions,
         addSemester,
         removeSemester,
         addCourse,
@@ -572,6 +662,10 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
         addInstructorPermission,
         removeInstructorPermission,
         hasInstructorPermission,
+        saveScheduleVersion,
+        loadScheduleVersion,
+        deleteScheduleVersion,
+        renameScheduleVersion,
       }}
     >
       {children}

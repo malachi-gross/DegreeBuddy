@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { Program } from '@/types/program';
-import { ChevronLeft, ChevronRight, BookOpen, Award, CreditCard, Settings, ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronLeft, ChevronRight, BookOpen, Award, CreditCard, Settings, ChevronDown, ChevronUp, Clock, Download } from 'lucide-react';
 import { RequirementProgress } from '@/app/components/RequirementProgress';
 import { GenEdProgress } from '@/app/components/GenEdProgress';
 import { TransferCreditManager } from '@/app/components/TransferCreditManager';
@@ -54,7 +54,7 @@ export function CollapsibleSidebar({
   onStartingYearChange,
   currentAcademicYear,
 }: CollapsibleSidebarProps) {
-  const { schedule, getCompletedCourses } = useSchedule();
+  const { schedule, getCompletedCourses, scheduleVersions, loadScheduleVersion, deleteScheduleVersion } = useSchedule();
 
   // Calculate enhanced requirement progress that considers planned courses
   const completedCourses = getCompletedCourses();
@@ -367,6 +367,65 @@ export function CollapsibleSidebar({
                     </label>
                   </div>
                 </div>
+
+                {/* Recent Saved Versions */}
+                {scheduleVersions.length > 0 && (
+                  <div className="border-t pt-6">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Recent Saved Versions</h3>
+                    <div className="space-y-2">
+                      {scheduleVersions.slice(0, 3).map((version) => {
+                        const totalCourses = version.scheduleData.schedule.semesters.reduce(
+                          (sum, sem) => sum + sem.courses.length,
+                          0
+                        );
+                        const formatDate = (date: Date) => {
+                          return new Intl.DateTimeFormat('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: 'numeric',
+                            minute: '2-digit',
+                          }).format(date);
+                        };
+
+                        return (
+                          <div
+                            key={version.id}
+                            className="p-3 border rounded-lg hover:border-blue-300 transition-colors"
+                          >
+                            <div className="flex items-start justify-between gap-2 mb-2">
+                              <div className="flex-1 min-w-0">
+                                <h4 className="text-sm font-medium text-gray-900 truncate">
+                                  {version.name}
+                                </h4>
+                                <div className="flex items-center gap-2 text-xs text-gray-700 mt-1">
+                                  <Clock className="w-3 h-3" />
+                                  <span>{formatDate(version.savedAt)}</span>
+                                  <span>•</span>
+                                  <span>{totalCourses} courses</span>
+                                </div>
+                              </div>
+                              <button
+                                onClick={() => {
+                                  if (confirm(`Load "${version.name}"? This will replace your current schedule.`)) {
+                                    loadScheduleVersion(version.id);
+                                  }
+                                }}
+                                className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
+                              >
+                                Load
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {scheduleVersions.length > 3 && (
+                      <p className="text-sm text-gray-700 mt-3 text-center">
+                        {scheduleVersions.length - 3} more version{scheduleVersions.length - 3 > 1 ? 's' : ''} available in History
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

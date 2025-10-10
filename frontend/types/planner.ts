@@ -30,3 +30,16 @@ export interface PrerequisiteCheck {
   missingPrereqs: string[];
   warnings: string[];
 }
+
+export interface ScheduleVersion {
+  id: string;
+  name: string;
+  description?: string;
+  savedAt: Date;
+  scheduleData: {
+    schedule: Schedule;
+    selectedPrograms: any[]; // Will use Program type from program.ts
+    transferCredits: any[];
+    instructorPermissions: Record<string, string[]>;
+  };
+}

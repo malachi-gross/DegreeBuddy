@@ -2,15 +2,14 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus, Save, Download, Calendar, CalendarDays } from 'lucide-react';
+import { Save, History } from 'lucide-react';
 import { ScheduleProvider, useSchedule } from '@/contexts/ScheduleContext';
-import { SemesterCard } from '@/app/components/planner/SemesterCard';
-import { AcademicYearTimeline } from '@/app/components/planner/AcademicYearTimeline';
 import { ContinuousTimeline } from '@/app/components/planner/ContinuousTimeline';
 import { ProgressDashboard } from '@/app/components/planner/ProgressDashboard';
 import { CollapsibleSidebar } from '@/app/components/planner/CollapsibleSidebar';
 import { CourseCard } from '@/app/components/planner/CourseCard';
 import { CourseSelector } from '@/app/components/planner/CourseSearch';
+import { VersionHistory } from '@/app/components/planner/VersionHistory';
 import { PlannedCourse } from '@/types/planner';
 import { calculateRequirementProgress } from '@/lib/requirementTracking';
 import { useGenEdRequirements } from '@/lib/useGenEdRequirements';
@@ -30,19 +29,37 @@ function PlannerContent() {
     addSummerSemester,
     getCurrentAcademicYear,
     addNextSemester,
-    getLastSemester
+    getLastSemester,
+    saveScheduleVersion,
+    scheduleVersions,
   } = useSchedule();
   const [showCourseSelector, setShowCourseSelector] = useState(false);
   const [selectedSemesterId, setSelectedSemesterId] = useState<string | null>(null);
   const [genEdFilter, setGenEdFilter] = useState<string | undefined>(undefined);
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
+  const [showVersionHistory, setShowVersionHistory] = useState(false);
+  const [saveName, setSaveName] = useState('');
+  const [saveDescription, setSaveDescription] = useState('');
 
-  // Handle clicking outside the course selector modal to close it
+  // Handle clicking outside the modals to close them
   const closeCourseSelector = () => {
     setShowCourseSelector(false);
     setGenEdFilter(undefined);
   };
 
+  const closeSaveDialog = () => {
+    setShowSaveDialog(false);
+    setSaveName('');
+    setSaveDescription('');
+  };
+
+  const closeVersionHistory = () => {
+    setShowVersionHistory(false);
+  };
+
   const courseSelectorRef = useClickOutside<HTMLDivElement>(closeCourseSelector, showCourseSelector);
+  const saveDialogRef = useClickOutside<HTMLDivElement>(closeSaveDialog, showSaveDialog);
+  const versionHistoryRef = useClickOutside<HTMLDivElement>(closeVersionHistory, showVersionHistory);
 
   const completedCourses = getCompletedCourses();
   const requirementProgress = calculateRequirementProgress(selectedPrograms, completedCourses);
@@ -93,6 +110,15 @@ function PlannerContent() {
     }
   };
 
+  const handleSaveSchedule = () => {
+    if (saveName.trim()) {
+      saveScheduleVersion(saveName.trim(), saveDescription.trim() || undefined);
+      setSaveName('');
+      setSaveDescription('');
+      setShowSaveDialog(false);
+    }
+  };
+
   return (
       <div className="max-w-full mx-auto px-4 py-6">
         {/* Header */}
@@ -121,10 +147,37 @@ function PlannerContent() {
             <div className="bg-white rounded-lg border shadow-sm sticky top-6 z-0">
               {/* Timeline Header */}
               <div className="px-4 md:px-6 py-4 border-b bg-gray-50">
-                <h2 className="text-lg font-semibold text-gray-900">Your Academic Timeline</h2>
-                <p className="text-sm text-gray-700 mt-1">
-                  Use the + buttons to add courses to each semester
-                </p>
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1">
+                    <h2 className="text-lg font-semibold text-gray-900">Your Academic Timeline</h2>
+                    <p className="text-sm text-gray-700 mt-1">
+                      Use the + buttons to add courses to each semester
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setShowVersionHistory(true)}
+                      className="flex items-center gap-2 px-3 py-2 bg-white hover:bg-gray-50 text-gray-900 rounded-lg transition-colors border border-gray-300"
+                      title="View saved versions"
+                    >
+                      <History className="w-4 h-4" />
+                      <span className="hidden sm:inline">History</span>
+                      {scheduleVersions.length > 0 && (
+                        <span className="bg-blue-600 text-white text-xs rounded-full px-2 py-0.5">
+                          {scheduleVersions.length}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      onClick={() => setShowSaveDialog(true)}
+                      className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
+                      title="Save current schedule"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span className="hidden sm:inline">Save</span>
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* Continuous Timeline */}
@@ -172,6 +225,66 @@ function PlannerContent() {
               />
             </div>
           </div>
+        )}
+
+        {/* Save Schedule Dialog */}
+        {showSaveDialog && (
+          <div className="fixed inset-0 backdrop-blur-sm bg-black/30 flex items-center justify-center z-50">
+            <div ref={saveDialogRef} className="bg-white rounded-lg shadow-2xl p-6 w-full max-w-md mx-4 border">
+              <h2 className="text-xl font-semibold text-gray-900 mb-4">Save Schedule</h2>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Version Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={saveName}
+                    onChange={(e) => setSaveName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveSchedule();
+                      if (e.key === 'Escape') setShowSaveDialog(false);
+                    }}
+                    placeholder="e.g., Fall 2024 Plan"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    autoFocus
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Description (optional)
+                  </label>
+                  <textarea
+                    value={saveDescription}
+                    onChange={(e) => setSaveDescription(e.target.value)}
+                    placeholder="Add notes about this version..."
+                    rows={3}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center gap-3 justify-end mt-6">
+                <button
+                  onClick={closeSaveDialog}
+                  className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSaveSchedule}
+                  disabled={!saveName.trim()}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Version History Modal */}
+        {showVersionHistory && (
+          <VersionHistory ref={versionHistoryRef} onClose={closeVersionHistory} />
         )}
       </div>
   );
