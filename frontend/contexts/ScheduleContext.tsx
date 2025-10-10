@@ -46,6 +46,7 @@ interface ScheduleContextType {
   loadScheduleVersion: (versionId: string) => void;
   deleteScheduleVersion: (versionId: string) => void;
   renameScheduleVersion: (versionId: string, newName: string) => void;
+  clearSchedule: () => void;
 }
 
 const ScheduleContext = createContext<ScheduleContextType | undefined>(undefined);
@@ -633,6 +634,14 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
+  const clearSchedule = useCallback(() => {
+    setSchedule((prev) => ({
+      ...prev,
+      semesters: prev.semesters.map((sem) => ({ ...sem, courses: [] })),
+      updatedAt: new Date(),
+    }));
+  }, []);
+
   return (
     <ScheduleContext.Provider
       value={{
@@ -666,6 +675,7 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
         loadScheduleVersion,
         deleteScheduleVersion,
         renameScheduleVersion,
+        clearSchedule,
       }}
     >
       {children}

@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Save, History } from 'lucide-react';
+import { Save, History, Trash2 } from 'lucide-react';
 import { ScheduleProvider, useSchedule } from '@/contexts/ScheduleContext';
 import { ContinuousTimeline } from '@/app/components/planner/ContinuousTimeline';
 import { ProgressDashboard } from '@/app/components/planner/ProgressDashboard';
@@ -32,6 +32,7 @@ function PlannerContent() {
     getLastSemester,
     saveScheduleVersion,
     scheduleVersions,
+    clearSchedule,
   } = useSchedule();
   const [showCourseSelector, setShowCourseSelector] = useState(false);
   const [selectedSemesterId, setSelectedSemesterId] = useState<string | null>(null);
@@ -119,6 +120,18 @@ function PlannerContent() {
     }
   };
 
+  const handleClearSchedule = () => {
+    const totalCourses = schedule.semesters.reduce((sum, sem) => sum + sem.courses.length, 0);
+    if (totalCourses === 0) {
+      alert('Your schedule is already empty.');
+      return;
+    }
+
+    if (confirm(`Are you sure you want to clear all courses from your schedule? This will remove ${totalCourses} course${totalCourses > 1 ? 's' : ''}. This action cannot be undone.`)) {
+      clearSchedule();
+    }
+  };
+
   return (
       <div className="max-w-full mx-auto px-4 py-6">
         {/* Header */}
@@ -155,6 +168,14 @@ function PlannerContent() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
+                    <button
+                      onClick={handleClearSchedule}
+                      className="flex items-center gap-2 px-3 py-2 bg-white hover:bg-red-50 text-red-600 rounded-lg transition-colors border border-red-200"
+                      title="Clear all courses from schedule"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span className="hidden sm:inline">Clear</span>
+                    </button>
                     <button
                       onClick={() => setShowVersionHistory(true)}
                       className="flex items-center gap-2 px-3 py-2 bg-white hover:bg-gray-50 text-gray-900 rounded-lg transition-colors border border-gray-300"
