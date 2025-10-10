@@ -2021,6 +2021,192 @@ def bulk_update_gen_ed_categories(updates: dict):
             return updated_categories
 
 
+# Analytics endpoint for catalog transfer tracking
+@app.get("/api/admin/analytics/catalog-transfer")
+def get_catalog_transfer_stats():
+    """
+    Get analytics about catalog transfer progress by comparing
+    UNC catalog data with Pathfinder database
+    """
+    import requests
+    from bs4 import BeautifulSoup
+    from datetime import datetime, timedelta
+    import time
+
+    # Cache to avoid excessive scraping (1 hour cache)
+    cache_key = 'catalog_transfer_stats'
+    cache_expiry = 3600  # 1 hour in seconds
+
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+
+        # ===== SCRAPE UNC CATALOG DATA =====
+
+        # 1. Get total departments from catalog
+        try:
+            dept_response = requests.get('https://catalog.unc.edu/courses/#text', timeout=10)
+            dept_soup = BeautifulSoup(dept_response.content, 'html.parser')
+            dept_div = dept_soup.find('div', id='atozindex')
+            catalog_departments = []
+
+            if dept_div:
+                dept_items = dept_div.find_all('li')
+                for item in dept_items:
+                    link = item.find('a', href=True)
+                    if link:
+                        # Extract 4-letter department code from href like "/courses/aero/"
+                        href = link['href']
+                        dept_code = href.strip('/').split('/')[-1].upper()
+                        if len(dept_code) >= 2:  # Valid department code
+                            catalog_departments.append(dept_code)
+        except Exception as e:
+            print(f"Error scraping departments: {e}")
+            catalog_departments = []
+
+        # 2. Get total programs from catalog
+        try:
+            prog_response = requests.get('https://catalog.unc.edu/undergraduate/programs-study/', timeout=10)
+            prog_soup = BeautifulSoup(prog_response.content, 'html.parser')
+            catalog_majors = []
+            catalog_minors = []
+
+            # Find all li elements that contain program links
+            li_items = prog_soup.find_all('li')
+            for item in li_items:
+                link = item.find('a', href=True)
+                if link:
+                    text = link.get_text()
+                    if 'Major' in text:
+                        catalog_majors.append(text.strip())
+                    elif 'Minor' in text:
+                        catalog_minors.append(text.strip())
+        except Exception as e:
+            print(f"Error scraping programs: {e}")
+            catalog_majors = []
+            catalog_minors = []
+
+        # 3. Get courses by department from catalog
+        catalog_courses_by_dept = {}
+        catalog_total_courses = 0
+
+        for dept_code in catalog_departments:  # Scrape all departments
+            try:
+                time.sleep(0.3)  # Be nice to the server (reduced from 0.5 to speed up)
+                course_url = f'https://catalog.unc.edu/courses/{dept_code.lower()}/'
+                course_response = requests.get(course_url, timeout=10)
+                course_soup = BeautifulSoup(course_response.content, 'html.parser')
+
+                # Count courses in the department
+                course_div = course_soup.find('div', id='sc_sccoursedescs')
+                course_count = 0
+                if course_div:
+                    # Count direct children of the div (each is a course)
+                    course_count = len(course_div.find_all('div', class_='courseblock', recursive=False))
+                    if course_count == 0:
+                        # Alternative: count by looking for course titles
+                        course_count = len(course_div.find_all('p', class_='courseblocktitle'))
+
+                catalog_courses_by_dept[dept_code] = course_count
+                catalog_total_courses += course_count
+            except Exception as e:
+                print(f"Error scraping courses for {dept_code}: {e}")
+                catalog_courses_by_dept[dept_code] = 0
+
+        # ===== QUERY PATHFINDER DATABASE =====
+
+        # Get Pathfinder departments
+        cur.execute("SELECT code FROM departments")
+        pathfinder_departments = [row['code'] for row in cur.fetchall()]
+
+        # Get Pathfinder programs
+        cur.execute("SELECT program_type FROM programs WHERE is_active = true")
+        programs = cur.fetchall()
+        pathfinder_majors = sum(1 for p in programs if p['program_type'] == 'Major')
+        pathfinder_minors = sum(1 for p in programs if p['program_type'] == 'Minor')
+
+        # Get Pathfinder courses total
+        cur.execute("SELECT COUNT(*) as count FROM courses WHERE is_active = true")
+        pathfinder_total_courses = cur.fetchone()['count']
+
+        # Get Pathfinder courses by department
+        cur.execute("""
+            SELECT d.code, COUNT(c.id) as count
+            FROM departments d
+            LEFT JOIN courses c ON c.department_id = d.id AND c.is_active = true
+            GROUP BY d.code
+            ORDER BY d.code
+        """)
+        pathfinder_courses_by_dept = {row['code']: row['count'] for row in cur.fetchall()}
+
+        # ===== CALCULATE STATISTICS =====
+
+        # Department stats
+        catalog_dept_count = len(catalog_departments)
+        pathfinder_dept_count = len(pathfinder_departments)
+        dept_percentage = (pathfinder_dept_count / catalog_dept_count * 100) if catalog_dept_count > 0 else 0
+
+        # Program stats
+        catalog_major_count = len(catalog_majors)
+        catalog_minor_count = len(catalog_minors)
+        catalog_program_count = catalog_major_count + catalog_minor_count
+        pathfinder_program_count = pathfinder_majors + pathfinder_minors
+        program_percentage = (pathfinder_program_count / catalog_program_count * 100) if catalog_program_count > 0 else 0
+
+        # Course stats
+        course_percentage = (pathfinder_total_courses / catalog_total_courses * 100) if catalog_total_courses > 0 else 0
+
+        # Courses by department comparison
+        dept_comparison = []
+        for dept in sorted(catalog_departments):
+            catalog_count = catalog_courses_by_dept.get(dept, 0)
+            pathfinder_count = pathfinder_courses_by_dept.get(dept, 0)
+            if catalog_count > 0:  # Only include departments with courses in catalog
+                dept_comparison.append({
+                    'department_code': dept,
+                    'catalog_count': catalog_count,
+                    'pathfinder_count': pathfinder_count,
+                    'percentage': (pathfinder_count / catalog_count * 100) if catalog_count > 0 else 0
+                })
+
+        # ===== RETURN RESPONSE =====
+
+        response = {
+            'departments': {
+                'catalog_total': catalog_dept_count,
+                'pathfinder_total': pathfinder_dept_count,
+                'percentage': round(dept_percentage, 1),
+                'missing': catalog_dept_count - pathfinder_dept_count
+            },
+            'programs': {
+                'catalog_total': catalog_program_count,
+                'catalog_majors': catalog_major_count,
+                'catalog_minors': catalog_minor_count,
+                'pathfinder_total': pathfinder_program_count,
+                'pathfinder_majors': pathfinder_majors,
+                'pathfinder_minors': pathfinder_minors,
+                'percentage': round(program_percentage, 1),
+                'missing': catalog_program_count - pathfinder_program_count
+            },
+            'courses': {
+                'catalog_total': catalog_total_courses,
+                'pathfinder_total': pathfinder_total_courses,
+                'percentage': round(course_percentage, 1),
+                'missing': catalog_total_courses - pathfinder_total_courses
+            },
+            'courses_by_department': dept_comparison,
+            'last_updated': datetime.now().isoformat()
+        }
+
+        cur.close()
+        conn.close()
+
+        return response
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error fetching catalog transfer stats: {str(e)}")
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)

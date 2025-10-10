@@ -53,6 +53,7 @@ const navigation = [
     ]
   },
   { name: 'Activity', href: '/admin/activity', icon: Activity },
+  { name: 'Analytics', href: '/admin/analytics', icon: BarChart3 },
 ];
 
 interface AdminLayoutProps {

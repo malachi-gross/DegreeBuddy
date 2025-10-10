@@ -387,3 +387,15 @@ export const adminActivityApi = {
     }
   },
 };
+
+// Analytics API
+export const adminAnalyticsApi = {
+  getCatalogTransferStats: async () => {
+    try {
+      const { data } = await adminApi.get('/api/admin/analytics/catalog-transfer');
+      return data;
+    } catch (error) {
+      handleApiError(error);
+    }
+  },
+};
