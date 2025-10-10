@@ -43,15 +43,15 @@ export default function HomePage() {
         </div>
 
         <div className="bg-white p-6 rounded-lg shadow-sm border">
-          <h3 className="text-lg font-semibold mb-2 text-gray-400">Check Prerequisites</h3>
+          <h3 className="text-lg font-semibold mb-2 text-gray-400">Search Programs</h3>
           <p className="text-gray-700 mb-4">
-            See what courses you need before enrolling
+            Explore academic programs
           </p>
           <a
-            href="/courses"
+            href="/programs"
             className="text-blue-600 hover:text-blue-700 font-medium"
           >
-            View Prerequisites →
+            View Programs →
           </a>
         </div>
 
