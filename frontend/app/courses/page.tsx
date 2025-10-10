@@ -70,7 +70,7 @@ export default function CoursesPage() {
           ) : (
             <div>
               <h2 className="text-xl font-semibold mb-4 text-gray-800">
-                {selectedDept} Courses
+                {departments?.find(d => d.code === selectedDept)?.name || selectedDept} ({selectedDept}) Courses
                 {filteredCourses.length !== deptCourses?.length && (
                   <span className="ml-2 text-sm text-gray-700">
                     ({filteredCourses.length} of {deptCourses?.length} courses)
