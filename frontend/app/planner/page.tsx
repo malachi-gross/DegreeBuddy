@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Save, History, Trash2 } from 'lucide-react';
+import { Save, History, Trash2, Download } from 'lucide-react';
 import { ScheduleProvider, useSchedule } from '@/contexts/ScheduleContext';
 import { ContinuousTimeline } from '@/app/components/planner/ContinuousTimeline';
 import { ProgressDashboard } from '@/app/components/planner/ProgressDashboard';
@@ -132,6 +132,70 @@ function PlannerContent() {
     }
   };
 
+  const handleExportSchedule = () => {
+    const totalCourses = schedule.semesters.reduce((sum, sem) => sum + sem.courses.length, 0);
+    if (totalCourses === 0) {
+      alert('Your schedule is empty. Add some courses before exporting.');
+      return;
+    }
+
+    // Create a formatted text version of the schedule
+    let exportText = `Academic Schedule Plan\n`;
+    exportText += `Generated: ${new Date().toLocaleDateString()}\n`;
+    exportText += `\n${'='.repeat(60)}\n\n`;
+
+    if (selectedPrograms.length > 0) {
+      exportText += `Programs:\n`;
+      selectedPrograms.forEach(program => {
+        exportText += `  • ${program.name} (${program.program_type})\n`;
+      });
+      exportText += `\n`;
+    }
+
+    const totalCredits = schedule.semesters.reduce((sum, sem) =>
+      sum + sem.courses.reduce((semSum, course) => semSum + (parseInt(course.credits) || 0), 0), 0
+    );
+
+    exportText += `Summary:\n`;
+    exportText += `  Total Courses: ${totalCourses}\n`;
+    exportText += `  Total Credits: ${totalCredits}\n`;
+    exportText += `  Semesters: ${schedule.semesters.filter(s => s.courses.length > 0).length}\n`;
+    exportText += `\n${'='.repeat(60)}\n\n`;
+
+    // Add semester details
+    schedule.semesters.forEach(semester => {
+      if (semester.courses.length > 0) {
+        const semesterCredits = semester.courses.reduce((sum, course) =>
+          sum + (parseInt(course.credits) || 0), 0
+        );
+
+        exportText += `${semester.term} ${semester.year} (${semester.courses.length} courses, ${semesterCredits} credits)\n`;
+        exportText += `${'-'.repeat(50)}\n`;
+
+        semester.courses.forEach(course => {
+          exportText += `  ${course.course_id} - ${course.name}\n`;
+          exportText += `    Credits: ${course.credits || 'N/A'}\n`;
+          if (course.warnings && course.warnings.length > 0) {
+            exportText += `    ⚠️  ${course.warnings.join(', ')}\n`;
+          }
+        });
+
+        exportText += `\n`;
+      }
+    });
+
+    // Create and download the file
+    const blob = new Blob([exportText], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `academic-schedule-${new Date().toISOString().split('T')[0]}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
       <div className="max-w-full mx-auto px-4 py-6">
         {/* Header */}
@@ -168,6 +232,14 @@ function PlannerContent() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
+                    <button
+                      onClick={handleExportSchedule}
+                      className="flex items-center gap-2 px-3 py-2 bg-white hover:bg-gray-50 text-gray-900 rounded-lg transition-colors border border-gray-300"
+                      title="Export schedule as text file"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span className="hidden sm:inline">Export</span>
+                    </button>
                     <button
                       onClick={handleClearSchedule}
                       className="flex items-center gap-2 px-3 py-2 bg-white hover:bg-red-50 text-red-600 rounded-lg transition-colors border border-red-200"
