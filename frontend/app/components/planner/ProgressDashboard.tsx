@@ -67,11 +67,11 @@ export function ProgressDashboard({
   // Calculate overall program progress percentage
   const programProgress = selectedPrograms.length > 0 && requirementProgress.length > 0
     ? requirementProgress.reduce((total, section) => {
-        const sectionProgress = section.totalRequirements > 0
-          ? (section.completedRequirements / section.totalRequirements) * 100
-          : 0;
-        return total + sectionProgress;
-      }, 0) / requirementProgress.length
+      const sectionProgress = section.totalRequirements > 0
+        ? (section.completedRequirements / section.totalRequirements) * 100
+        : 0;
+      return total + sectionProgress;
+    }, 0) / requirementProgress.length
     : 0;
 
   // Calculate gen ed progress
@@ -97,18 +97,6 @@ export function ProgressDashboard({
                 maxSelections={3}
               />
             </div>
-          </div>
-
-          {/* Actions */}
-          <div className="flex gap-2 flex-shrink-0">
-            <button className="px-4 py-2 bg-white border rounded-lg hover:bg-gray-50 flex items-center gap-2 text-sm">
-              <Save className="w-4 h-4" />
-              Save Schedule
-            </button>
-            <button className="px-4 py-2 bg-white border rounded-lg hover:bg-gray-50 flex items-center gap-2 text-sm">
-              <Download className="w-4 h-4" />
-              Export
-            </button>
           </div>
         </div>
       </div>
