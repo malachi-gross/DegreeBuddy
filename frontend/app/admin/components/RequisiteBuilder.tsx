@@ -203,10 +203,10 @@ interface RequisiteNodeComponentProps {
   node: RequisiteNode;
   depth: number;
   isFirst: boolean;
-  isLast: boolean;
   onUpdate: (updatedNode: RequisiteNode) => void;
   onRemove: () => void;
   onAddSibling: (type: 'course' | 'group') => void;
+  onAddParent: () => void;
   showOperator: boolean;
   parentOperator?: 'AND' | 'OR' | 'CHOOSE_N'; // The parent's operator for display between siblings
   usedCourses: string[];
@@ -216,10 +216,10 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
   node,
   depth,
   isFirst,
-  isLast,
   onUpdate,
   onRemove,
   onAddSibling,
+  onAddParent,
   showOperator,
   parentOperator,
   usedCourses
@@ -265,6 +265,21 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
 
     const updatedChildren = [...node.children];
     updatedChildren.splice(childIndex + 1, 0, newNode);
+    updateNode({ children: updatedChildren });
+  };
+
+  const addParentToChild = (childIndex: number) => {
+    if (node.type !== 'group' || !node.children) return;
+
+    // Get the child that will become the child of the new parent
+    const existingChild = node.children[childIndex];
+
+    // Create a new parent group with the existing child as its only child
+    const newParentGroup = createGroupNode('AND', [existingChild]);
+
+    // Replace the existing child with the new parent group
+    const updatedChildren = [...node.children];
+    updatedChildren[childIndex] = newParentGroup;
     updateNode({ children: updatedChildren });
   };
 
@@ -449,10 +464,10 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onAddSibling('group')}
+                  onClick={onAddParent}
                   className="text-xs px-3 py-1 bg-purple-100 text-purple-700 rounded-md hover:bg-purple-200 transition-colors"
                 >
-                  + Sibling
+                  + Parent
                 </button>
                 <button
                   type="button"
@@ -473,12 +488,12 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
                     node={child}
                     depth={depth + 1}
                     isFirst={index === 0}
-                    isLast={index === node.children!.length - 1}
                     showOperator={node.children!.length > 1}
                     parentOperator={node.operator || 'AND'}
                     onUpdate={(updatedChild) => updateChild(index, updatedChild)}
                     onRemove={() => removeChild(index)}
                     onAddSibling={(type) => addChildSibling(index, type)}
+                    onAddParent={() => addParentToChild(index)}
                     usedCourses={usedCourses}
                   />
                 ))}
@@ -632,12 +647,16 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
             node={rule.expression}
             depth={0}
             isFirst={true}
-            isLast={true}
             showOperator={false}
             parentOperator={undefined} // Root level has no parent
             onUpdate={(updatedExpression) => updateRule(index, { ...rule, expression: updatedExpression })}
             onRemove={() => { }}
             onAddSibling={() => { }}
+            onAddParent={() => {
+              // For root level, create a new parent and make current node its child
+              const newParentGroup = createGroupNode('AND', [rule.expression]);
+              updateRule(index, { ...rule, expression: newParentGroup });
+            }}
             usedCourses={usedCourses}
           />
 
