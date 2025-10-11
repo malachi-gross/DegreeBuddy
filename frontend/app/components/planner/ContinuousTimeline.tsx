@@ -5,17 +5,157 @@ import { useState, useEffect, useRef } from 'react';
 import { Semester } from '@/types/planner';
 import { useSchedule } from '@/contexts/ScheduleContext';
 import { CompactSemesterCard } from './CompactSemesterCard';
-import { Plus, Calendar, ChevronDown } from 'lucide-react';
+import { Plus, Calendar, ChevronDown, GripVertical, LayoutGrid, List } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import {
+  DndContext,
+  DragEndEvent,
+  DragOverlay,
+  DragStartEvent,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  closestCenter,
+} from '@dnd-kit/core';
+import { useDraggable, useDroppable } from '@dnd-kit/core';
 
 interface ContinuousTimelineProps {
   onAddCourse: (semesterId: string) => void;
 }
 
+type ViewMode = 'grid' | 'list';
+
+// Draggable Course Component
+interface DraggableCourseProps {
+  courseId: string;
+  courseName: string;
+  credits: string;
+  semesterId: string;
+  onRemove: () => void;
+}
+
+function DraggableCourse({ courseId, courseName, credits, semesterId, onRemove }: DraggableCourseProps) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `${semesterId}-${courseId}`,
+    data: { courseId, semesterId },
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={cn(
+        'text-sm text-gray-800 flex items-center justify-between py-1 hover:bg-gray-50 px-2 rounded',
+        isDragging && 'opacity-50'
+      )}
+    >
+      <div className="flex items-center gap-2 flex-1">
+        <button
+          {...listeners}
+          {...attributes}
+          className="cursor-grab active:cursor-grabbing text-gray-400 hover:text-gray-600"
+        >
+          <GripVertical className="w-4 h-4" />
+        </button>
+        <span>
+          <span className="font-medium">{courseId}</span> - {courseName}
+          {credits && <span className="text-gray-500 ml-2">({credits} cr)</span>}
+        </span>
+      </div>
+      <button
+        onClick={onRemove}
+        className="text-gray-400 hover:text-red-600 text-xs"
+      >
+        ✕
+      </button>
+    </div>
+  );
+}
+
+// Droppable Semester Section Component
+interface DroppableSemesterProps {
+  semester: Semester;
+  onAddCourse: (semesterId: string) => void;
+  onRemoveCourse: (semesterId: string, courseId: string) => void;
+}
+
+function DroppableSemester({ semester, onAddCourse, onRemoveCourse }: DroppableSemesterProps) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: semester.id,
+    data: { semesterId: semester.id },
+  });
+
+  const isSummer = semester.term === 'Summer I' || semester.term === 'Summer II';
+
+  return (
+    <div ref={setNodeRef}>
+      {/* Semester Header */}
+      <div className="flex items-center gap-2 mb-2">
+        <Calendar className={cn('w-4 h-4', isSummer ? 'text-orange-600' : 'text-gray-700')} />
+        <h3 className={cn(
+          'font-semibold text-sm',
+          isSummer ? 'text-orange-800' : 'text-gray-900'
+        )}>
+          {semester.term} {semester.year}
+        </h3>
+        <button
+          onClick={() => onAddCourse(semester.id)}
+          className="ml-2 text-blue-600 hover:text-blue-700 text-xs flex items-center gap-1"
+        >
+          <Plus className="w-3 h-3" />
+          Add Course
+        </button>
+      </div>
+
+      {/* Course List - Drop Zone */}
+      <div className={cn(
+        'space-y-1 pl-6 min-h-[40px] rounded transition-colors',
+        isOver && 'bg-blue-50 border-2 border-dashed border-blue-400'
+      )}>
+        {semester.courses.length === 0 ? (
+          <div className="text-gray-400 text-sm italic py-2">
+            {isOver ? 'Drop course here' : 'No courses'}
+          </div>
+        ) : (
+          semester.courses.map((course) => (
+            <DraggableCourse
+              key={course.course_id}
+              courseId={course.course_id}
+              courseName={course.name}
+              credits={course.credits}
+              semesterId={semester.id}
+              onRemove={() => onRemoveCourse(semester.id, course.course_id)}
+            />
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [showSummerDropdown, setShowSummerDropdown] = useState(false);
+  const [activeDragCourse, setActiveDragCourse] = useState<{ id: string; name: string } | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const summerDropdownRef = useRef<HTMLDivElement>(null);
-  const { schedule, addSummerSemester, addNextSemester, getLastSemester } = useSchedule();
+  const {
+    schedule,
+    addSummerSemester,
+    addNextSemester,
+    getLastSemester,
+    moveCourse,
+    removeCourse,
+    validateCourseAddition
+  } = useSchedule();
+
+  // Setup drag sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8, // 8px movement required to start drag
+      },
+    })
+  );
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -57,15 +197,6 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
     return getAcademicOrder(a) - getAcademicOrder(b);
   });
 
-  // Group semesters by academic year for year indicators
-  const getAcademicYear = (semester: Semester) => {
-    if (semester.term === 'Spring' || semester.term === 'Summer I' || semester.term === 'Summer II') {
-      return semester.year - 1;
-    }
-    return semester.year;
-  };
-
-
   // Get all possible summer session options
   const getAllSummerOptions = () => {
     const summerOptions: { year: number; term: 'Summer I' | 'Summer II'; label: string }[] = [];
@@ -92,120 +223,267 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
 
   const availableSummerSessions = getAllSummerOptions();
 
+  // Drag handlers
+  const handleDragStart = (event: DragStartEvent) => {
+    const { active } = event;
+    const data = active.data.current as { courseId: string; semesterId: string };
+
+    // Find the course name for the overlay
+    const semester = sortedSemesters.find(s => s.id === data.semesterId);
+    const course = semester?.courses.find(c => c.course_id === data.courseId);
+
+    if (course) {
+      setActiveDragCourse({ id: course.course_id, name: course.name });
+    }
+  };
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    setActiveDragCourse(null);
+
+    if (!over) return;
+
+    const activeData = active.data.current as { courseId: string; semesterId: string };
+    const overData = over.data.current as { semesterId: string };
+
+    // If dropped on the same semester, do nothing
+    if (activeData.semesterId === overData.semesterId) {
+      return;
+    }
+
+    // Validate if the course can be added to the target semester
+    try {
+      const validation = await validateCourseAddition(overData.semesterId, activeData.courseId);
+
+      if (validation.isValid || validation.errors.length === 0) {
+        // Prerequisites are met, perform the move
+        moveCourse(activeData.semesterId, overData.semesterId, activeData.courseId);
+        setValidationError(null);
+      } else {
+        // Prerequisites not met, show error
+        const errorMsg = validation.errors[0] || 'Cannot move course to this semester';
+        setValidationError(errorMsg);
+
+        // Clear error after 5 seconds
+        setTimeout(() => setValidationError(null), 5000);
+      }
+    } catch (error) {
+      console.error('Error validating course move:', error);
+      setValidationError('Unable to validate course prerequisites');
+      setTimeout(() => setValidationError(null), 5000);
+    }
+  };
+
   return (
-    <div className="relative">
-      {/* Continuous Timeline */}
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+    >
       <div className="relative">
-
-        {/* Semester Cards - Clean 4-Column Grid */}
-        <div className="grid grid-cols-4 gap-4 auto-rows-min">
-          {sortedSemesters.map((semester, index) => {
-            const col = index % 4;
-            const isLastInRow = col === 3;
-            const hasNextSemester = index < sortedSemesters.length - 1;
-
-            return (
-              <div key={semester.id} className="relative">
-
-
-                <CompactSemesterCard
-                  semester={semester}
-                  onAddCourse={onAddCourse}
-                  isLast={false}
-                />
-              </div>
-            );
-          })}
-
-          {/* Add Next Semester - Integrated into grid */}
-          <div className="flex items-center justify-center min-h-[200px]">
+        {/* View Toggle */}
+        <div className="flex items-center justify-end mb-4 gap-2">
+          <div className="inline-flex rounded-lg border border-gray-300 bg-white p-1">
             <button
-              onClick={addNextSemester}
-              className="w-full h-full px-4 py-6 bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg text-gray-700 hover:border-blue-500 hover:text-blue-600 hover:bg-blue-50 transition-colors flex flex-col items-center justify-center gap-2"
+              onClick={() => setViewMode('list')}
+              className={cn(
+                'flex items-center gap-2 px-3 py-1.5 rounded text-sm font-medium transition-colors',
+                viewMode === 'list'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-gray-700 hover:bg-gray-100'
+              )}
             >
-              <Calendar className="w-6 h-6" />
-              <div className="text-center">
-                <div className="text-sm font-medium">Add Semester</div>
-                {getLastSemester() && (
-                  <div className="text-xs text-gray-700">
-                    {getLastSemester()?.term === 'Fall' ? 'Spring' : 'Fall'} {
-                      getLastSemester()?.term === 'Fall'
-                        ? getLastSemester()!.year + 1
-                        : getLastSemester()!.year
-                    }
-                  </div>
-                )}
-              </div>
+              <List className="w-4 h-4" />
+              List
+            </button>
+            <button
+              onClick={() => setViewMode('grid')}
+              className={cn(
+                'flex items-center gap-2 px-3 py-1.5 rounded text-sm font-medium transition-colors',
+                viewMode === 'grid'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-gray-700 hover:bg-gray-100'
+              )}
+            >
+              <LayoutGrid className="w-4 h-4" />
+              Grid
             </button>
           </div>
+        </div>
 
-          {/* Add Summer Session - Unified dropdown button */}
-          {availableSummerSessions.length > 0 && (
-            <div ref={summerDropdownRef} className="flex items-center justify-center min-h-[200px] relative">
+        {/* Validation Error Banner */}
+        {validationError && (
+          <div className="mb-4 p-3 bg-red-50 border border-red-300 rounded-lg flex items-start gap-2">
+            <svg className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <div className="flex-1">
+              <p className="text-sm font-medium text-red-800">Cannot move course</p>
+              <p className="text-sm text-red-700 mt-1">{validationError}</p>
+            </div>
+            <button
+              onClick={() => setValidationError(null)}
+              className="text-red-600 hover:text-red-800"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        )}
+
+        {/* List View */}
+        {viewMode === 'list' && (
+          <div className="space-y-6">
+            {sortedSemesters.map((semester) => (
+              <DroppableSemester
+                key={semester.id}
+                semester={semester}
+                onAddCourse={onAddCourse}
+                onRemoveCourse={removeCourse}
+              />
+            ))}
+
+            {/* Add Semester Buttons */}
+            <div className="flex gap-3 pt-4">
               <button
-                onClick={() => setShowSummerDropdown(!showSummerDropdown)}
-                className="w-full h-full px-4 py-6 bg-orange-50 border-2 border-dashed border-orange-300 rounded-lg text-orange-700 hover:border-orange-500 hover:bg-orange-100 transition-colors flex flex-col items-center justify-center gap-2"
+                onClick={addNextSemester}
+                className="px-4 py-2 bg-gray-50 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2 text-sm"
               >
-                <Plus className="w-6 h-6" />
-                <div className="text-center">
-                  <div className="text-sm font-medium">Add Summer Session</div>
-                  <div className="text-xs flex items-center gap-1">
-                    Select session <ChevronDown className="w-3 h-3" />
-                  </div>
-                </div>
+                <Calendar className="w-4 h-4" />
+                Add Next Semester
               </button>
 
-              {/* Summer Session Dropdown */}
-              {showSummerDropdown && (
-                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3">
-                  <div className="bg-white border-2 border-orange-400 rounded-lg shadow-2xl z-40 w-64 max-h-48 overflow-y-auto relative">
-                    {availableSummerSessions.map((session) => (
-                      <button
-                        key={`${session.year}-${session.term}`}
-                        onClick={() => {
-                          addSummerSemester(session.year, session.term);
-                          setShowSummerDropdown(false);
-                        }}
-                        className="w-full px-4 py-2.5 text-left hover:bg-orange-50 transition-colors flex items-center gap-2 border-b last:border-b-0"
-                      >
-                        <Plus className="w-4 h-4 text-orange-600" />
-                        <span className="text-sm font-medium text-gray-900">{session.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                  {/* Arrow indicator */}
-                  <div className="absolute left-1/2 -translate-x-1/2 -bottom-2 w-0 h-0 border-l-8 border-r-8 border-t-8 border-l-transparent border-r-transparent border-t-orange-400"></div>
+              {availableSummerSessions.length > 0 && (
+                <div ref={summerDropdownRef} className="relative">
+                  <button
+                    onClick={() => setShowSummerDropdown(!showSummerDropdown)}
+                    className="px-4 py-2 bg-orange-50 border border-orange-300 rounded-lg text-orange-700 hover:bg-orange-100 transition-colors flex items-center gap-2 text-sm"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Add Summer Session
+                    <ChevronDown className="w-3 h-3" />
+                  </button>
+
+                  {showSummerDropdown && (
+                    <div className="absolute bottom-full left-0 mb-2 z-50">
+                      <div className="bg-white border-2 border-orange-400 rounded-lg shadow-2xl w-64 max-h-48 overflow-y-auto relative">
+                        {availableSummerSessions.map((session) => (
+                          <button
+                            key={`${session.year}-${session.term}`}
+                            onClick={() => {
+                              addSummerSemester(session.year, session.term);
+                              setShowSummerDropdown(false);
+                            }}
+                            className="w-full px-4 py-2.5 text-left hover:bg-orange-50 transition-colors flex items-center gap-2 border-b last:border-b-0"
+                          >
+                            <Plus className="w-4 h-4 text-orange-600" />
+                            <span className="text-sm font-medium text-gray-900">{session.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      {/* Arrow indicator */}
+                      <div className="absolute left-4 -bottom-2 w-0 h-0 border-l-8 border-r-8 border-t-8 border-l-transparent border-r-transparent border-t-orange-400"></div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
+
+        {/* Grid View */}
+        {viewMode === 'grid' && (
+          <div>
+            {/* Semester Cards - Clean 4-Column Grid */}
+            <div className="grid grid-cols-4 gap-4 auto-rows-min">
+              {sortedSemesters.map((semester) => (
+                <div key={semester.id} className="relative">
+                  <CompactSemesterCard
+                    semester={semester}
+                    onAddCourse={onAddCourse}
+                    isLast={false}
+                  />
+                </div>
+              ))}
+
+              {/* Add Next Semester - Integrated into grid */}
+              <div className="flex items-center justify-center min-h-[200px]">
+                <button
+                  onClick={addNextSemester}
+                  className="w-full h-full px-4 py-6 bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg text-gray-700 hover:border-blue-500 hover:text-blue-600 hover:bg-blue-50 transition-colors flex flex-col items-center justify-center gap-2"
+                >
+                  <Calendar className="w-6 h-6" />
+                  <div className="text-center">
+                    <div className="text-sm font-medium">Add Semester</div>
+                    {getLastSemester() && (
+                      <div className="text-xs text-gray-700">
+                        {getLastSemester()?.term === 'Fall' ? 'Spring' : 'Fall'}{' '}
+                        {getLastSemester()?.term === 'Fall'
+                          ? getLastSemester()!.year + 1
+                          : getLastSemester()!.year}
+                      </div>
+                    )}
+                  </div>
+                </button>
+              </div>
+
+              {/* Add Summer Session - Unified dropdown button */}
+              {availableSummerSessions.length > 0 && (
+                <div ref={summerDropdownRef} className="flex items-center justify-center min-h-[200px] relative">
+                  <button
+                    onClick={() => setShowSummerDropdown(!showSummerDropdown)}
+                    className="w-full h-full px-4 py-6 bg-orange-50 border-2 border-dashed border-orange-300 rounded-lg text-orange-700 hover:border-orange-500 hover:bg-orange-100 transition-colors flex flex-col items-center justify-center gap-2"
+                  >
+                    <Plus className="w-6 h-6" />
+                    <div className="text-center">
+                      <div className="text-sm font-medium">Add Summer Session</div>
+                      <div className="text-xs flex items-center gap-1">
+                        Select session <ChevronDown className="w-3 h-3" />
+                      </div>
+                    </div>
+                  </button>
+
+                  {/* Summer Session Dropdown */}
+                  {showSummerDropdown && (
+                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3">
+                      <div className="bg-white border-2 border-orange-400 rounded-lg shadow-2xl z-40 w-64 max-h-48 overflow-y-auto relative">
+                        {availableSummerSessions.map((session) => (
+                          <button
+                            key={`${session.year}-${session.term}`}
+                            onClick={() => {
+                              addSummerSemester(session.year, session.term);
+                              setShowSummerDropdown(false);
+                            }}
+                            className="w-full px-4 py-2.5 text-left hover:bg-orange-50 transition-colors flex items-center gap-2 border-b last:border-b-0"
+                          >
+                            <Plus className="w-4 h-4 text-orange-600" />
+                            <span className="text-sm font-medium text-gray-900">{session.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      {/* Arrow indicator */}
+                      <div className="absolute left-1/2 -translate-x-1/2 -bottom-2 w-0 h-0 border-l-8 border-r-8 border-t-8 border-l-transparent border-r-transparent border-t-orange-400"></div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Mobile Timeline - Clean grid without year indicators */}
-      <div className="lg:hidden">
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-          {sortedSemesters.map((semester) => (
-            <CompactSemesterCard
-              key={`mobile-${semester.id}`}
-              semester={semester}
-              onAddCourse={onAddCourse}
-              isLast={false}
-            />
-          ))}
-        </div>
-
-        {/* Mobile Add Semester */}
-        <div className="pt-6">
-          <button
-            onClick={addNextSemester}
-            className="w-full px-4 py-3 bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg text-gray-700 hover:border-blue-500 hover:text-blue-600 hover:bg-blue-50 transition-colors flex items-center justify-center gap-2"
-          >
-            <Calendar className="w-4 h-4" />
-            Add Next Semester
-          </button>
-        </div>
-      </div>
-    </div>
+      {/* Drag Overlay */}
+      <DragOverlay>
+        {activeDragCourse ? (
+          <div className="bg-white shadow-lg rounded px-3 py-2 border-2 border-blue-500">
+            <span className="font-medium text-sm">{activeDragCourse.id}</span>
+            <span className="text-sm text-gray-600"> - {activeDragCourse.name}</span>
+          </div>
+        ) : null}
+      </DragOverlay>
+    </DndContext>
   );
 }
