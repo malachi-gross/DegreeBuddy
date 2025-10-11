@@ -33,6 +33,7 @@ interface DraggableCourseProps {
   onRemove: () => void;
 }
 
+// Draggable Course Component (List View)
 function DraggableCourse({ courseId, courseName, credits, semesterId, onRemove }: DraggableCourseProps) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `${semesterId}-${courseId}`,
@@ -66,6 +67,61 @@ function DraggableCourse({ courseId, courseName, credits, semesterId, onRemove }
       >
         ✕
       </button>
+    </div>
+  );
+}
+
+// Compact Draggable Course Component (Grid View)
+interface CompactDraggableCourseProps {
+  courseId: string;
+  courseName: string;
+  credits: string;
+  semesterId: string;
+  onRemove: () => void;
+}
+
+function CompactDraggableCourse({ courseId, courseName, credits, semesterId, onRemove }: CompactDraggableCourseProps) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `${semesterId}-${courseId}`,
+    data: { courseId, semesterId },
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={cn(
+        'bg-gray-50 p-2 rounded border border-gray-200 group hover:border-gray-300 transition-colors',
+        isDragging && 'opacity-50'
+      )}
+    >
+      <div className="flex items-start gap-2">
+        <button
+          {...listeners}
+          {...attributes}
+          className="cursor-grab active:cursor-grabbing text-gray-400 hover:text-gray-600 mt-0.5"
+        >
+          <GripVertical className="w-3 h-3" />
+        </button>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-1">
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <span className="font-medium text-xs text-gray-900 truncate">{courseId}</span>
+              {credits && (
+                <span className="text-xs text-gray-500 flex-shrink-0">({credits} cr)</span>
+              )}
+            </div>
+            <button
+              onClick={onRemove}
+              className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-600 transition-all flex-shrink-0"
+            >
+              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <p className="text-xs text-gray-600 truncate mt-0.5">{courseName}</p>
+        </div>
+      </div>
     </div>
   );
 }
@@ -233,9 +289,9 @@ function DroppableSemesterCard({ semester, onAddCourse, onRemoveCourse }: Droppa
       <div className="overflow-hidden">
         <div className="p-3 flex flex-col h-full">
           <div className="flex-1 overflow-y-auto max-h-48">
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {semester.courses.map((course) => (
-                <DraggableCourse
+                <CompactDraggableCourse
                   key={course.course_id}
                   courseId={course.course_id}
                   courseName={course.name}
@@ -245,7 +301,7 @@ function DroppableSemesterCard({ semester, onAddCourse, onRemoveCourse }: Droppa
                 />
               ))}
               {semester.courses.length === 0 && (
-                <div className="text-center py-4 text-gray-400 text-sm">
+                <div className="text-center py-6 text-gray-400 text-xs">
                   {isOver ? 'Drop course here' : 'Drop courses here'}
                 </div>
               )}
@@ -255,9 +311,9 @@ function DroppableSemesterCard({ semester, onAddCourse, onRemoveCourse }: Droppa
           {/* Add Course Button */}
           <button
             onClick={() => onAddCourse(semester.id)}
-            className="w-full mt-3 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-700 hover:border-blue-500 hover:text-blue-600 transition-colors flex items-center justify-center gap-2 text-sm flex-shrink-0"
+            className="w-full mt-3 py-1.5 border-2 border-dashed border-gray-300 rounded-lg text-gray-700 hover:border-blue-500 hover:text-blue-600 transition-colors flex items-center justify-center gap-2 text-xs flex-shrink-0"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5" />
             Add Course
           </button>
         </div>
