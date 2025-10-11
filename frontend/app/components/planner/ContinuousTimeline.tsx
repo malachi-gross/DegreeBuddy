@@ -4,8 +4,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Semester } from '@/types/planner';
 import { useSchedule } from '@/contexts/ScheduleContext';
-import { CompactSemesterCard } from './CompactSemesterCard';
-import { Plus, Calendar, ChevronDown, GripVertical, LayoutGrid, List } from 'lucide-react';
+import { Plus, Calendar, ChevronDown, GripVertical, LayoutGrid, List, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   DndContext,
@@ -71,7 +70,7 @@ function DraggableCourse({ courseId, courseName, credits, semesterId, onRemove }
   );
 }
 
-// Droppable Semester Section Component
+// Droppable Semester Section Component (for List View)
 interface DroppableSemesterProps {
   semester: Semester;
   onAddCourse: (semesterId: string) => void;
@@ -127,6 +126,141 @@ function DroppableSemester({ semester, onAddCourse, onRemoveCourse }: DroppableS
             />
           ))
         )}
+      </div>
+    </div>
+  );
+}
+
+// Droppable Semester Card Component (for Grid View)
+interface DroppableSemesterCardProps {
+  semester: Semester;
+  onAddCourse: (semesterId: string) => void;
+  onRemoveCourse: (semesterId: string, courseId: string) => void;
+}
+
+function DroppableSemesterCard({ semester, onAddCourse, onRemoveCourse }: DroppableSemesterCardProps) {
+  const { removeSemester, getTotalCredits, schedule } = useSchedule();
+  const totalCredits = getTotalCredits(semester.id);
+
+  const { setNodeRef, isOver } = useDroppable({
+    id: semester.id,
+    data: { semesterId: semester.id },
+  });
+
+  // Determine if this semester is part of the core 4-year plan or an extension
+  const isExtensionSemester = () => {
+    const fallSemesters = schedule.semesters
+      .filter(s => s.term === 'Fall')
+      .sort((a, b) => a.year - b.year);
+
+    if (fallSemesters.length === 0) return false;
+
+    const startingYear = fallSemesters[0].year;
+    const coreEndYear = startingYear + 3;
+
+    if (semester.term === 'Fall') {
+      return semester.year > coreEndYear;
+    } else if (semester.term === 'Spring') {
+      return semester.year > coreEndYear + 1;
+    }
+
+    return true;
+  };
+
+  const isSummer = semester.term === 'Summer I' || semester.term === 'Summer II';
+  const creditWarning = totalCredits > 18 || (totalCredits > 0 && totalCredits < 12 && !isSummer);
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={cn(
+        'flex-shrink-0 bg-white rounded-lg shadow-sm border transition-all duration-200 w-full',
+        isOver && 'border-blue-500 bg-blue-50'
+      )}
+    >
+      {/* Header */}
+      <div
+        className={cn(
+          'p-3 border-b bg-gray-50 rounded-t-lg',
+          isSummer && 'bg-orange-50 border-orange-200'
+        )}
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <Calendar className={cn('w-4 h-4', isSummer ? 'text-orange-600' : 'text-gray-700')} />
+            <div>
+              <h3 className={cn(
+                'font-medium text-sm',
+                isSummer ? 'text-orange-800' : 'text-gray-900'
+              )}>
+                {semester.term} {semester.year}
+              </h3>
+              <div className={cn(
+                'text-xs',
+                creditWarning ? 'text-amber-600' : isSummer ? 'text-orange-600' : 'text-gray-700'
+              )}>
+                {semester.courses.length} course{semester.courses.length !== 1 ? 's' : ''} • {totalCredits} credits
+                {creditWarning && (
+                  <span className="ml-1">
+                    {totalCredits > 18 ? '(overload)' : totalCredits > 0 ? '(underload)' : ''}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center space-x-1">
+            {isExtensionSemester() && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  removeSemester(semester.id);
+                }}
+                className="p-1 text-gray-400 hover:text-red-600 transition-colors"
+                title={
+                  semester.term === 'Summer I' || semester.term === 'Summer II'
+                    ? "Remove summer session"
+                    : "Remove extension semester"
+                }
+              >
+                <Trash2 className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Course List */}
+      <div className="overflow-hidden">
+        <div className="p-3 flex flex-col h-full">
+          <div className="flex-1 overflow-y-auto max-h-48">
+            <div className="space-y-2">
+              {semester.courses.map((course) => (
+                <DraggableCourse
+                  key={course.course_id}
+                  courseId={course.course_id}
+                  courseName={course.name}
+                  credits={course.credits}
+                  semesterId={semester.id}
+                  onRemove={() => onRemoveCourse(semester.id, course.course_id)}
+                />
+              ))}
+              {semester.courses.length === 0 && (
+                <div className="text-center py-4 text-gray-400 text-sm">
+                  {isOver ? 'Drop course here' : 'Drop courses here'}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Add Course Button */}
+          <button
+            onClick={() => onAddCourse(semester.id)}
+            className="w-full mt-3 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-700 hover:border-blue-500 hover:text-blue-600 transition-colors flex items-center justify-center gap-2 text-sm flex-shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            Add Course
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -401,10 +535,10 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
             <div className="grid grid-cols-4 gap-4 auto-rows-min">
               {sortedSemesters.map((semester) => (
                 <div key={semester.id} className="relative">
-                  <CompactSemesterCard
+                  <DroppableSemesterCard
                     semester={semester}
                     onAddCourse={onAddCourse}
-                    isLast={false}
+                    onRemoveCourse={removeCourse}
                   />
                 </div>
               ))}
