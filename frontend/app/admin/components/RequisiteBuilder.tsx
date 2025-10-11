@@ -10,8 +10,27 @@ import {
   generateNodeId,
 } from '../../../lib/utils/requisites';
 import { adminCourseApi } from '../../../lib/admin-api';
-import { Search, Plus, Trash2, Eye, EyeOff } from 'lucide-react';
+import { Search, Plus, Trash2, Eye, EyeOff, GripVertical } from 'lucide-react';
 import RequisiteSimpleTree from '../../components/RequisiteSimpleTree';
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+  DragOverlay,
+  DragStartEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 const formatRequisiteType = (type: string): string => {
   switch (type) {
@@ -210,7 +229,47 @@ interface RequisiteNodeComponentProps {
   showOperator: boolean;
   parentOperator?: 'AND' | 'OR' | 'CHOOSE_N'; // The parent's operator for display between siblings
   usedCourses: string[];
+  isDraggable?: boolean;
 }
+
+interface SortableNodeWrapperProps {
+  id: string;
+  children: React.ReactNode;
+  showHandle?: boolean;
+}
+
+const SortableNodeWrapper: React.FC<SortableNodeWrapperProps> = ({ id, children, showHandle = true }) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style} className="relative group/sortable">
+      {showHandle && (
+        <div
+          {...attributes}
+          {...listeners}
+          className="absolute left-0 top-3 cursor-grab active:cursor-grabbing p-1.5 hover:bg-gray-200/80 rounded opacity-0 group-hover/sortable:opacity-100 transition-opacity z-10 bg-white/90 shadow-sm border border-gray-200"
+          style={{ marginLeft: '-30px' }}
+        >
+          <GripVertical className="w-3.5 h-3.5 text-gray-500" />
+        </div>
+      )}
+      {children}
+    </div>
+  );
+};
 
 const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
   node,
@@ -222,9 +281,18 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
   onAddParent,
   showOperator,
   parentOperator,
-  usedCourses
+  usedCourses,
+  isDraggable = false,
 }) => {
   const [isExpanded, setIsExpanded] = useState(true);
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   const updateNode = (updates: Partial<RequisiteNode>) => {
     onUpdate({ ...node, ...updates });
@@ -281,6 +349,29 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
     const updatedChildren = [...node.children];
     updatedChildren[childIndex] = newParentGroup;
     updateNode({ children: updatedChildren });
+  };
+
+  const handleDragStart = (event: DragStartEvent) => {
+    setActiveId(event.active.id as string);
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (!over || active.id === over.id || !node.children) {
+      setActiveId(null);
+      return;
+    }
+
+    const oldIndex = node.children.findIndex((child) => child.id === active.id);
+    const newIndex = node.children.findIndex((child) => child.id === over.id);
+
+    if (oldIndex !== -1 && newIndex !== -1) {
+      const reorderedChildren = arrayMove(node.children, oldIndex, newIndex);
+      updateNode({ children: reorderedChildren });
+    }
+
+    setActiveId(null);
   };
 
   const indentStyle = {
@@ -481,23 +572,55 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeComponentProps> = ({
 
             {/* Children */}
             {isExpanded && node.children && node.children.length > 0 && (
-              <div className="space-y-2 border-l-2 border-gray-200 pl-4">
-                {node.children.map((child, index) => (
-                  <RequisiteNodeComponent
-                    key={child.id}
-                    node={child}
-                    depth={depth + 1}
-                    isFirst={index === 0}
-                    showOperator={node.children!.length > 1}
-                    parentOperator={node.operator || 'AND'}
-                    onUpdate={(updatedChild) => updateChild(index, updatedChild)}
-                    onRemove={() => removeChild(index)}
-                    onAddSibling={(type) => addChildSibling(index, type)}
-                    onAddParent={() => addParentToChild(index)}
-                    usedCourses={usedCourses}
-                  />
-                ))}
-              </div>
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragStart={handleDragStart}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext
+                  items={node.children.map(child => child.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="space-y-2 border-l-2 border-gray-200 pl-4">
+                    {node.children.map((child, index) => (
+                      <SortableNodeWrapper key={child.id} id={child.id} showHandle={node.children!.length > 1}>
+                        <RequisiteNodeComponent
+                          node={child}
+                          depth={depth + 1}
+                          isFirst={index === 0}
+                          showOperator={node.children!.length > 1}
+                          parentOperator={node.operator || 'AND'}
+                          onUpdate={(updatedChild) => updateChild(index, updatedChild)}
+                          onRemove={() => removeChild(index)}
+                          onAddSibling={(type) => addChildSibling(index, type)}
+                          onAddParent={() => addParentToChild(index)}
+                          usedCourses={usedCourses}
+                          isDraggable={node.children!.length > 1}
+                        />
+                      </SortableNodeWrapper>
+                    ))}
+                  </div>
+                </SortableContext>
+                <DragOverlay>
+                  {activeId ? (
+                    <div className="opacity-90 shadow-lg">
+                      <RequisiteNodeComponent
+                        node={node.children.find(child => child.id === activeId)!}
+                        depth={depth + 1}
+                        isFirst={false}
+                        showOperator={false}
+                        onUpdate={() => {}}
+                        onRemove={() => {}}
+                        onAddSibling={() => {}}
+                        onAddParent={() => {}}
+                        usedCourses={usedCourses}
+                        isDraggable={false}
+                      />
+                    </div>
+                  ) : null}
+                </DragOverlay>
+              </DndContext>
             )}
 
             {/* Empty group placeholder */}
