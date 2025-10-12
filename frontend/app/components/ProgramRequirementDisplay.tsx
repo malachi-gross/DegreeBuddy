@@ -52,19 +52,41 @@ const LevelNodeDisplay: React.FC<{ node: any }> = ({ node }) => {
   );
 };
 
-const OperatorBadge: React.FC<{ operator: 'AND' | 'OR' }> = ({ operator }) => {
-  const isAnd = operator === 'AND';
+interface OperatorBadgeProps {
+  operator: 'AND' | 'OR' | 'CHOOSE_N';
+  selectCount?: number;
+}
+
+const OperatorBadge: React.FC<OperatorBadgeProps> = ({ operator, selectCount }) => {
+  let label = '';
+  let colorClasses = '';
+
+  switch (operator) {
+    case 'AND':
+      label = 'ALL required';
+      colorClasses = 'bg-green-100 text-green-800 border border-green-200';
+      break;
+
+    case 'OR':
+      label = 'Choose ONE';
+      colorClasses = 'bg-orange-100 text-orange-800 border border-orange-200';
+      break;
+
+    case 'CHOOSE_N':
+      label = `Choose ${selectCount ?? 'N'}`;
+      colorClasses = 'bg-blue-100 text-blue-800 border border-blue-200';
+      break;
+  }
 
   return (
-    <div className={`inline-flex items-center px-2 py-1 text-xs font-medium rounded-full ${
-      isAnd
-        ? 'bg-green-100 text-green-800 border border-green-200'
-        : 'bg-orange-100 text-orange-800 border border-orange-200'
-    }`}>
-      {isAnd ? 'ALL required' : 'Choose ONE'}
+    <div
+      className={`inline-flex items-center px-2 py-1 text-xs font-medium rounded-full ${colorClasses}`}
+    >
+      {label}
     </div>
   );
 };
+
 
 const RequirementNodeDisplay: React.FC<RequirementNodeDisplayProps> = ({ node, level = 0 }) => {
   if (!node) return null;
@@ -92,7 +114,10 @@ const RequirementNodeDisplay: React.FC<RequirementNodeDisplayProps> = ({ node, l
       <div style={{ marginLeft: `${indent}px` }}>
         {node.operator && level > 0 && (
           <div className="mb-2">
-            <OperatorBadge operator={node.operator} />
+            <OperatorBadge
+              operator={node.operator}
+              selectCount={node.operator === 'CHOOSE_N' ? node.selectCount : undefined}
+            />
           </div>
         )}
         <div className={`space-y-1 ${level > 0 ? 'border-l-2 border-gray-200 pl-4' : ''}`}>
@@ -103,6 +128,7 @@ const RequirementNodeDisplay: React.FC<RequirementNodeDisplayProps> = ({ node, l
       </div>
     );
   }
+
 
   return null;
 };
