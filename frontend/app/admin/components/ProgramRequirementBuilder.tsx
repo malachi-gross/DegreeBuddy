@@ -456,17 +456,43 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Exclude Courses (optional)
               </label>
-              <input
-                type="text"
-                value={node.excludeCourses?.join(', ') || ''}
-                onChange={(e) => handleUpdateNode({
-                  excludeCourses: e.target.value ? e.target.value.split(',').map(s => s.trim()) : []
-                })}
-                placeholder="e.g., COMP 496, COMP 690, COMP 692H"
-                className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
-              />
+              <div className="space-y-2">
+                {node.excludeCourses && node.excludeCourses.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {node.excludeCourses.map((courseId) => (
+                      <span
+                        key={courseId}
+                        className="inline-flex items-center px-2.5 py-1 rounded-md text-sm bg-red-100 text-red-800"
+                      >
+                        {courseId}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = (node.excludeCourses || []).filter(id => id !== courseId);
+                            handleUpdateNode({ excludeCourses: updated });
+                          }}
+                          className="ml-1.5 text-red-600 hover:text-red-800"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <CourseSearch
+                  onSelect={(course) => {
+                    const courseId = `${course.department} ${course.number}`;
+                    const currentExcludes = node.excludeCourses || [];
+                    if (!currentExcludes.includes(courseId)) {
+                      handleUpdateNode({ excludeCourses: [...currentExcludes, courseId] });
+                    }
+                  }}
+                  exclude={node.excludeCourses || []}
+                  placeholder="Search courses to exclude..."
+                />
+              </div>
               <p className="mt-1 text-xs text-gray-700">
-                Comma-separated list of courses to exclude
+                Search and add courses that should not count toward this requirement
               </p>
             </div>
           </div>

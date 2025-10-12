@@ -284,9 +284,19 @@ function courseMatchesRequirement(courseId: string, expression: any): boolean {
       // Check if courseId matches the department and level criteria
       const dept = expression.department;
       const minLevel = expression.minLevel;
+      const maxLevel = expression.maxLevel;
+      const excludeCourses = expression.excludeCourses || [];
+
+      // Skip excluded courses
+      if (excludeCourses.includes(courseId)) {
+        return false;
+      }
+
       if (courseId.startsWith(dept + ' ')) {
         const courseNumber = parseInt(courseId.split(' ')[1]);
-        return courseNumber >= minLevel;
+        const matchesMin = courseNumber >= minLevel;
+        const matchesMax = !maxLevel || courseNumber <= maxLevel;
+        return matchesMin && matchesMax;
       }
       return false;
 
@@ -893,10 +903,22 @@ function processLevelRequirement(
   // Use a Set to deduplicate courses
   const matchingCoursesSet = new Set<string>();
   allPlannedCourses.forEach(courseId => {
+    // Skip excluded courses
     if (excludeCourses.includes(courseId)) return;
-    if (courseMatchesLevelRequirement(courseId, department, minLevel, maxLevel, courseDetailsMap)) {
-      matchingCoursesSet.add(courseId);
+
+    // Check if course matches level requirement
+    if (!courseMatchesLevelRequirement(courseId, department, minLevel, maxLevel, courseDetailsMap)) {
+      return;
     }
+
+    // Check if course meets minimum credit requirement
+    if (courseDetailsMap) {
+      const courseDetails = courseDetailsMap.get(courseId);
+      const courseCredits = courseDetails?.credits ? parseInt(courseDetails.credits) : 3;
+      if (courseCredits < minCredits) return;
+    }
+
+    matchingCoursesSet.add(courseId);
   });
   const matchingCourses = Array.from(matchingCoursesSet);
 
