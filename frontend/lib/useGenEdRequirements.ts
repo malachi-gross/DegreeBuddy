@@ -1,7 +1,9 @@
 // lib/useGenEdRequirements.ts
 import { useState, useEffect, useMemo } from 'react';
-import { genEdApi, courseApi } from '@/lib/api';
+import { genEdApi } from '@/lib/api';
 import { GenEdCategory, GenEdRequirement, GenEdProgress } from '@/types/gen-ed';
+import { courseCache } from '@/lib/courseCache';
+import { useQuery } from '@tanstack/react-query';
 
 // Optimize Focus Capacity (FC) gen ed assignments to maximize fulfillments
 function optimizeGenEdAssignments(
@@ -84,28 +86,22 @@ function optimizeGenEdAssignments(
 }
 
 export function useGenEdRequirements(completedCourses: string[] = [], startingYear?: number) {
-  const [categories, setCategories] = useState<GenEdCategory[]>([]);
+  // Use React Query for gen ed categories with aggressive caching
+  const { data: categories = [], isLoading: categoriesLoading, error: categoriesError, refetch: refetchCategories } = useQuery({
+    queryKey: ['gen-ed-categories'],
+    queryFn: async () => {
+      const data = await genEdApi.getCategories(false); // Only active categories
+      return data;
+    },
+    staleTime: 1000 * 60 * 30, // Consider data fresh for 30 minutes
+    gcTime: 1000 * 60 * 60, // Keep in cache for 1 hour (formerly cacheTime)
+  });
+
   const [courseGenEdMap, setCourseGenEdMap] = useState<Record<string, string[]>>({});
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [courseGenEdLoading, setCourseGenEdLoading] = useState(false);
 
-  useEffect(() => {
-    async function fetchGenEdCategories() {
-      try {
-        setLoading(true);
-        const data = await genEdApi.getCategories(false); // Only active categories
-        setCategories(data);
-        setError(null);
-      } catch (err) {
-        console.error('Failed to fetch gen ed categories:', err);
-        setError('Failed to load general education requirements');
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchGenEdCategories();
-  }, []);
+  const loading = categoriesLoading || courseGenEdLoading;
+  const error = categoriesError ? 'Failed to load general education requirements' : null;
 
   // Stabilize completedCourses array to prevent infinite re-renders
   const stableCompletedCourses = useMemo(() => completedCourses, [JSON.stringify(completedCourses)]);
@@ -115,29 +111,26 @@ export function useGenEdRequirements(completedCourses: string[] = [], startingYe
     async function fetchCourseGenEdFulfillments() {
       if (stableCompletedCourses.length === 0) {
         setCourseGenEdMap({});
+        setCourseGenEdLoading(false);
         return;
       }
 
       try {
-        const courseGenEdPromises = stableCompletedCourses.map(async (courseId) => {
-          try {
-            const course = await courseApi.getCourse(courseId);
-            return { courseId, genEd: course.gen_ed_fulfillments || [] };
-          } catch (error) {
-            console.warn(`Failed to fetch gen ed for course ${courseId}:`, error);
-            return { courseId, genEd: [] };
-          }
-        });
+        setCourseGenEdLoading(true);
+        // Use courseCache for batch fetching instead of individual API calls
+        const coursesMap = await courseCache.getMultipleCourses(stableCompletedCourses);
 
-        const results = await Promise.all(courseGenEdPromises);
-        const newMap = results.reduce((acc, { courseId, genEd }) => {
-          acc[courseId] = genEd;
-          return acc;
-        }, {} as Record<string, string[]>);
+        const newMap: Record<string, string[]> = {};
+        stableCompletedCourses.forEach(courseId => {
+          const course = coursesMap.get(courseId);
+          newMap[courseId] = course?.gen_ed_fulfillments || [];
+        });
 
         setCourseGenEdMap(newMap);
       } catch (err) {
         console.error('Failed to fetch course gen ed fulfillments:', err);
+      } finally {
+        setCourseGenEdLoading(false);
       }
     }
 
@@ -307,11 +300,6 @@ export function useGenEdRequirements(completedCourses: string[] = [], startingYe
     genEdProgress,
     loading,
     error,
-    refetch: () => {
-      // Re-fetch categories
-      setCategories([]);
-      setLoading(true);
-      genEdApi.getCategories(false).then(setCategories).catch(setError).finally(() => setLoading(false));
-    }
+    refetch: refetchCategories
   };
 }
