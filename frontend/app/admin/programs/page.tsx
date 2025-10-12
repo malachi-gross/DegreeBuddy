@@ -216,7 +216,7 @@ export default function ProgramsManagementPage() {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-6 gap-4 mt-6">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mt-6">
           <div className="bg-white rounded-lg border p-4">
             <div className="flex items-center">
               <GraduationCap className="w-8 h-8 text-blue-500" />
@@ -224,19 +224,6 @@ export default function ProgramsManagementPage() {
                 <p className="text-sm font-medium text-gray-700">Total Programs</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {stats?.total ?? <Loader2 className="w-6 h-6 animate-spin" />}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-white rounded-lg border p-4">
-            <div className="flex items-center">
-              <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
-                <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-              </div>
-              <div className="ml-3">
-                <p className="text-sm font-medium text-gray-700">Active</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {stats?.active ?? <Loader2 className="w-6 h-6 animate-spin" />}
                 </p>
               </div>
             </div>
@@ -259,6 +246,19 @@ export default function ProgramsManagementPage() {
                 <p className="text-sm font-medium text-gray-700">Minors</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {stats?.minors ?? <Loader2 className="w-6 h-6 animate-spin" />}
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg border p-4">
+            <div className="flex items-center">
+              <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+                <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+              </div>
+              <div className="ml-3">
+                <p className="text-sm font-medium text-gray-700">Active</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {stats?.active ?? <Loader2 className="w-6 h-6 animate-spin" />}
                 </p>
               </div>
             </div>
