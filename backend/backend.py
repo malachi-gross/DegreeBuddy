@@ -2021,6 +2021,13 @@ def bulk_update_gen_ed_categories(updates: dict):
             return updated_categories
 
 
+# In-memory cache for catalog transfer stats
+_catalog_stats_cache = {
+    'data': None,
+    'timestamp': None,
+    'expiry_seconds': 3600  # 1 hour
+}
+
 # Analytics endpoint for catalog transfer tracking
 @app.get("/api/admin/analytics/catalog-transfer")
 def get_catalog_transfer_stats():
@@ -2032,20 +2039,63 @@ def get_catalog_transfer_stats():
     from bs4 import BeautifulSoup
     from datetime import datetime, timedelta
     import time
+    from concurrent.futures import ThreadPoolExecutor, as_completed
 
-    # Cache to avoid excessive scraping (1 hour cache)
-    cache_key = 'catalog_transfer_stats'
-    cache_expiry = 3600  # 1 hour in seconds
+    # Check cache first
+    cache = _catalog_stats_cache
+    if cache['data'] is not None and cache['timestamp'] is not None:
+        elapsed = (datetime.now() - cache['timestamp']).total_seconds()
+        if elapsed < cache['expiry_seconds']:
+            # Return cached data
+            print(f"Returning cached analytics data (age: {elapsed:.0f}s)")
+            return cache['data']
+        else:
+            print(f"Cache expired (age: {elapsed:.0f}s), refreshing...")
+
+    # Helper function for concurrent scraping with retry logic
+    def scrape_department_courses(session, dept_code, max_retries=3):
+        """Scrape a single department's courses with rate limiting and retry logic"""
+        for attempt in range(max_retries):
+            try:
+                # Progressive backoff: 0.3s, 0.6s, 1.2s
+                sleep_time = 0.3 * (2 ** attempt)
+                time.sleep(sleep_time)
+
+                course_url = f'https://catalog.unc.edu/courses/{dept_code.lower()}/'
+                course_response = session.get(course_url, timeout=15)
+                course_soup = BeautifulSoup(course_response.content, 'html.parser')
+
+                # Count courses in the department
+                course_div = course_soup.find('div', id='sc_sccoursedescs')
+                course_count = 0
+                if course_div:
+                    # Count direct children of the div (each is a course)
+                    course_count = len(course_div.find_all('div', class_='courseblock', recursive=False))
+                    if course_count == 0:
+                        # Alternative: count by looking for course titles
+                        course_count = len(course_div.find_all('p', class_='courseblocktitle'))
+
+                return (dept_code, course_count)
+            except Exception as e:
+                if attempt < max_retries - 1:
+                    print(f"Error scraping {dept_code} (attempt {attempt + 1}/{max_retries}): {e}. Retrying...")
+                    time.sleep(1)  # Extra delay before retry
+                else:
+                    print(f"Failed to scrape {dept_code} after {max_retries} attempts: {e}")
+                    return (dept_code, 0)
 
     try:
         conn = get_db_connection()
         cur = conn.cursor(cursor_factory=RealDictCursor)
 
+        # Create session for connection reuse
+        session = requests.Session()
+
         # ===== SCRAPE UNC CATALOG DATA =====
 
         # 1. Get total departments from catalog
         try:
-            dept_response = requests.get('https://catalog.unc.edu/courses/#text', timeout=10)
+            dept_response = session.get('https://catalog.unc.edu/courses/#text', timeout=10)
             dept_soup = BeautifulSoup(dept_response.content, 'html.parser')
             dept_div = dept_soup.find('div', id='atozindex')
             catalog_departments = []
@@ -2066,7 +2116,7 @@ def get_catalog_transfer_stats():
 
         # 2. Get total programs from catalog
         try:
-            prog_response = requests.get('https://catalog.unc.edu/undergraduate/programs-study/', timeout=10)
+            prog_response = session.get('https://catalog.unc.edu/undergraduate/programs-study/', timeout=10)
             prog_soup = BeautifulSoup(prog_response.content, 'html.parser')
             catalog_majors = []
             catalog_minors = []
@@ -2086,32 +2136,27 @@ def get_catalog_transfer_stats():
             catalog_majors = []
             catalog_minors = []
 
-        # 3. Get courses by department from catalog
+        # 3. Get courses by department from catalog using concurrent scraping
         catalog_courses_by_dept = {}
         catalog_total_courses = 0
 
-        for dept_code in catalog_departments:  # Scrape all departments
-            try:
-                time.sleep(0.3)  # Be nice to the server (reduced from 0.5 to speed up)
-                course_url = f'https://catalog.unc.edu/courses/{dept_code.lower()}/'
-                course_response = requests.get(course_url, timeout=10)
-                course_soup = BeautifulSoup(course_response.content, 'html.parser')
+        print(f"Starting concurrent scraping of {len(catalog_departments)} departments...")
 
-                # Count courses in the department
-                course_div = course_soup.find('div', id='sc_sccoursedescs')
-                course_count = 0
-                if course_div:
-                    # Count direct children of the div (each is a course)
-                    course_count = len(course_div.find_all('div', class_='courseblock', recursive=False))
-                    if course_count == 0:
-                        # Alternative: count by looking for course titles
-                        course_count = len(course_div.find_all('p', class_='courseblocktitle'))
+        # Use ThreadPoolExecutor for parallel scraping (3 workers to be less aggressive)
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            # Submit all scraping tasks
+            future_to_dept = {
+                executor.submit(scrape_department_courses, session, dept): dept
+                for dept in catalog_departments
+            }
 
+            # Collect results as they complete
+            for future in as_completed(future_to_dept):
+                dept_code, course_count = future.result()
                 catalog_courses_by_dept[dept_code] = course_count
                 catalog_total_courses += course_count
-            except Exception as e:
-                print(f"Error scraping courses for {dept_code}: {e}")
-                catalog_courses_by_dept[dept_code] = 0
+
+        print(f"Finished scraping {len(catalog_departments)} departments, found {catalog_total_courses} courses")
 
         # ===== QUERY PATHFINDER DATABASE =====
 
@@ -2200,6 +2245,11 @@ def get_catalog_transfer_stats():
 
         cur.close()
         conn.close()
+
+        # Store in cache before returning
+        _catalog_stats_cache['data'] = response
+        _catalog_stats_cache['timestamp'] = datetime.now()
+        print(f"Cached fresh analytics data")
 
         return response
 
