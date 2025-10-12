@@ -25,6 +25,7 @@ CREATE TABLE courses (
     credits VARCHAR(10), -- Some are ranges like '3-6'
     grading_status TEXT,
     requisites_note TEXT, -- For "permission of instructor", "may be repeated", etc.
+    same_as_course_id INTEGER REFERENCES courses(id), -- For courses that are identical (e.g., STOR 435 = MATH 535)
     -- For semantic search
     embedding vector(1536),
     search_vector tsvector,

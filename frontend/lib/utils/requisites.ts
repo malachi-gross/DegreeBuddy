@@ -15,11 +15,12 @@ export const createCourseNode = (course?: CourseReference): RequisiteNode => {
 };
 
 // Create a new group node
-export const createGroupNode = (operator: 'AND' | 'OR' = 'AND', children: RequisiteNode[] = []): RequisiteNode => {
+export const createGroupNode = (operator: 'AND' | 'OR' | 'CHOOSE_N' = 'AND', children: RequisiteNode[] = [], selectCount?: number): RequisiteNode => {
   return {
     id: generateNodeId(),
     type: 'group',
     operator,
+    selectCount,
     children
   };
 };
@@ -69,6 +70,20 @@ export const requisiteTreeToText = (node: RequisiteNode): string => {
     const operator = node.operator || 'AND';
     const childTexts = node.children.map(child => requisiteTreeToText(child));
 
+    // Handle CHOOSE_N operator
+    if (operator === 'CHOOSE_N') {
+      const selectCount = node.selectCount || 1;
+      const allSimpleCourses = node.children.every(child =>
+        child.type === 'course' && child.course && child.course.department && child.course.number
+      );
+
+      if (allSimpleCourses) {
+        return `Choose ${selectCount} from: ${childTexts.join(', ')}`;
+      }
+
+      return `Choose ${selectCount} from: (${childTexts.join('; ')})`;
+    }
+
     // If all children are simple courses, use simple format
     const allSimpleCourses = node.children.every(child =>
       child.type === 'course' && child.course && child.course.department && child.course.number
@@ -80,7 +95,7 @@ export const requisiteTreeToText = (node: RequisiteNode): string => {
 
     // Use parentheses for complex expressions
     const parenthesizedTexts = childTexts.map(text =>
-      text.includes(' AND ') || text.includes(' OR ') ? `(${text})` : text
+      text.includes(' AND ') || text.includes(' OR ') || text.includes('Choose') ? `(${text})` : text
     );
 
     return parenthesizedTexts.join(` ${operator} `);
@@ -123,6 +138,16 @@ export const validateRequisiteTree = (node: RequisiteNode): { isValid: boolean; 
 
         if (currentNode.children.length > 1 && !currentNode.operator) {
           errors.push(`${path}: Group with multiple children missing operator`);
+        }
+
+        // Validate CHOOSE_N operator
+        if (currentNode.operator === 'CHOOSE_N') {
+          if (!currentNode.selectCount || currentNode.selectCount < 1) {
+            errors.push(`${path}: CHOOSE_N operator requires selectCount >= 1`);
+          }
+          if (currentNode.selectCount && currentNode.selectCount > currentNode.children.length) {
+            errors.push(`${path}: CHOOSE_N selectCount (${currentNode.selectCount}) cannot exceed number of children (${currentNode.children.length})`);
+          }
         }
 
         currentNode.children.forEach((child, index) => {

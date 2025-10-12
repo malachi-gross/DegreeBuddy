@@ -188,13 +188,13 @@ export default function DepartmentAutocomplete({
                 </button>
               ))}
               {value && !departmentCodes.includes(value) && (
-                <div className="px-4 py-2 text-sm text-gray-500 border-t">
+                <div className="px-4 py-2 text-sm text-gray-700 border-t">
                   Press Enter to use &quot;{value}&quot;
                 </div>
               )}
             </>
           ) : (
-            <div className="px-4 py-3 text-sm text-gray-500">
+            <div className="px-4 py-3 text-sm text-gray-700">
               No departments found
             </div>
           )}

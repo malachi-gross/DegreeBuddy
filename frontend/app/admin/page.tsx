@@ -44,7 +44,7 @@ function getActivityDisplay(activity: AdminActivity) {
         default:
           return {
             icon: BookOpen,
-            iconColor: 'text-gray-600',
+            iconColor: 'text-gray-700',
             backgroundColor: 'bg-gray-100',
           };
       }
@@ -90,7 +90,7 @@ function getActivityDisplay(activity: AdminActivity) {
     default:
       return {
         icon: Activity,
-        iconColor: 'text-gray-600',
+        iconColor: 'text-gray-700',
         backgroundColor: 'bg-gray-100',
       };
   }
@@ -199,7 +199,7 @@ export default function AdminDashboard() {
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900">Pathfinder Manager</h1>
-        <p className="mt-2 text-gray-600">
+        <p className="mt-2 text-gray-700">
           Manage courses, programs, and academic requirements for your institution
         </p>
       </div>
@@ -213,7 +213,7 @@ export default function AdminDashboard() {
                 <stat.icon className="w-6 h-6 text-white" />
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">{stat.name}</p>
+                <p className="text-sm font-medium text-gray-700">{stat.name}</p>
                 <div className="text-2xl font-bold text-gray-900">
                   {typeof stat.value === 'string' ? stat.value : stat.value}
                 </div>
@@ -241,7 +241,7 @@ export default function AdminDashboard() {
                   <h3 className={`text-lg font-semibold ${action.textColor}`}>
                     {action.title}
                   </h3>
-                  <p className="mt-1 text-sm text-gray-600">{action.description}</p>
+                  <p className="mt-1 text-sm text-gray-700">{action.description}</p>
                 </div>
                 <Plus className={`ml-auto w-5 h-5 ${action.textColor}`} />
               </div>
@@ -259,7 +259,7 @@ export default function AdminDashboard() {
           {!recentActivities || recentActivities.length === 0 ? (
             <div className="text-center py-8">
               <Activity className="mx-auto h-8 w-8 text-gray-400 mb-3" />
-              <p className="text-sm text-gray-500">No recent activity</p>
+              <p className="text-sm text-gray-700">No recent activity</p>
               <p className="text-xs text-gray-400 mt-1">
                 Activity will appear here as you create and manage courses and programs
               </p>
@@ -279,7 +279,7 @@ export default function AdminDashboard() {
                       <p className="text-sm font-medium text-gray-900">
                         {activity.description}
                       </p>
-                      <p className="text-sm text-gray-500">
+                      <p className="text-sm text-gray-700">
                         {formatRelativeTime(activity.created_at)}
                       </p>
                     </div>

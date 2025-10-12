@@ -33,7 +33,7 @@ export function CreditTracker({ targetCredits = 120 }: CreditTrackerProps) {
     if (totalCredits >= targetCredits) return 'text-green-600';
     if (totalCredits >= targetCredits * 0.75) return 'text-blue-600';
     if (totalCredits >= targetCredits * 0.5) return 'text-yellow-600';
-    return 'text-gray-600';
+    return 'text-gray-700';
   };
 
   const getProgressBarColor = () => {
@@ -73,7 +73,7 @@ export function CreditTracker({ targetCredits = 120 }: CreditTrackerProps) {
               style={{ width: `${progressPercentage}%` }}
             />
           </div>
-          <div className="flex justify-between text-xs text-gray-500 mt-1">
+          <div className="flex justify-between text-xs text-gray-700 mt-1">
             <span>0</span>
             <span>{targetCredits}</span>
           </div>

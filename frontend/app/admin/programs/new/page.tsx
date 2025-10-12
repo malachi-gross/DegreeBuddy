@@ -200,19 +200,19 @@ export default function NewProgramPage() {
         </div>
 
         <div>
-          <span className="text-sm font-medium text-gray-500">Description:</span>
+          <span className="text-sm font-medium text-gray-700">Description:</span>
           <p className="mt-1 text-gray-900">
             {formData.description || 'No description provided'}
           </p>
         </div>
 
         <div>
-          <span className="text-sm font-medium text-gray-500">Required Credits:</span>
+          <span className="text-sm font-medium text-gray-700">Required Credits:</span>
           <div className="text-lg">{formData.totalCreditsRequired}</div>
         </div>
 
         <div>
-          <span className="text-sm font-medium text-gray-500">Requirements:</span>
+          <span className="text-sm font-medium text-gray-700">Requirements:</span>
           <div className="mt-4">
             <ProgramRequirementDisplay
               sections={formData.requirements}
@@ -232,14 +232,14 @@ export default function NewProgramPage() {
           <div className="flex items-center space-x-4">
             <button
               onClick={() => router.back()}
-              className="flex items-center text-gray-600 hover:text-gray-900"
+              className="flex items-center text-gray-700 hover:text-gray-900"
             >
               <ArrowLeft className="w-5 h-5 mr-2" />
               Back
             </button>
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Create New Program</h1>
-              <p className="text-gray-600 mt-1">
+              <p className="text-gray-700 mt-1">
                 Design a major or minor program with requirements
               </p>
             </div>
@@ -356,7 +356,7 @@ export default function NewProgramPage() {
                     {...register('totalCreditsRequired', { valueAsNumber: true })}
                     className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-2"
                   />
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 text-xs text-gray-700">
                     Recommended range: {PROGRAM_TYPES[formData.programType]?.minCredits}-{PROGRAM_TYPES[formData.programType]?.maxCredits} credits
                   </p>
                   {errors.totalCreditsRequired && (
@@ -387,7 +387,7 @@ export default function NewProgramPage() {
               <div className="flex items-center justify-between mb-6">
                 <div>
                   <h2 className="text-lg font-medium text-gray-900">Program Requirements</h2>
-                  <p className="text-sm text-gray-600 mt-1">
+                  <p className="text-sm text-gray-700 mt-1">
                     Define the requirements for each section of the program
                   </p>
                 </div>
@@ -407,7 +407,7 @@ export default function NewProgramPage() {
               </div>
 
               {formData.requirements.length === 0 && (
-                <div className="text-center py-8 text-gray-500 border-2 border-dashed border-gray-300 rounded-lg">
+                <div className="text-center py-8 text-gray-700 border-2 border-dashed border-gray-300 rounded-lg">
                   <GraduationCap className="w-8 h-8 mx-auto mb-3 text-gray-400" />
                   <p className="text-lg font-medium">No sections defined</p>
                   <p className="text-sm">Add requirement sections using the buttons above</p>
@@ -428,13 +428,13 @@ export default function NewProgramPage() {
                             className="flex items-center space-x-2"
                           >
                             {isExpanded ? (
-                              <EyeOff className="w-4 h-4 text-gray-500" />
+                              <EyeOff className="w-4 h-4 text-gray-700" />
                             ) : (
-                              <Eye className="w-4 h-4 text-gray-500" />
+                              <Eye className="w-4 h-4 text-gray-700" />
                             )}
                             <span className="font-medium text-gray-900">{section.title}</span>
                           </button>
-                          <span className="text-sm text-gray-500">
+                          <span className="text-sm text-gray-700">
                             {section.requirements?.length || 0} requirement(s)
                           </span>
                         </div>
@@ -442,7 +442,7 @@ export default function NewProgramPage() {
                           <button
                             type="button"
                             onClick={() => duplicateSection(index)}
-                            className="p-1 text-gray-400 hover:text-gray-600"
+                            className="p-1 text-gray-400 hover:text-gray-700"
                             title="Duplicate section"
                           >
                             <Copy className="w-4 h-4" />
@@ -475,7 +475,7 @@ export default function NewProgramPage() {
 
             {/* Form Actions */}
             <div className="flex justify-between items-center pt-6 border-t border-gray-200">
-              <div className="flex items-center text-sm text-gray-500">
+              <div className="flex items-center text-sm text-gray-700">
                 {!isValid && Object.keys(errors).length > 0 && (
                   <div className="flex items-center text-red-600">
                     <AlertCircle className="w-4 h-4 mr-1" />

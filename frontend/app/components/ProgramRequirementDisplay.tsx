@@ -26,7 +26,7 @@ const CourseNodeDisplay: React.FC<{ course: any }> = ({ course }) => {
         </span>
       </div>
       {course.name && (
-        <span className="text-xs text-gray-600 truncate max-w-xs">
+        <span className="text-xs text-gray-700 truncate max-w-xs">
           {course.name}
         </span>
       )}
@@ -44,7 +44,7 @@ const LevelNodeDisplay: React.FC<{ node: any }> = ({ node }) => {
         </span>
       </div>
       {node.minCredits && (
-        <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded">
+        <span className="text-xs text-gray-700 bg-gray-100 px-2 py-1 rounded">
           {node.minCredits} credits minimum
         </span>
       )}
@@ -113,7 +113,7 @@ const ProgramRequirementDisplay: React.FC<ProgramRequirementDisplayProps> = ({
 }) => {
   if (!sections || sections.length === 0) {
     return (
-      <div className="text-gray-500 text-center py-8">
+      <div className="text-gray-700 text-center py-8">
         No program requirements defined
       </div>
     );
@@ -146,7 +146,7 @@ const ProgramRequirementDisplay: React.FC<ProgramRequirementDisplayProps> = ({
           )}
 
           {(!section.requirements || section.requirements.length === 0) && (
-            <div className="text-gray-500 text-sm italic">
+            <div className="text-gray-700 text-sm italic">
               No specific requirements defined for this section
             </div>
           )}

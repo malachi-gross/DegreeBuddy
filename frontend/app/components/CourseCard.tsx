@@ -32,13 +32,13 @@ export function CourseCard({ course }: CourseCardProps) {
       </div>
 
       {course.description && (
-        <p className="text-gray-600 text-sm line-clamp-2 mb-2">
+        <p className="text-gray-700 text-sm line-clamp-2 mb-2">
           {course.description}
         </p>
       )}
 
       <div className="flex items-center justify-between">
-        <span className="text-sm text-gray-500">{course.department_code}</span>
+        <span className="text-sm text-gray-700">{course.department_code}</span>
         {course.gen_ed && course.gen_ed.length > 0 && (
           <span className="text-sm text-blue-600">
             Gen Ed: {course.gen_ed.join(', ')}

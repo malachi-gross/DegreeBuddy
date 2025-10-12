@@ -19,8 +19,27 @@ import {
 } from '../../../lib/utils/program-requirements';
 import { adminCourseApi } from '../../../lib/admin-api';
 import { departmentApi } from '@/lib/api';
-import { Search, Eye, EyeOff, ChevronRight, ChevronDown, BookOpen, Users, Target, Copy, Trash2, Settings } from 'lucide-react';
+import { Search, Eye, EyeOff, ChevronRight, ChevronDown, BookOpen, Users, Target, Copy, Trash2, Settings, GripVertical } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+  DragOverlay,
+  DragStartEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 interface ProgramRequirementBuilderProps {
   requirements: ProgramRequirement[];
@@ -39,6 +58,7 @@ interface ProgramRequirementNodeComponentProps {
   onDuplicate: (nodeId: string) => void;
   showOperator: boolean;
   parentOperator?: ProgramRequirementOperator;
+  departments: { id: number; code: string; name: string | null }[];
 }
 
 
@@ -185,7 +205,7 @@ const CourseSearch: React.FC<{
           {isSearching ? (
             <div className="flex items-center justify-center py-4">
               <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
-              <span className="ml-2 text-sm text-gray-600">Searching...</span>
+              <span className="ml-2 text-sm text-gray-700">Searching...</span>
             </div>
           ) : results.length > 0 ? (
             <div className="py-1">
@@ -199,15 +219,54 @@ const CourseSearch: React.FC<{
                   <div className="font-medium text-sm text-gray-900">
                     {course.department} {course.number}
                   </div>
-                  <div className="text-sm text-gray-600 truncate">{course.name}</div>
+                  <div className="text-sm text-gray-700 truncate">{course.name}</div>
                 </button>
               ))}
             </div>
           ) : query.length >= 2 ? (
-            <div className="px-4 py-3 text-sm text-gray-500">No courses found</div>
+            <div className="px-4 py-3 text-sm text-gray-700">No courses found</div>
           ) : null}
         </div>
       )}
+    </div>
+  );
+};
+
+interface SortableNodeWrapperProps {
+  id: string;
+  children: React.ReactNode;
+  showHandle?: boolean;
+}
+
+const SortableNodeWrapper: React.FC<SortableNodeWrapperProps> = ({ id, children, showHandle = true }) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style} className="relative group/sortable">
+      {showHandle && (
+        <div
+          {...attributes}
+          {...listeners}
+          className="absolute left-0 top-3 cursor-grab active:cursor-grabbing p-1.5 hover:bg-gray-200/80 rounded opacity-0 group-hover/sortable:opacity-100 transition-opacity z-10 bg-white/90 shadow-sm border border-gray-200"
+          style={{ marginLeft: '-34px' }}
+        >
+          <GripVertical className="w-3.5 h-3.5 text-gray-500" />
+        </div>
+      )}
+      {children}
     </div>
   );
 };
@@ -221,10 +280,19 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
   onAddChild,
   onDuplicate,
   showOperator,
-  parentOperator
+  parentOperator,
+  departments
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   const nodeText = programRequirementToText(node);
   const hasChildren = node.children && node.children.length > 0;
@@ -249,6 +317,29 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
     }
 
     onAddChild(node.id, newNode);
+  };
+
+  const handleDragStart = (event: DragStartEvent) => {
+    setActiveId(event.active.id as string);
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (!over || active.id === over.id || !node.children) {
+      setActiveId(null);
+      return;
+    }
+
+    const oldIndex = node.children.findIndex((child) => child.id === active.id);
+    const newIndex = node.children.findIndex((child) => child.id === over.id);
+
+    if (oldIndex !== -1 && newIndex !== -1) {
+      const reorderedChildren = arrayMove(node.children, oldIndex, newIndex);
+      handleUpdateNode({ children: reorderedChildren });
+    }
+
+    setActiveId(null);
   };
 
   const renderNodeContent = () => {
@@ -374,7 +465,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
                 placeholder="e.g., COMP 496, COMP 690, COMP 692H"
                 className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
               />
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-gray-700">
                 Comma-separated list of courses to exclude
               </p>
             </div>
@@ -456,7 +547,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
         );
 
       default:
-        return <div className="text-gray-500 text-sm">Unknown node type</div>;
+        return <div className="text-gray-700 text-sm">Unknown node type</div>;
     }
   };
 
@@ -469,22 +560,53 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
 
         {/* Children */}
         {hasChildren && !isCollapsed && (
-          <div className="mt-4">
-            {node.children!.map((child, index) => (
-              <ProgramRequirementNodeComponent
-                key={child.id}
-                node={child}
-                depth={depth + 1}
-                isLast={index === node.children!.length - 1}
-                onUpdate={onUpdate}
-                onRemove={onRemove}
-                onAddChild={onAddChild}
-                onDuplicate={onDuplicate}
-                showOperator={node.children!.length > 1}
-                parentOperator={node.operator}
-              />
-            ))}
-          </div>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext
+              items={node.children!.map(child => child.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              <div className="mt-4">
+                {node.children!.map((child, index) => (
+                  <SortableNodeWrapper key={child.id} id={child.id} showHandle={node.children!.length > 1}>
+                    <ProgramRequirementNodeComponent
+                      node={child}
+                      depth={depth + 1}
+                      isLast={index === node.children!.length - 1}
+                      onUpdate={onUpdate}
+                      onRemove={onRemove}
+                      onAddChild={onAddChild}
+                      onDuplicate={onDuplicate}
+                      showOperator={node.children!.length > 1}
+                      parentOperator={node.operator}
+                      departments={departments}
+                    />
+                  </SortableNodeWrapper>
+                ))}
+              </div>
+            </SortableContext>
+            <DragOverlay>
+              {activeId ? (
+                <div className="opacity-90 shadow-lg">
+                  <ProgramRequirementNodeComponent
+                    node={node.children!.find(child => child.id === activeId)!}
+                    depth={depth + 1}
+                    isLast={false}
+                    onUpdate={() => {}}
+                    onRemove={() => {}}
+                    onAddChild={() => {}}
+                    onDuplicate={() => {}}
+                    showOperator={false}
+                    departments={departments}
+                  />
+                </div>
+              ) : null}
+            </DragOverlay>
+          </DndContext>
         )}
       </div>
     );
@@ -510,7 +632,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
                   <button
                     type="button"
                     onClick={() => setIsCollapsed(!isCollapsed)}
-                    className="text-gray-400 hover:text-gray-600"
+                    className="text-gray-400 hover:text-gray-700"
                   >
                     {isCollapsed ? (
                       <ChevronRight className="w-4 h-4" />
@@ -525,7 +647,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
                 </span>
 
                 {showOperator && parentOperator && (
-                  <span className="px-2 py-0.5 text-xs bg-gray-100 text-gray-600 rounded">
+                  <span className="px-2 py-0.5 text-xs bg-gray-100 text-gray-700 rounded">
                     {parentOperator === 'CHOOSE_N' ? 'Choice' : parentOperator}
                   </span>
                 )}
@@ -533,7 +655,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
                 <button
                   type="button"
                   onClick={() => setShowPreview(!showPreview)}
-                  className="text-gray-400 hover:text-gray-600"
+                  className="text-gray-400 hover:text-gray-700"
                 >
                   {showPreview ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -543,7 +665,7 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
                 <button
                   type="button"
                   onClick={() => onDuplicate(node.id)}
-                  className="p-1 text-gray-400 hover:text-gray-600"
+                  className="p-1 text-gray-400 hover:text-gray-700"
                 >
                   <Copy className="w-4 h-4" />
                 </button>
@@ -571,22 +693,53 @@ const ProgramRequirementNodeComponent: React.FC<ProgramRequirementNodeComponentP
 
         {/* Children */}
         {hasChildren && !isCollapsed && (
-          <div className="mt-4">
-            {node.children!.map((child, index) => (
-              <ProgramRequirementNodeComponent
-                key={child.id}
-                node={child}
-                depth={depth + 1}
-                isLast={index === node.children!.length - 1}
-                onUpdate={onUpdate}
-                onRemove={onRemove}
-                onAddChild={onAddChild}
-                onDuplicate={onDuplicate}
-                showOperator={node.children!.length > 1}
-                parentOperator={node.operator}
-              />
-            ))}
-          </div>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext
+              items={node.children!.map(child => child.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              <div className="mt-4">
+                {node.children!.map((child, index) => (
+                  <SortableNodeWrapper key={child.id} id={child.id} showHandle={node.children!.length > 1}>
+                    <ProgramRequirementNodeComponent
+                      node={child}
+                      depth={depth + 1}
+                      isLast={index === node.children!.length - 1}
+                      onUpdate={onUpdate}
+                      onRemove={onRemove}
+                      onAddChild={onAddChild}
+                      onDuplicate={onDuplicate}
+                      showOperator={node.children!.length > 1}
+                      parentOperator={node.operator}
+                      departments={departments}
+                    />
+                  </SortableNodeWrapper>
+                ))}
+              </div>
+            </SortableContext>
+            <DragOverlay>
+              {activeId ? (
+                <div className="opacity-90 shadow-lg">
+                  <ProgramRequirementNodeComponent
+                    node={node.children!.find(child => child.id === activeId)!}
+                    depth={depth + 1}
+                    isLast={false}
+                    onUpdate={() => {}}
+                    onRemove={() => {}}
+                    onAddChild={() => {}}
+                    onDuplicate={() => {}}
+                    showOperator={false}
+                    departments={departments}
+                  />
+                </div>
+              ) : null}
+            </DragOverlay>
+          </DndContext>
         )}
       </div>
     </div>
@@ -600,7 +753,7 @@ const RequirementTreePreview: React.FC<{ node: ProgramRequirementNode; depth?: n
   if (node.type === 'course') {
     if (!node.course || !node.course.department || !node.course.number) {
       return (
-        <div className="flex items-center text-gray-500 text-sm" style={{ marginLeft: `${indent}px` }}>
+        <div className="flex items-center text-gray-700 text-sm" style={{ marginLeft: `${indent}px` }}>
           <BookOpen className="w-3 h-3 mr-2" />
           <span className="italic">Course not selected</span>
         </div>
@@ -610,7 +763,7 @@ const RequirementTreePreview: React.FC<{ node: ProgramRequirementNode; depth?: n
       <div className="flex items-center text-sm" style={{ marginLeft: `${indent}px` }}>
         <BookOpen className="w-3 h-3 mr-2 text-blue-600" />
         <span className="font-medium">{node.course.department} {node.course.number}</span>
-        <span className="text-gray-600 ml-2">- {node.course.name}</span>
+        <span className="text-gray-700 ml-2">- {node.course.name}</span>
       </div>
     );
   }
@@ -625,7 +778,7 @@ const RequirementTreePreview: React.FC<{ node: ProgramRequirementNode; depth?: n
           {node.minCredits && node.minCredits > 1 && ` (≥${node.minCredits} credits each)`}
         </span>
         {node.excludeCourses && node.excludeCourses.length > 0 && (
-          <span className="text-gray-500 ml-2">
+          <span className="text-gray-700 ml-2">
             excluding {node.excludeCourses.join(', ')}
           </span>
         )}
@@ -752,6 +905,7 @@ const ProgramRequirementBuilder: React.FC<ProgramRequirementBuilderProps> = ({
           onAddChild={(parentId, newNode) => addChildNode(requirement.id, parentId, newNode)}
           onDuplicate={() => duplicateNode()}
           showOperator={false}
+          departments={departments}
         />
       </div>
 

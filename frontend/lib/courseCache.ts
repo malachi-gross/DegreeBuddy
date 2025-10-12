@@ -101,8 +101,9 @@ export async function validateCoursePrerequisites(
   courseId: string,
   semesterId: string,
   semesters: Array<{ id: string; courses: Array<{ course_id: string }> }>,
-  transferCredits: Array<{ course_id: string }> = []
-): Promise<{ isValid: boolean; errors: string[]; warnings: string[] }> {
+  transferCredits: Array<{ course_id: string }> = [],
+  hasInstructorPermission: boolean = false
+): Promise<{ isValid: boolean; errors: string[]; warnings: string[]; needsInstructorPermission?: boolean; instructorPermissionContext?: 'OR' | 'AND' }> {
   const course = await courseCache.getCourse(courseId);
 
   if (!course) {
@@ -113,15 +114,27 @@ export async function validateCoursePrerequisites(
     };
   }
 
+  // Get all courses from all semesters for the courseDetailsMap
+  const allCourseIds = new Set<string>();
+  semesters.forEach(sem => {
+    sem.courses.forEach(c => allCourseIds.add(c.course_id));
+  });
+  transferCredits.forEach(c => allCourseIds.add(c.course_id));
+
+  // Fetch all course details to build the map (for same_as_course_id resolution)
+  const courseDetailsMap = await courseCache.getMultipleCourses(Array.from(allCourseIds));
+
   // Import validation function dynamically to avoid circular dependencies
   const { validatePrerequisites } = await import('./prerequisiteValidation');
 
-  const validation = validatePrerequisites(courseId, semesterId, semesters, course, transferCredits);
+  const validation = validatePrerequisites(courseId, semesterId, semesters, course, transferCredits, courseDetailsMap, hasInstructorPermission);
 
   return {
     isValid: validation.isValid,
     errors: validation.errors.map(e => e.message),
-    warnings: validation.warnings.map(w => w.message)
+    warnings: validation.warnings.map(w => w.message),
+    needsInstructorPermission: validation.needsInstructorPermission,
+    instructorPermissionContext: validation.instructorPermissionContext
   };
 }
 

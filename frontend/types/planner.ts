@@ -13,6 +13,7 @@ export interface PlannedCourse {
   department_code: string;
   prereqsMet?: boolean;
   warnings?: string[];
+  repeat_credit_limit?: number | null;
 }
 
 export interface Schedule {
@@ -28,4 +29,17 @@ export interface PrerequisiteCheck {
   canTake: boolean;
   missingPrereqs: string[];
   warnings: string[];
+}
+
+export interface ScheduleVersion {
+  id: string;
+  name: string;
+  description?: string;
+  savedAt: Date;
+  scheduleData: {
+    schedule: Schedule;
+    selectedPrograms: any[]; // Will use Program type from program.ts
+    transferCredits: any[];
+    instructorPermissions: Record<string, string[]>;
+  };
 }

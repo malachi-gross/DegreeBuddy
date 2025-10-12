@@ -81,7 +81,7 @@ export default function DepartmentsPage() {
       {/* Header */}
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900 mb-2">Department Management</h1>
-        <p className="text-gray-600">
+        <p className="text-gray-700">
           Manage academic departments and their information.
         </p>
       </div>
@@ -93,7 +93,7 @@ export default function DepartmentsPage() {
             <div className="flex items-center">
               <Building2 className="h-8 w-8 text-blue-600" />
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-600">Total Departments</p>
+                <p className="text-sm font-medium text-gray-700">Total Departments</p>
                 <p className="text-2xl font-bold text-gray-900">{departments.length}</p>
               </div>
             </div>
@@ -102,7 +102,7 @@ export default function DepartmentsPage() {
             <div className="flex items-center">
               <BookOpen className="h-8 w-8 text-green-600" />
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-600">Total Courses</p>
+                <p className="text-sm font-medium text-gray-700">Total Courses</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {departments.reduce((sum, dept) => sum + dept.course_count, 0)}
                 </p>
@@ -113,7 +113,7 @@ export default function DepartmentsPage() {
             <div className="flex items-center">
               <CheckCircle className="h-8 w-8 text-purple-600" />
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-600">Active Departments</p>
+                <p className="text-sm font-medium text-gray-700">Active Departments</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {departments.filter(dept => dept.course_count > 0).length}
                 </p>
@@ -153,26 +153,26 @@ export default function DepartmentsPage() {
         {isLoading ? (
           <div className="p-6 text-center">
             <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
-            <p className="mt-2 text-sm text-gray-500">Loading departments...</p>
+            <p className="mt-2 text-sm text-gray-700">Loading departments...</p>
           </div>
         ) : filteredDepartments && filteredDepartments.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
                     Department
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
                     Description
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
                     Courses
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
                     Created
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-700 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
@@ -185,7 +185,7 @@ export default function DepartmentsPage() {
                         <div className="text-sm font-medium text-gray-900">
                           {department.code}
                         </div>
-                        <div className="text-sm text-gray-500">
+                        <div className="text-sm text-gray-700">
                           {department.name || 'No name specified'}
                         </div>
                       </div>
@@ -205,7 +205,7 @@ export default function DepartmentsPage() {
                         </span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
                       {department.created_at
                         ? new Date(department.created_at).toLocaleDateString()
                         : '-'
@@ -239,7 +239,7 @@ export default function DepartmentsPage() {
           <div className="p-6 text-center">
             <Building2 className="mx-auto h-12 w-12 text-gray-400" />
             <h3 className="mt-2 text-sm font-medium text-gray-900">No departments found</h3>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-gray-700">
               {searchQuery ? 'Try adjusting your search criteria.' : 'Get started by creating a new department.'}
             </p>
             {!searchQuery && (

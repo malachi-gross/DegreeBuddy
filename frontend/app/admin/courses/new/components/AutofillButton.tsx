@@ -199,7 +199,7 @@ const AutofillButton: React.FC<AutofillButtonProps> = ({
 
       {/* Instructions */}
       {!state.loading && !state.error && !state.success && canAttemptAutofill && (
-        <div className="text-xs text-gray-600">
+        <div className="text-xs text-gray-700">
           <p>
             <strong>Note:</strong> This will attempt to fetch course information from the UNC catalog.
             Review all data before saving.

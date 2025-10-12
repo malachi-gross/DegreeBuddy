@@ -71,9 +71,9 @@ export function TransferCreditManager() {
           <Award className="w-6 h-6 text-purple-600" />
           <h2 className="text-lg font-semibold text-gray-900">Prior Credits</h2>
           {isExpanded ? (
-            <ChevronUp className="w-4 h-4 text-gray-500" />
+            <ChevronUp className="w-4 h-4 text-gray-700" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-gray-500" />
+            <ChevronDown className="w-4 h-4 text-gray-700" />
           )}
         </button>
         <button
@@ -109,7 +109,7 @@ export function TransferCreditManager() {
       {isExpanded && (
         <div className="space-y-2 max-h-60 overflow-y-auto">
           {transferCredits.length === 0 ? (
-            <div className="text-center py-6 text-gray-500">
+            <div className="text-center py-6 text-gray-700">
               <BookOpen className="w-8 h-8 mx-auto mb-2 text-gray-400" />
               <p>No prior credits added</p>
               <p className="text-sm">Add transfer or placement credits to help with planning</p>
@@ -135,8 +135,8 @@ export function TransferCreditManager() {
                       {credit.type === 'transfer' ? 'Transfer' : 'Placement'}
                     </span>
                   </div>
-                  <div className="text-xs text-gray-600 truncate">{credit.course_name}</div>
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-gray-700 truncate">{credit.course_name}</div>
+                  <div className="text-xs text-gray-700">
                     {credit.type === 'transfer'
                       ? `${credit.credits} credits`
                       : 'No credits awarded'
@@ -158,7 +158,7 @@ export function TransferCreditManager() {
 
       {/* Add Credit Modal */}
       {isAddingCredit && (
-        <div className="fixed inset-0 backdrop-blur-sm bg-white/20 flex items-center justify-center z-50">
+        <div className="fixed inset-0 backdrop-blur-sm bg-white/20 flex items-center justify-center z-[100]">
           <div
             ref={addCreditModalRef}
             className="bg-white rounded-lg p-6 w-full max-w-2xl mx-4 shadow-2xl border"
@@ -167,7 +167,7 @@ export function TransferCreditManager() {
               <h3 className="text-lg font-semibold">Add Prior Credit</h3>
               <button
                 onClick={closeAddCreditModal}
-                className="text-gray-500 hover:text-gray-700"
+                className="text-gray-700 hover:text-gray-700"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -230,8 +230,8 @@ export function TransferCreditManager() {
                     className="w-full text-left p-3 border rounded-lg hover:bg-gray-50 transition-colors"
                   >
                     <div className="font-medium text-sm">{course.course_id}</div>
-                    <div className="text-xs text-gray-600 truncate">{course.name}</div>
-                    <div className="text-xs text-gray-500">
+                    <div className="text-xs text-gray-700 truncate">{course.name}</div>
+                    <div className="text-xs text-gray-700">
                       {creditType === 'transfer' ? `${course.credits} credits` : 'No credits awarded'}
                     </div>
                   </button>
@@ -240,7 +240,7 @@ export function TransferCreditManager() {
             )}
 
             {debouncedQuery.length > 2 && courses?.length === 0 && !isLoading && (
-              <div className="text-center py-4 text-gray-500">
+              <div className="text-center py-4 text-gray-700">
                 No courses found matching "{debouncedQuery}"
               </div>
             )}

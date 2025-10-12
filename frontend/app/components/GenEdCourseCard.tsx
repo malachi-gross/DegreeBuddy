@@ -1,7 +1,6 @@
 'use client';
 
-import { useDraggable } from '@dnd-kit/core';
-import { CheckCircle, Circle, GripVertical, Plus } from 'lucide-react';
+import { CheckCircle, Circle, Plus } from 'lucide-react';
 import { GenEdCourseOption } from '@/types/gen-ed';
 import { cn } from '@/lib/utils';
 
@@ -16,53 +15,20 @@ export function GenEdCourseCard({
   categoryId,
   onAddCourse
 }: GenEdCourseCardProps) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    isDragging,
-  } = useDraggable({
-    id: `gened-${categoryId}-${course.courseId}`,
-    data: {
-      type: 'requirement-course',
-      course: {
-        course_id: course.courseId,
-        name: course.courseName || course.courseId,
-        credits: course.credits || '3',
-        department_code: course.department || course.courseId.split(' ')[0] || 'MISC'
-      },
-      categoryId
-    }
-  });
-
-  const style = transform ? {
-    transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
-  } : undefined;
-
   return (
     <div
-      ref={setNodeRef}
-      style={style}
       className={cn(
         'flex items-center gap-3 p-3 rounded-lg border transition-all',
         course.isCompleted
           ? 'bg-green-50 border-green-200'
-          : 'bg-gray-50 border-gray-200 hover:bg-gray-100',
-        isDragging && 'opacity-50 shadow-lg',
-        !course.isCompleted && 'cursor-grab active:cursor-grabbing'
+          : 'bg-gray-50 border-gray-200 hover:bg-gray-100'
       )}
-      {...attributes}
-      {...listeners}
     >
       <div className="flex items-center gap-2">
         {course.isCompleted ? (
           <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
         ) : (
           <Circle className="w-4 h-4 text-gray-400 flex-shrink-0" />
-        )}
-        {!course.isCompleted && (
-          <GripVertical className="w-4 h-4 text-gray-400 flex-shrink-0" />
         )}
       </div>
 
@@ -79,7 +45,7 @@ export function GenEdCourseCard({
         {course.courseName && course.courseName !== course.courseId && (
           <p className={cn(
             'text-xs truncate',
-            course.isCompleted ? 'text-green-700' : 'text-gray-600'
+            course.isCompleted ? 'text-green-700' : 'text-gray-700'
           )}>
             {course.courseName}
           </p>
@@ -88,7 +54,7 @@ export function GenEdCourseCard({
         {course.credits && (
           <p className={cn(
             'text-xs',
-            course.isCompleted ? 'text-green-600' : 'text-gray-500'
+            course.isCompleted ? 'text-green-600' : 'text-gray-700'
           )}>
             {course.credits} credits
           </p>

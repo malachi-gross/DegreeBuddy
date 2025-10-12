@@ -74,7 +74,7 @@ export function ProgramSelector({
               onClick={() => setIsOpen(!isOpen)}
               className="w-full flex items-center justify-between px-4 py-2 border border-gray-300 rounded-lg bg-white hover:bg-gray-50"
             >
-              <span className="text-gray-600">
+              <span className="text-gray-700">
                 {selectedPrograms.length === 0
                   ? 'Select your major/minor'
                   : 'Add another program'
@@ -114,7 +114,7 @@ export function ProgramSelector({
                         }`} />
                         <div>
                           <div className="font-medium">{program.name}</div>
-                          <div className="text-sm text-gray-500">
+                          <div className="text-sm text-gray-700">
                             {program.program_type}
                             {program.degree_type && ` • ${program.degree_type}`}
                           </div>
@@ -124,7 +124,7 @@ export function ProgramSelector({
                   })}
 
                   {filteredPrograms.length === 0 && (
-                    <div className="px-4 py-3 text-gray-500 text-center">
+                    <div className="px-4 py-3 text-gray-700 text-center">
                       No programs found
                     </div>
                   )}

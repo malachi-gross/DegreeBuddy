@@ -3,7 +3,7 @@ import json
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import psycopg2
-from psycopg2.extras import RealDictCursor
+from psycopg2.extras import RealDictCursor, Json
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
@@ -56,6 +56,8 @@ class CourseCreate(BaseModel):
     grading_status: str = "Letter Grade"
     gen_ed_fulfillments: List[str] = []
     requisites: Optional[List[Dict[str, Any]]] = None  # New requisite rules structure
+    same_as_course_id: Optional[str] = None  # For courses that are identical to another course
+    repeat_credit_limit: Optional[int] = None  # Number of times course can be repeated for credit
 
 class CourseUpdate(BaseModel):
     name: Optional[str] = None
@@ -64,6 +66,8 @@ class CourseUpdate(BaseModel):
     grading_status: Optional[str] = None
     gen_ed_fulfillments: Optional[List[str]] = None
     requisites: Optional[List[Dict[str, Any]]] = None  # New requisite rules structure
+    same_as_course_id: Optional[str] = None  # For courses that are identical to another course
+    repeat_credit_limit: Optional[int] = None  # Number of times course can be repeated for credit
     is_active: Optional[bool] = None
 
 class PrerequisiteGroup(BaseModel):
@@ -386,18 +390,20 @@ def get_course(course_id: str):
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("""
                 SELECT c.*, d.code as department_code,
+                       same_as.course_id as same_as_course_id,
                        COALESCE(
                            ARRAY_AGG(gec.category_code) FILTER (WHERE gec.category_code IS NOT NULL),
                            ARRAY[]::text[]
                        ) as gen_ed_fulfillments
                 FROM courses c
                 JOIN departments d ON c.department_id = d.id
+                LEFT JOIN courses same_as ON c.same_as_course_id = same_as.id
                 LEFT JOIN course_gen_ed_fulfillments cgef ON c.id = cgef.course_id
                 LEFT JOIN gen_ed_categories gec ON cgef.gen_ed_category_id = gec.id
                 WHERE c.course_id = %s
-                GROUP BY c.id, d.code
+                GROUP BY c.id, d.code, same_as.course_id
             """, (course_id,))
-            
+
             course = cur.fetchone()
             if not course:
                 raise HTTPException(status_code=404, detail="Course not found")
@@ -805,11 +811,20 @@ def create_course(course: CourseCreate):
                 # Create course with requisites stored as JSON
                 requisites_json = None
                 if course.requisites:
-                    requisites_json = {"rules": course.requisites}
+                    import json
+                    requisites_json = json.dumps({"rules": course.requisites})
+
+                # Handle same_as_course_id - convert course_id string to database ID
+                same_as_id = None
+                if course.same_as_course_id:
+                    cur.execute("SELECT id FROM courses WHERE course_id = %s", (course.same_as_course_id,))
+                    same_as_course = cur.fetchone()
+                    if same_as_course:
+                        same_as_id = same_as_course['id']
 
                 cur.execute("""
-                    INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status, requisites)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    INSERT INTO courses (department_id, course_number, course_id, name, description, credits, grading_status, requisites, same_as_course_id, repeat_credit_limit)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING *
                 """, (
                     dept['id'],
@@ -819,7 +834,9 @@ def create_course(course: CourseCreate):
                     course.description,
                     course.credits,
                     course.grading_status,
-                    requisites_json
+                    requisites_json,
+                    same_as_id,
+                    course.repeat_credit_limit
                 ))
 
                 new_course = cur.fetchone()
@@ -912,19 +929,21 @@ def create_course(course: CourseCreate):
 def get_all_courses(
     department: Optional[str] = None,
     is_active: Optional[bool] = None,
-    limit: int = 100,
+    limit: Optional[int] = None,
     offset: int = 0
 ):
     with get_db_connection() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             query = """
                 SELECT c.*, d.code as department_code,
+                       same_as.course_id as same_as_course_id,
                        COALESCE(
                            ARRAY_AGG(gec.category_code) FILTER (WHERE gec.category_code IS NOT NULL),
                            ARRAY[]::text[]
                        ) as gen_ed_fulfillments
                 FROM courses c
                 JOIN departments d ON c.department_id = d.id
+                LEFT JOIN courses same_as ON c.same_as_course_id = same_as.id
                 LEFT JOIN course_gen_ed_fulfillments cgef ON c.id = cgef.course_id
                 LEFT JOIN gen_ed_categories gec ON cgef.gen_ed_category_id = gec.id
                 WHERE 1=1
@@ -939,10 +958,16 @@ def get_all_courses(
                 query += " AND c.is_active = %s"
                 params.append(is_active)
 
-            query += """ GROUP BY c.id, d.code
-                        ORDER BY d.code, c.course_number
-                        LIMIT %s OFFSET %s"""
-            params.extend([limit, offset])
+            query += """ GROUP BY c.id, d.code, same_as.course_id
+                        ORDER BY d.code, c.course_number"""
+
+            if limit is not None:
+                query += " LIMIT %s"
+                params.append(limit)
+
+            if offset > 0:
+                query += " OFFSET %s"
+                params.append(offset)
 
             cur.execute(query, params)
             courses = cur.fetchall()
@@ -965,16 +990,18 @@ def get_course_for_admin(course_id: str):
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute("""
                 SELECT c.*, d.code as department_code,
+                       same_as.course_id as same_as_course_id,
                        COALESCE(
                            ARRAY_AGG(gec.category_code) FILTER (WHERE gec.category_code IS NOT NULL),
                            ARRAY[]::text[]
                        ) as gen_ed_fulfillments
                 FROM courses c
                 JOIN departments d ON c.department_id = d.id
+                LEFT JOIN courses same_as ON c.same_as_course_id = same_as.id
                 LEFT JOIN course_gen_ed_fulfillments cgef ON c.id = cgef.course_id
                 LEFT JOIN gen_ed_categories gec ON cgef.gen_ed_category_id = gec.id
                 WHERE c.course_id = %s
-                GROUP BY c.id, d.code
+                GROUP BY c.id, d.code, same_as.course_id
             """, (course_id,))
 
             course = cur.fetchone()
@@ -1055,9 +1082,20 @@ def update_course(course_id: str, course_update: CourseUpdate):
             for field, value in course_data.items():
                 if field == 'requisites':
                     # Handle requisites separately - store as JSONB
-                    requisites_json = {"rules": value} if value else None
+                    import json
+                    requisites_json = json.dumps({"rules": value}) if value else None
                     update_fields.append("requisites = %s")
                     params.append(requisites_json)
+                elif field == 'same_as_course_id':
+                    # Handle same_as_course_id - convert course_id string to database ID
+                    same_as_id = None
+                    if value:
+                        cur.execute("SELECT id FROM courses WHERE course_id = %s", (value,))
+                        same_as_course = cur.fetchone()
+                        if same_as_course:
+                            same_as_id = same_as_course['id']
+                    update_fields.append("same_as_course_id = %s")
+                    params.append(same_as_id)
                 elif field != 'gen_ed_fulfillments':
                     update_fields.append(f"{field} = %s")
                     params.append(value)
@@ -1981,6 +2019,242 @@ def bulk_update_gen_ed_categories(updates: dict):
 
             conn.commit()
             return updated_categories
+
+
+# In-memory cache for catalog transfer stats
+_catalog_stats_cache = {
+    'data': None,
+    'timestamp': None,
+    'expiry_seconds': 3600  # 1 hour
+}
+
+# Analytics endpoint for catalog transfer tracking
+@app.get("/api/admin/analytics/catalog-transfer")
+def get_catalog_transfer_stats():
+    """
+    Get analytics about catalog transfer progress by comparing
+    UNC catalog data with Pathfinder database
+    """
+    import requests
+    from bs4 import BeautifulSoup
+    from datetime import datetime, timedelta
+    import time
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    # Check cache first
+    cache = _catalog_stats_cache
+    if cache['data'] is not None and cache['timestamp'] is not None:
+        elapsed = (datetime.now() - cache['timestamp']).total_seconds()
+        if elapsed < cache['expiry_seconds']:
+            # Return cached data
+            print(f"Returning cached analytics data (age: {elapsed:.0f}s)")
+            return cache['data']
+        else:
+            print(f"Cache expired (age: {elapsed:.0f}s), refreshing...")
+
+    # Helper function for concurrent scraping with retry logic
+    def scrape_department_courses(session, dept_code, max_retries=3):
+        """Scrape a single department's courses with rate limiting and retry logic"""
+        for attempt in range(max_retries):
+            try:
+                # Progressive backoff: 0.3s, 0.6s, 1.2s
+                sleep_time = 0.3 * (2 ** attempt)
+                time.sleep(sleep_time)
+
+                course_url = f'https://catalog.unc.edu/courses/{dept_code.lower()}/'
+                course_response = session.get(course_url, timeout=15)
+                course_soup = BeautifulSoup(course_response.content, 'html.parser')
+
+                # Count courses in the department
+                course_div = course_soup.find('div', id='sc_sccoursedescs')
+                course_count = 0
+                if course_div:
+                    # Count direct children of the div (each is a course)
+                    course_count = len(course_div.find_all('div', class_='courseblock', recursive=False))
+                    if course_count == 0:
+                        # Alternative: count by looking for course titles
+                        course_count = len(course_div.find_all('p', class_='courseblocktitle'))
+
+                return (dept_code, course_count)
+            except Exception as e:
+                if attempt < max_retries - 1:
+                    print(f"Error scraping {dept_code} (attempt {attempt + 1}/{max_retries}): {e}. Retrying...")
+                    time.sleep(1)  # Extra delay before retry
+                else:
+                    print(f"Failed to scrape {dept_code} after {max_retries} attempts: {e}")
+                    return (dept_code, 0)
+
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+
+        # Create session for connection reuse
+        session = requests.Session()
+
+        # ===== SCRAPE UNC CATALOG DATA =====
+
+        # 1. Get total departments from catalog
+        try:
+            dept_response = session.get('https://catalog.unc.edu/courses/#text', timeout=10)
+            dept_soup = BeautifulSoup(dept_response.content, 'html.parser')
+            dept_div = dept_soup.find('div', id='atozindex')
+            catalog_departments = []
+
+            if dept_div:
+                dept_items = dept_div.find_all('li')
+                for item in dept_items:
+                    link = item.find('a', href=True)
+                    if link:
+                        # Extract 4-letter department code from href like "/courses/aero/"
+                        href = link['href']
+                        dept_code = href.strip('/').split('/')[-1].upper()
+                        if len(dept_code) >= 2:  # Valid department code
+                            catalog_departments.append(dept_code)
+        except Exception as e:
+            print(f"Error scraping departments: {e}")
+            catalog_departments = []
+
+        # 2. Get total programs from catalog
+        try:
+            prog_response = session.get('https://catalog.unc.edu/undergraduate/programs-study/', timeout=10)
+            prog_soup = BeautifulSoup(prog_response.content, 'html.parser')
+            catalog_majors = []
+            catalog_minors = []
+
+            # Find all li elements that contain program links
+            li_items = prog_soup.find_all('li')
+            for item in li_items:
+                link = item.find('a', href=True)
+                if link:
+                    text = link.get_text()
+                    if 'Major' in text:
+                        catalog_majors.append(text.strip())
+                    elif 'Minor' in text:
+                        catalog_minors.append(text.strip())
+        except Exception as e:
+            print(f"Error scraping programs: {e}")
+            catalog_majors = []
+            catalog_minors = []
+
+        # 3. Get courses by department from catalog using concurrent scraping
+        catalog_courses_by_dept = {}
+        catalog_total_courses = 0
+
+        print(f"Starting concurrent scraping of {len(catalog_departments)} departments...")
+
+        # Use ThreadPoolExecutor for parallel scraping (3 workers to be less aggressive)
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            # Submit all scraping tasks
+            future_to_dept = {
+                executor.submit(scrape_department_courses, session, dept): dept
+                for dept in catalog_departments
+            }
+
+            # Collect results as they complete
+            for future in as_completed(future_to_dept):
+                dept_code, course_count = future.result()
+                catalog_courses_by_dept[dept_code] = course_count
+                catalog_total_courses += course_count
+
+        print(f"Finished scraping {len(catalog_departments)} departments, found {catalog_total_courses} courses")
+
+        # ===== QUERY PATHFINDER DATABASE =====
+
+        # Get Pathfinder departments
+        cur.execute("SELECT code FROM departments")
+        pathfinder_departments = [row['code'] for row in cur.fetchall()]
+
+        # Get Pathfinder programs
+        cur.execute("SELECT program_type FROM programs WHERE is_active = true")
+        programs = cur.fetchall()
+        pathfinder_majors = sum(1 for p in programs if p['program_type'] == 'Major')
+        pathfinder_minors = sum(1 for p in programs if p['program_type'] == 'Minor')
+
+        # Get Pathfinder courses total
+        cur.execute("SELECT COUNT(*) as count FROM courses WHERE is_active = true")
+        pathfinder_total_courses = cur.fetchone()['count']
+
+        # Get Pathfinder courses by department
+        cur.execute("""
+            SELECT d.code, COUNT(c.id) as count
+            FROM departments d
+            LEFT JOIN courses c ON c.department_id = d.id AND c.is_active = true
+            GROUP BY d.code
+            ORDER BY d.code
+        """)
+        pathfinder_courses_by_dept = {row['code']: row['count'] for row in cur.fetchall()}
+
+        # ===== CALCULATE STATISTICS =====
+
+        # Department stats
+        catalog_dept_count = len(catalog_departments)
+        pathfinder_dept_count = len(pathfinder_departments)
+        dept_percentage = (pathfinder_dept_count / catalog_dept_count * 100) if catalog_dept_count > 0 else 0
+
+        # Program stats
+        catalog_major_count = len(catalog_majors)
+        catalog_minor_count = len(catalog_minors)
+        catalog_program_count = catalog_major_count + catalog_minor_count
+        pathfinder_program_count = pathfinder_majors + pathfinder_minors
+        program_percentage = (pathfinder_program_count / catalog_program_count * 100) if catalog_program_count > 0 else 0
+
+        # Course stats
+        course_percentage = (pathfinder_total_courses / catalog_total_courses * 100) if catalog_total_courses > 0 else 0
+
+        # Courses by department comparison
+        dept_comparison = []
+        for dept in sorted(catalog_departments):
+            catalog_count = catalog_courses_by_dept.get(dept, 0)
+            pathfinder_count = pathfinder_courses_by_dept.get(dept, 0)
+            if catalog_count > 0:  # Only include departments with courses in catalog
+                dept_comparison.append({
+                    'department_code': dept,
+                    'catalog_count': catalog_count,
+                    'pathfinder_count': pathfinder_count,
+                    'percentage': (pathfinder_count / catalog_count * 100) if catalog_count > 0 else 0
+                })
+
+        # ===== RETURN RESPONSE =====
+
+        response = {
+            'departments': {
+                'catalog_total': catalog_dept_count,
+                'pathfinder_total': pathfinder_dept_count,
+                'percentage': round(dept_percentage, 1),
+                'missing': catalog_dept_count - pathfinder_dept_count
+            },
+            'programs': {
+                'catalog_total': catalog_program_count,
+                'catalog_majors': catalog_major_count,
+                'catalog_minors': catalog_minor_count,
+                'pathfinder_total': pathfinder_program_count,
+                'pathfinder_majors': pathfinder_majors,
+                'pathfinder_minors': pathfinder_minors,
+                'percentage': round(program_percentage, 1),
+                'missing': catalog_program_count - pathfinder_program_count
+            },
+            'courses': {
+                'catalog_total': catalog_total_courses,
+                'pathfinder_total': pathfinder_total_courses,
+                'percentage': round(course_percentage, 1),
+                'missing': catalog_total_courses - pathfinder_total_courses
+            },
+            'courses_by_department': dept_comparison,
+            'last_updated': datetime.now().isoformat()
+        }
+
+        cur.close()
+        conn.close()
+
+        # Store in cache before returning
+        _catalog_stats_cache['data'] = response
+        _catalog_stats_cache['timestamp'] = datetime.now()
+        print(f"Cached fresh analytics data")
+
+        return response
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error fetching catalog transfer stats: {str(e)}")
 
 
 if __name__ == "__main__":

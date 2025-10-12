@@ -22,7 +22,10 @@ export interface GenEdRequirement {
   categoryName: string;
   categoryGroup: string;
   isCompleted: boolean;
-  fulfillingCourses: string[];
+  fulfillingCourses: string[]; // All courses that CAN fulfill this requirement
+  assignedCourse?: string; // The specific course assigned to fulfill this requirement
+  conflictingRequirements?: string[]; // Other requirements this course could fulfill
+  isConflicted?: boolean; // True if assigned course could fulfill other requirements
   availableCourses: GenEdCourseOption[];
 }
 

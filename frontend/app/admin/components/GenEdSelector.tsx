@@ -91,7 +91,7 @@ export default function GenEdSelector({ selectedFulfillments, onChange, error }:
       'Reflection and Integration': 'text-purple-600 focus:ring-purple-500',
       'Additional Requirements': 'text-orange-600 focus:ring-orange-500'
     };
-    return colors[group as keyof typeof colors] || 'text-gray-600 focus:ring-gray-500';
+    return colors[group as keyof typeof colors] || 'text-gray-700 focus:ring-gray-500';
   };
 
   // Loading state
@@ -133,7 +133,7 @@ export default function GenEdSelector({ selectedFulfillments, onChange, error }:
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-medium text-gray-900">General Education Fulfillments</h3>
-        <span className="text-sm text-gray-500">
+        <span className="text-sm text-gray-700">
           {selectedFulfillments.length} selected
         </span>
       </div>
@@ -185,16 +185,16 @@ export default function GenEdSelector({ selectedFulfillments, onChange, error }:
               >
                 <div>
                   <h4 className="font-medium text-gray-900">{category}</h4>
-                  <p className="text-sm text-gray-600">
+                  <p className="text-sm text-gray-700">
                     {options.length} options, {selectedFulfillments.filter(f =>
                       options.some(opt => opt.value === f)
                     ).length} selected
                   </p>
                 </div>
                 {isExpanded ? (
-                  <ChevronUp className="w-5 h-5 text-gray-500" />
+                  <ChevronUp className="w-5 h-5 text-gray-700" />
                 ) : (
-                  <ChevronDown className="w-5 h-5 text-gray-500" />
+                  <ChevronDown className="w-5 h-5 text-gray-700" />
                 )}
               </button>
 
@@ -216,7 +216,7 @@ export default function GenEdSelector({ selectedFulfillments, onChange, error }:
                           <div className="text-sm font-medium text-gray-900">
                             {option.value}
                           </div>
-                          <div className="text-xs text-gray-600">
+                          <div className="text-xs text-gray-700">
                             {option.label}
                           </div>
                         </div>

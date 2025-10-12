@@ -129,7 +129,7 @@ export default function EditDepartmentPage({ params }: EditDepartmentPageProps) 
       <div className="p-6">
         <Link
           href="/admin/departments"
-          className="inline-flex items-center text-sm text-gray-500 hover:text-gray-700 mb-4"
+          className="inline-flex items-center text-sm text-gray-700 hover:text-gray-700 mb-4"
         >
           <ChevronLeft className="h-4 w-4 mr-1" />
           Back to Departments
@@ -154,14 +154,14 @@ export default function EditDepartmentPage({ params }: EditDepartmentPageProps) 
       <div className="p-6">
         <Link
           href="/admin/departments"
-          className="inline-flex items-center text-sm text-gray-500 hover:text-gray-700 mb-4"
+          className="inline-flex items-center text-sm text-gray-700 hover:text-gray-700 mb-4"
         >
           <ChevronLeft className="h-4 w-4 mr-1" />
           Back to Departments
         </Link>
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-          <span className="ml-3 text-gray-600">Loading department...</span>
+          <span className="ml-3 text-gray-700">Loading department...</span>
         </div>
       </div>
     );
@@ -173,14 +173,14 @@ export default function EditDepartmentPage({ params }: EditDepartmentPageProps) 
       <div className="max-w-2xl mx-auto">
         <Link
           href="/admin/departments"
-          className="inline-flex items-center text-sm text-gray-500 hover:text-gray-700 mb-4"
+          className="inline-flex items-center text-sm text-gray-700 hover:text-gray-700 mb-4"
         >
           <ChevronLeft className="h-4 w-4 mr-1" />
           Back to Departments
         </Link>
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-gray-900">Edit Department</h1>
-          <p className="text-gray-600 mt-1">
+          <p className="text-gray-700 mt-1">
             Update department information for {department?.code}.
           </p>
         </div>
@@ -221,7 +221,7 @@ export default function EditDepartmentPage({ params }: EditDepartmentPageProps) 
                 {errors.code && (
                   <p className="mt-1 text-sm text-red-600">{errors.code}</p>
                 )}
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-700">
                   Short code for the department (uppercase letters and numbers only, max 10 characters)
                 </p>
               </div>
@@ -259,7 +259,7 @@ export default function EditDepartmentPage({ params }: EditDepartmentPageProps) 
                   placeholder="Optional description of the department and its programs..."
                   className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
                 />
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-700">
                   Optional brief description of the department
                 </p>
               </div>
@@ -270,11 +270,11 @@ export default function EditDepartmentPage({ params }: EditDepartmentPageProps) 
                   <h3 className="text-sm font-medium text-gray-900 mb-2">Department Statistics</h3>
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
-                      <span className="text-gray-500">Courses:</span>
+                      <span className="text-gray-700">Courses:</span>
                       <span className="ml-2 font-medium">{department.course_count}</span>
                     </div>
                     <div>
-                      <span className="text-gray-500">Created:</span>
+                      <span className="text-gray-700">Created:</span>
                       <span className="ml-2 font-medium">
                         {department.created_at
                           ? new Date(department.created_at).toLocaleDateString()

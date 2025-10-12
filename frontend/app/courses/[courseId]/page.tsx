@@ -49,7 +49,7 @@ export default function CourseDetailPage() {
           <h1 className="text-2xl font-bold text-gray-900 mb-2">
             Course Not Found
           </h1>
-          <p className="text-gray-600 mb-4">
+          <p className="text-gray-700 mb-4">
             The course "{courseId}" could not be found.
           </p>
           <Link
@@ -67,7 +67,7 @@ export default function CourseDetailPage() {
     <div className="max-w-4xl mx-auto px-4 py-8">
       <Link
         href="/courses"
-        className="inline-flex items-center text-gray-600 hover:text-gray-900 mb-6"
+        className="inline-flex items-center text-gray-700 hover:text-gray-900 mb-6"
       >
         <ArrowLeft className="w-4 h-4 mr-1" />
         Back to courses
@@ -91,19 +91,19 @@ export default function CourseDetailPage() {
           </div>
 
           <div className="flex flex-wrap gap-4 text-sm">
-            <div className="flex items-center text-gray-600">
+            <div className="flex items-center text-gray-700">
               <BookOpen className="w-4 h-4 mr-1" />
               Department: {course.department_code}
             </div>
             {course.grading_status && (
-              <div className="flex items-center text-gray-600">
+              <div className="flex items-center text-gray-700">
                 <GraduationCap className="w-4 h-4 mr-1" />
                 {course.grading_status}
               </div>
             )}
             {course.gen_ed && course.gen_ed.length > 0 && (
               <div className="flex items-center">
-                <span className="text-gray-600 mr-2">Gen Ed:</span>
+                <span className="text-gray-700 mr-2">Gen Ed:</span>
                 {course.gen_ed.map((ge) => (
                   <span
                     key={ge}

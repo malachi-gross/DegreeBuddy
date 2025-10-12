@@ -36,23 +36,27 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
     enabled: debouncedQuery.length > 2 || (genEdFilter && debouncedQuery.length >= 0),
   });
 
-  // Get all courses already in the schedule
-  const scheduledCourseIds = new Set(
-    schedule.semesters.flatMap(sem => sem.courses.map(c => c.course_id))
-  );
+  // Get count of each course in the schedule (for repeat checking)
+  const scheduledCourseCounts = new Map<string, number>();
+  schedule.semesters.forEach(sem => {
+    sem.courses.forEach(c => {
+      scheduledCourseCounts.set(c.course_id, (scheduledCourseCounts.get(c.course_id) || 0) + 1);
+    });
+  });
 
-  const handleAddCourse = async (course: any) => {
+  const handleAddCourse = async (course: any, hasInstructorPermission: boolean = false) => {
     const plannedCourse: PlannedCourse = {
       course_id: course.course_id,
       name: course.name,
       credits: course.credits || '0',
       department_code: course.department_code,
+      repeat_credit_limit: course.repeat_credit_limit,
     };
 
     // If we have a target semester, validate before adding
     if (targetSemesterId) {
       try {
-        const validation = await addCourseWithValidation(targetSemesterId, plannedCourse);
+        const validation = await addCourseWithValidation(targetSemesterId, plannedCourse, hasInstructorPermission);
 
         if (validation.isValid || validation.errors.length === 0) {
           // Course was added successfully, call onAddCourse if provided
@@ -87,6 +91,13 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
     }
   };
 
+  const handleInstructorPermission = () => {
+    if (validationModal.course) {
+      // Retry adding the course with instructor permission
+      handleAddCourse(validationModal.course, true);
+    }
+  };
+
   return (
     <div>
       <div className="relative mb-4">
@@ -115,7 +126,23 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
       {courses && courses.length > 0 && (
         <div className="space-y-2 max-h-[400px] overflow-y-auto">
           {courses.map((course) => {
-            const isScheduled = scheduledCourseIds.has(course.course_id);
+            const courseCount = scheduledCourseCounts.get(course.course_id) || 0;
+            const repeatLimit = course.repeat_credit_limit;
+
+            // Check if course can still be added
+            let isScheduled = false;
+            if (courseCount > 0) {
+              // If course is not repeatable (null/undefined), block after first instance
+              if (repeatLimit === null || repeatLimit === undefined) {
+                isScheduled = true;
+              }
+              // If course has a specific repeat limit (not 0), check if we've hit it
+              else if (repeatLimit > 0 && courseCount >= repeatLimit) {
+                isScheduled = true;
+              }
+              // If repeatLimit is 0 (unlimited), never block
+            }
+
             const requirementMatches = findCourseRequirementMatches(course.course_id, selectedPrograms);
             const hasRequirementMatch = requirementMatches.length > 0;
 
@@ -130,15 +157,15 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
               >
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <div className="font-medium text-sm">{course.course_id}</div>
+                    <div className="font-medium text-sm text-gray-900">{course.course_id}</div>
                     {hasRequirementMatch && (
                       <span className="px-2 py-0.5 text-xs bg-blue-100 text-blue-800 rounded-full">
                         Fulfills Requirements
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-gray-600 truncate">{course.name}</div>
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-gray-700 truncate">{course.name}</div>
+                  <div className="text-xs text-gray-700">
                     {course.credits} credits • {course.department_code}
                   </div>
                   {hasRequirementMatch && (
@@ -156,10 +183,16 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
                     isScheduled
                       ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
                       : hasRequirementMatch
-                      ? 'bg-blue-500 text-white hover:bg-blue-600'
-                      : 'bg-gray-500 text-white hover:bg-gray-600'
+                        ? 'bg-blue-500 text-white hover:bg-blue-600'
+                        : 'bg-gray-500 text-white hover:bg-gray-600'
                   )}
-                  title={isScheduled ? 'Already in schedule' : 'Add to schedule'}
+                  title={
+                    isScheduled
+                      ? (repeatLimit !== null && repeatLimit !== undefined && repeatLimit > 0)
+                        ? `Can only be taken ${repeatLimit} time${repeatLimit > 1 ? 's' : ''} (already added ${courseCount})`
+                        : 'Already in schedule'
+                      : 'Add to schedule'
+                  }
                 >
                   <Plus className="w-4 h-4" />
                 </button>
@@ -170,7 +203,7 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
       )}
 
       {genEdFilter && courses && courses.length === 0 && !isLoading && (
-        <div className="text-center py-8 text-gray-500">
+        <div className="text-center py-8 text-gray-700">
           <p>No courses found that fulfill <strong>{genEdFilter}</strong></p>
           <p className="text-sm mt-1">Try searching for specific course names or departments</p>
         </div>
@@ -181,6 +214,7 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
         onClose={() => setValidationModal({ isOpen: false, validation: null, course: null })}
         validation={validationModal.validation}
         courseId={validationModal.course?.course_id}
+        onInstructorPermission={handleInstructorPermission}
       />
     </div>
   );

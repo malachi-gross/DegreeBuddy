@@ -2,17 +2,14 @@
 'use client';
 
 import { useState } from 'react';
-import { DndContext, DragEndEvent, DragOverlay, closestCenter } from '@dnd-kit/core';
-import { Plus, Save, Download, Calendar, CalendarDays } from 'lucide-react';
+import { Save, History, Trash2, Download } from 'lucide-react';
 import { ScheduleProvider, useSchedule } from '@/contexts/ScheduleContext';
-import { SemesterCard } from '@/app/components/planner/SemesterCard';
+import { ContinuousTimeline } from '@/app/components/planner/ContinuousTimeline';
+import { ProgressDashboard } from '@/app/components/planner/ProgressDashboard';
+import { CollapsibleSidebar } from '@/app/components/planner/CollapsibleSidebar';
 import { CourseCard } from '@/app/components/planner/CourseCard';
 import { CourseSelector } from '@/app/components/planner/CourseSearch';
-import { ProgramSelector } from '@/app/components/ProgramSelector';
-import { RequirementProgress } from '@/app/components/RequirementProgress';
-import { GenEdProgress } from '@/app/components/GenEdProgress';
-import { CreditTracker } from '@/app/components/CreditTracker';
-import { TransferCreditManager } from '@/app/components/TransferCreditManager';
+import { VersionHistory } from '@/app/components/planner/VersionHistory';
 import { PlannedCourse } from '@/types/planner';
 import { calculateRequirementProgress } from '@/lib/requirementTracking';
 import { useGenEdRequirements } from '@/lib/useGenEdRequirements';
@@ -32,70 +29,43 @@ function PlannerContent() {
     addSummerSemester,
     getCurrentAcademicYear,
     addNextSemester,
-    getLastSemester
+    getLastSemester,
+    saveScheduleVersion,
+    scheduleVersions,
+    clearSchedule,
   } = useSchedule();
   const [showCourseSelector, setShowCourseSelector] = useState(false);
   const [selectedSemesterId, setSelectedSemesterId] = useState<string | null>(null);
-  const [activeCourse, setActiveCourse] = useState<PlannedCourse | null>(null);
   const [genEdFilter, setGenEdFilter] = useState<string | undefined>(undefined);
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
+  const [showVersionHistory, setShowVersionHistory] = useState(false);
+  const [saveName, setSaveName] = useState('');
+  const [saveDescription, setSaveDescription] = useState('');
 
-  // Handle clicking outside the course selector modal to close it
+  // Handle clicking outside the modals to close them
   const closeCourseSelector = () => {
     setShowCourseSelector(false);
     setGenEdFilter(undefined);
   };
 
+  const closeSaveDialog = () => {
+    setShowSaveDialog(false);
+    setSaveName('');
+    setSaveDescription('');
+  };
+
+  const closeVersionHistory = () => {
+    setShowVersionHistory(false);
+  };
+
   const courseSelectorRef = useClickOutside<HTMLDivElement>(closeCourseSelector, showCourseSelector);
+  const saveDialogRef = useClickOutside<HTMLDivElement>(closeSaveDialog, showSaveDialog);
+  const versionHistoryRef = useClickOutside<HTMLDivElement>(closeVersionHistory, showVersionHistory);
 
   const completedCourses = getCompletedCourses();
   const requirementProgress = calculateRequirementProgress(selectedPrograms, completedCourses);
-  const { genEdProgress } = useGenEdRequirements(completedCourses);
-
-  const handleDragStart = (event: any) => {
-    const { active } = event;
-    if (active.data.current?.type === 'course') {
-      setActiveCourse(active.data.current.course);
-    } else if (active.data.current?.type === 'requirement-course') {
-      setActiveCourse(active.data.current.course);
-    }
-  };
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    setActiveCourse(null);
-
-    if (!over || !active.data.current || !over.data.current) return;
-
-    const activeData = active.data.current;
-    const overData = over.data.current;
-
-    // Handle course dragging between semesters
-    if (activeData.type === 'course') {
-      const fromSemesterId = activeData.semesterId;
-      const course = activeData.course;
-
-      // Check if dropping on a semester
-      if (overData.type === 'semester' && overData.semester) {
-        const toSemesterId = overData.semester.id;
-
-        if (fromSemesterId !== toSemesterId) {
-          moveCourse(fromSemesterId, toSemesterId, course.course_id);
-        }
-      }
-    }
-
-    // Handle requirement course dragging to semesters
-    if (activeData.type === 'requirement-course') {
-      const course = activeData.course;
-
-      // Check if dropping on a semester
-      if (overData.type === 'semester' && overData.semester) {
-        const semesterId = overData.semester.id;
-        // Use validation when adding from requirements
-        addCourseWithValidation(semesterId, course).catch(console.error);
-      }
-    }
-  };
+  const currentAcademicYear = schedule.semesters.length > 0 ? schedule.semesters[0].year : getCurrentAcademicYear();
+  const { genEdProgress } = useGenEdRequirements(completedCourses, currentAcademicYear);
 
   const handleAddCourse = () => {
     // This callback is triggered when course is successfully added via validation
@@ -141,279 +111,275 @@ function PlannerContent() {
     }
   };
 
-  return (
-    <div className="max-w-full mx-auto px-4 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-4">
-          Schedule Planner
-        </h1>
-        <p className="text-gray-600 mb-6">
-          Plan your academic journey by selecting your program and dragging courses into semesters.
-          You can drag required courses directly from the requirements panel into your schedule.
-        </p>
+  const handleSaveSchedule = () => {
+    if (saveName.trim()) {
+      saveScheduleVersion(saveName.trim(), saveDescription.trim() || undefined);
+      setSaveName('');
+      setSaveDescription('');
+      setShowSaveDialog(false);
+    }
+  };
 
-        {/* Program Selection */}
-        <div className="bg-white p-6 rounded-lg border mb-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Academic Programs</h2>
-          <ProgramSelector
+  const handleClearSchedule = () => {
+    const totalCourses = schedule.semesters.reduce((sum, sem) => sum + sem.courses.length, 0);
+    if (totalCourses === 0) {
+      alert('Your schedule is already empty.');
+      return;
+    }
+
+    if (confirm(`Are you sure you want to clear all courses from your schedule? This will remove ${totalCourses} course${totalCourses > 1 ? 's' : ''}. This action cannot be undone.`)) {
+      clearSchedule();
+    }
+  };
+
+  const handleExportSchedule = () => {
+    const totalCourses = schedule.semesters.reduce((sum, sem) => sum + sem.courses.length, 0);
+    if (totalCourses === 0) {
+      alert('Your schedule is empty. Add some courses before exporting.');
+      return;
+    }
+
+    // Create a formatted text version of the schedule
+    let exportText = `Academic Schedule Plan\n`;
+    exportText += `Generated: ${new Date().toLocaleDateString()}\n`;
+    exportText += `\n${'='.repeat(60)}\n\n`;
+
+    if (selectedPrograms.length > 0) {
+      exportText += `Programs:\n`;
+      selectedPrograms.forEach(program => {
+        exportText += `  • ${program.name} (${program.program_type})\n`;
+      });
+      exportText += `\n`;
+    }
+
+    const totalCredits = schedule.semesters.reduce((sum, sem) =>
+      sum + sem.courses.reduce((semSum, course) => semSum + (parseInt(course.credits) || 0), 0), 0
+    );
+
+    exportText += `Summary:\n`;
+    exportText += `  Total Courses: ${totalCourses}\n`;
+    exportText += `  Total Credits: ${totalCredits}\n`;
+    exportText += `  Semesters: ${schedule.semesters.filter(s => s.courses.length > 0).length}\n`;
+    exportText += `\n${'='.repeat(60)}\n\n`;
+
+    // Add semester details
+    schedule.semesters.forEach(semester => {
+      if (semester.courses.length > 0) {
+        const semesterCredits = semester.courses.reduce((sum, course) =>
+          sum + (parseInt(course.credits) || 0), 0
+        );
+
+        exportText += `${semester.term} ${semester.year} (${semester.courses.length} courses, ${semesterCredits} credits)\n`;
+        exportText += `${'-'.repeat(50)}\n`;
+
+        semester.courses.forEach(course => {
+          exportText += `  ${course.course_id} - ${course.name}\n`;
+          exportText += `    Credits: ${course.credits || 'N/A'}\n`;
+          if (course.warnings && course.warnings.length > 0) {
+            exportText += `    ⚠️  ${course.warnings.join(', ')}\n`;
+          }
+        });
+
+        exportText += `\n`;
+      }
+    });
+
+    // Create and download the file
+    const blob = new Blob([exportText], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `academic-schedule-${new Date().toISOString().split('T')[0]}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+      <div className="max-w-full mx-auto px-4 py-6">
+        {/* Header */}
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            Schedule Planner
+          </h1>
+          <p className="text-gray-700">
+            Plan your academic journey by selecting your program and adding courses to semesters.
+          </p>
+        </div>
+
+        {/* Progress Dashboard */}
+        <div className="mb-6">
+          <ProgressDashboard
             selectedPrograms={selectedPrograms}
             onProgramSelect={addProgram}
             onProgramRemove={removeProgram}
-            maxSelections={3}
           />
         </div>
 
-        {/* Starting Year Selection */}
-        <div className="bg-white p-6 rounded-lg border mb-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Academic Timeline</h2>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Starting Year (Fall Semester)
-              </label>
-              <select
-                value={schedule.semesters.length > 0 ? schedule.semesters[0].year : getCurrentAcademicYear()}
-                onChange={(e) => setStartingYear(parseInt(e.target.value))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                {Array.from({ length: 10 }, (_, i) => {
-                  const year = getCurrentAcademicYear() - 2 + i;
-                  return (
-                    <option key={year} value={year}>
-                      {year} (Expected Graduation: {year + 4})
-                    </option>
-                  );
-                })}
-              </select>
-              <p className="text-sm text-gray-500 mt-1">
-                This will generate 8 semesters (Fall/Spring) for 4 years. You can add more semesters if needed.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content Grid */}
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Requirements Panel */}
-        <div className="lg:col-span-1">
-          <div className="sticky top-4 space-y-6">
-            {/* Credit Tracker */}
-            <CreditTracker />
-
-            {/* Transfer Credits */}
-            <TransferCreditManager />
-
-            {/* General Education Requirements */}
-            <div>
-              <GenEdProgress
-                progress={genEdProgress}
-                onAddCourse={handleAddCourseFromRequirement}
-              />
-            </div>
-
-            {/* Program Requirements */}
-            {selectedPrograms.length > 0 ? (
-              <div>
-                <h2 className="text-xl font-semibold text-gray-900 mb-4">Program Requirements</h2>
-                <RequirementProgress
-                  programs={selectedPrograms}
-                  progress={requirementProgress}
-                  onAddCourse={handleAddCourseFromRequirement}
-                />
-              </div>
-            ) : (
-              <div className="bg-gray-50 p-6 rounded-lg border-2 border-dashed border-gray-300 text-center">
-                <p className="text-gray-600">Select a program to see program-specific requirements</p>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Schedule Panel */}
-        <div className="lg:col-span-2">
-          <div className="space-y-6">
-            <h2 className="text-xl font-semibold text-gray-900">Schedule</h2>
-
-            {/* Schedule Overview */}
-            <div className="bg-blue-50 p-4 rounded-lg">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-semibold text-gray-900">{schedule.name}</h3>
-                  <p className="text-sm text-gray-600">
-                    {schedule.semesters.length} semesters •
-                    {schedule.semesters.reduce((total, sem) => total + sem.courses.length, 0)} courses
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <button className="px-4 py-2 bg-white border rounded-lg hover:bg-gray-50 flex items-center gap-2">
-                    <Save className="w-4 h-4" />
-                    Save Schedule
-                  </button>
-                  <button className="px-4 py-2 bg-white border rounded-lg hover:bg-gray-50 flex items-center gap-2">
-                    <Download className="w-4 h-4" />
-                    Export
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Semesters Grid */}
-            <DndContext
-              collisionDetection={closestCenter}
-              onDragStart={handleDragStart}
-              onDragEnd={handleDragEnd}
-            >
-              <div className="space-y-8">
-                {/* Group semesters by academic year */}
-                {Array.from(new Set(schedule.semesters.map(s => {
-                  // Academic year grouping logic:
-                  // Fall 2024 -> 2024 academic year
-                  // Spring 2025 -> 2024 academic year (2024-2025)
-                  // Summer I/II 2025 -> 2024 academic year (2024-2025)
-                  if (s.term === 'Spring' || s.term === 'Summer I' || s.term === 'Summer II') {
-                    return s.year - 1;
-                  } else {
-                    return s.year;
-                  }
-                }))).sort().map(academicYear => {
-                  const yearSemesters = schedule.semesters.filter(s => {
-                    if (s.term === 'Spring' || s.term === 'Summer I' || s.term === 'Summer II') {
-                      return s.year - 1 === academicYear;
-                    } else {
-                      return s.year === academicYear;
-                    }
-                  }).sort((a, b) => {
-                    const termOrder = { 'Fall': 1, 'Spring': 2, 'Summer I': 3, 'Summer II': 4 };
-                    return (termOrder[a.term] || 0) - (termOrder[b.term] || 0);
-                  });
-
-                  const fallYear = academicYear;
-                  const springYear = academicYear + 1;
-                  // Summer sessions are in the same calendar year as the spring semester
-                  const hasSummerI = schedule.semesters.some(s => s.term === 'Summer I' && s.year === springYear);
-                  const hasSummerII = schedule.semesters.some(s => s.term === 'Summer II' && s.year === springYear);
-
-                  return (
-                    <div key={academicYear} className="space-y-4">
-                      <h3 className="text-xl font-semibold text-gray-900 border-b pb-2">
-                        Academic Year {academicYear}-{academicYear + 1}
-                      </h3>
-
-                      <div className="grid md:grid-cols-2 gap-4">
-                        {yearSemesters.map((semester) => (
-                          <div key={semester.id}>
-                            <SemesterCard semester={semester} />
-                            <button
-                              onClick={() => openCourseSelector(semester.id)}
-                              className="w-full mt-2 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-blue-500 hover:text-blue-600 transition-colors flex items-center justify-center gap-2"
-                            >
-                              <Plus className="w-4 h-4" />
-                              Add Course
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Summer Session Controls */}
-                      <div className="flex gap-2 justify-center pt-2">
-                        {!hasSummerI && (
-                          <button
-                            onClick={() => addSummerSemester(springYear, 'Summer I')}
-                            className="px-4 py-2 text-sm bg-orange-100 text-orange-700 border border-orange-300 rounded-lg hover:bg-orange-200 transition-colors flex items-center gap-2"
-                          >
-                            <CalendarDays className="w-4 h-4" />
-                            Add Summer I {springYear}
-                          </button>
-                        )}
-                        {!hasSummerII && (
-                          <button
-                            onClick={() => addSummerSemester(springYear, 'Summer II')}
-                            className="px-4 py-2 text-sm bg-orange-100 text-orange-700 border border-orange-300 rounded-lg hover:bg-orange-200 transition-colors flex items-center gap-2"
-                          >
-                            <CalendarDays className="w-4 h-4" />
-                            Add Summer II {springYear}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {/* Add Additional Semester */}
-                <div className="mt-8 text-center">
-                  <div className="bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg p-6">
-                    <h3 className="text-lg font-medium text-gray-900 mb-2">
-                      Need More Time?
-                    </h3>
-                    <p className="text-gray-600 mb-4">
-                      Add additional semesters for extended study, gap semesters, or graduate programs
+        {/* Main Layout */}
+        <div className="flex flex-col xl:flex-row gap-6">
+          {/* Main Timeline */}
+          <div className="flex-1 order-2 xl:order-1">
+            <div className="bg-white rounded-lg border shadow-sm sticky top-6 z-0">
+              {/* Timeline Header */}
+              <div className="px-4 md:px-6 py-4 border-b bg-gray-50">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1">
+                    <h2 className="text-lg font-semibold text-gray-900">Your Academic Timeline</h2>
+                    <p className="text-sm text-gray-700 mt-1">
+                      Use the + buttons to add courses to each semester
                     </p>
+                  </div>
+                  <div className="flex items-center gap-2">
                     <button
-                      onClick={addNextSemester}
-                      className="px-6 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors flex items-center gap-2 mx-auto"
+                      onClick={handleExportSchedule}
+                      className="flex items-center gap-2 px-3 py-2 bg-white hover:bg-gray-50 text-gray-900 rounded-lg transition-colors border border-gray-300"
+                      title="Export schedule as text file"
                     >
-                      <Calendar className="w-5 h-5" />
-                      Add Next Semester
-                      {getLastSemester() && (
-                        <span className="text-blue-100">
-                          ({getLastSemester()?.term === 'Fall' ? 'Spring' : 'Fall'} {
-                            getLastSemester()?.term === 'Fall'
-                              ? getLastSemester()!.year + 1
-                              : getLastSemester()!.year
-                          })
+                      <Download className="w-4 h-4" />
+                      <span className="hidden sm:inline">Export</span>
+                    </button>
+                    <button
+                      onClick={handleClearSchedule}
+                      className="flex items-center gap-2 px-3 py-2 bg-white hover:bg-red-50 text-red-600 rounded-lg transition-colors border border-red-200"
+                      title="Clear all courses from schedule"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span className="hidden sm:inline">Clear</span>
+                    </button>
+                    <button
+                      onClick={() => setShowVersionHistory(true)}
+                      className="flex items-center gap-2 px-3 py-2 bg-white hover:bg-gray-50 text-gray-900 rounded-lg transition-colors border border-gray-300"
+                      title="View saved versions"
+                    >
+                      <History className="w-4 h-4" />
+                      <span className="hidden sm:inline">History</span>
+                      {scheduleVersions.length > 0 && (
+                        <span className="bg-blue-600 text-white text-xs rounded-full px-2 py-0.5">
+                          {scheduleVersions.length}
                         </span>
                       )}
+                    </button>
+                    <button
+                      onClick={() => setShowSaveDialog(true)}
+                      className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
+                      title="Save current schedule"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span className="hidden sm:inline">Save</span>
                     </button>
                   </div>
                 </div>
               </div>
 
-              <DragOverlay>
-                {activeCourse ? (
-                  <div className="shadow-lg ring-2 ring-blue-500 bg-white rounded-lg p-3 border-2 border-blue-200">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-blue-900">{activeCourse.course_id}</span>
-                      <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
-                        {activeCourse.credits} credits
-                      </span>
-                    </div>
-                    <div className="text-sm text-blue-700 truncate">
-                      {activeCourse.name}
-                    </div>
-                  </div>
-                ) : null}
-              </DragOverlay>
-            </DndContext>
-          </div>
-        </div>
-      </div>
-
-      {/* Course Selector Modal */}
-      {showCourseSelector && (
-        <div className="fixed inset-0 backdrop-blur-sm bg-white/20 flex items-center justify-center z-50">
-          <div
-            ref={courseSelectorRef}
-            className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[80vh] overflow-hidden shadow-2xl border"
-          >
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-semibold">Add Course</h2>
-              <button
-                onClick={closeCourseSelector}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                ✕
-              </button>
+              {/* Continuous Timeline */}
+              <div className="p-4 md:p-6 max-h-[80vh] overflow-y-auto">
+                <ContinuousTimeline onAddCourse={openCourseSelector} />
+              </div>
             </div>
-            <CourseSelector
-              onAddCourse={handleAddCourse}
-              targetSemesterId={selectedSemesterId || undefined}
-              genEdFilter={genEdFilter}
-            />
+          </div>
+
+          {/* Collapsible Sidebar */}
+          <div className="order-1 xl:order-2 xl:w-auto">
+            <div className="xl:sticky xl:top-6 h-full">
+              <CollapsibleSidebar
+                selectedPrograms={selectedPrograms}
+                requirementProgress={requirementProgress}
+                genEdProgress={genEdProgress}
+                onAddCourseFromRequirement={handleAddCourseFromRequirement}
+                onStartingYearChange={setStartingYear}
+                currentAcademicYear={currentAcademicYear}
+              />
+            </div>
           </div>
         </div>
-      )}
-    </div>
+
+        {/* Course Selector Modal */}
+        {showCourseSelector && (
+          <div className="fixed inset-0 backdrop-blur-sm bg-white/20 flex items-center justify-center z-50">
+            <div
+              ref={courseSelectorRef}
+              className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[80vh] overflow-hidden shadow-2xl border"
+            >
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-semibold">Add Course</h2>
+                <button
+                  onClick={closeCourseSelector}
+                  className="text-gray-700 hover:text-gray-700"
+                >
+                  ✕
+                </button>
+              </div>
+              <CourseSelector
+                onAddCourse={handleAddCourse}
+                targetSemesterId={selectedSemesterId || undefined}
+                genEdFilter={genEdFilter}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Save Schedule Dialog */}
+        {showSaveDialog && (
+          <div className="fixed inset-0 backdrop-blur-sm bg-black/30 flex items-center justify-center z-50">
+            <div ref={saveDialogRef} className="bg-white rounded-lg shadow-2xl p-6 w-full max-w-md mx-4 border">
+              <h2 className="text-xl font-semibold text-gray-900 mb-4">Save Schedule</h2>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Version Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={saveName}
+                    onChange={(e) => setSaveName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveSchedule();
+                      if (e.key === 'Escape') setShowSaveDialog(false);
+                    }}
+                    placeholder="e.g., Fall 2024 Plan"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    autoFocus
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Description (optional)
+                  </label>
+                  <textarea
+                    value={saveDescription}
+                    onChange={(e) => setSaveDescription(e.target.value)}
+                    placeholder="Add notes about this version..."
+                    rows={3}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center gap-3 justify-end mt-6">
+                <button
+                  onClick={closeSaveDialog}
+                  className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSaveSchedule}
+                  disabled={!saveName.trim()}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Version History Modal */}
+        {showVersionHistory && (
+          <VersionHistory ref={versionHistoryRef} onClose={closeVersionHistory} />
+        )}
+      </div>
   );
 }
 

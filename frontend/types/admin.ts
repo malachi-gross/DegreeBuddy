@@ -39,7 +39,8 @@ export interface CourseReference {
 export interface RequisiteNode {
   id: string;
   type: 'course' | 'group';
-  operator?: 'AND' | 'OR';
+  operator?: 'AND' | 'OR' | 'CHOOSE_N';
+  selectCount?: number; // For CHOOSE_N operator - specifies how many to pick
   course?: CourseReference;
   children?: RequisiteNode[];
 }
@@ -62,6 +63,8 @@ export interface AdminCourse {
   genEdFulfillments: GenEdFulfillment[];
   requisites: RequisiteRule[];
   isActive: boolean;
+  sameAsCourseId?: string;
+  repeatCreditLimit?: number | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -75,6 +78,8 @@ export interface CourseFormData {
   gradingStatus: 'Letter Grade' | 'Pass/Fail';
   genEdFulfillments: GenEdFulfillment[];
   requisites: RequisiteRule[];
+  sameAsCourseId?: string;
+  repeatCreditLimit?: number | null;
 }
 
 // Program Management

@@ -11,6 +11,7 @@ interface ValidationModalProps {
   courseId?: string;
   onConfirm?: () => void;
   showConfirmButton?: boolean;
+  onInstructorPermission?: () => void;
 }
 
 export function ValidationModal({
@@ -19,7 +20,8 @@ export function ValidationModal({
   validation,
   courseId,
   onConfirm,
-  showConfirmButton = false
+  showConfirmButton = false,
+  onInstructorPermission
 }: ValidationModalProps) {
   const modalRef = useClickOutside<HTMLDivElement>(onClose, isOpen);
 
@@ -27,6 +29,7 @@ export function ValidationModal({
 
   const hasErrors = validation.errors.length > 0;
   const hasWarnings = validation.warnings.length > 0;
+  const hasInstructorPermissionOption = validation.needsInstructorPermission && hasErrors;
 
   return (
     <div className="fixed inset-0 backdrop-blur-sm bg-white/20 flex items-center justify-center z-50">
@@ -40,7 +43,7 @@ export function ValidationModal({
           </h2>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
+            className="text-gray-400 hover:text-gray-700"
           >
             <X className="w-5 h-5" />
           </button>
@@ -108,12 +111,35 @@ export function ValidationModal({
               Add Anyway
             </button>
           )}
+
+          {hasInstructorPermissionOption && onInstructorPermission && (
+            <button
+              onClick={() => {
+                onInstructorPermission();
+                onClose();
+              }}
+              className="flex-1 px-4 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600"
+            >
+              I Have Instructor Permission
+            </button>
+          )}
         </div>
 
-        {hasErrors && (
+        {hasErrors && !hasInstructorPermissionOption && (
           <div className="mt-4 p-3 bg-gray-50 rounded-lg">
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-gray-700">
               <strong>Suggestion:</strong> Add the missing prerequisite courses to earlier semesters first.
+            </p>
+          </div>
+        )}
+
+        {hasInstructorPermissionOption && (
+          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+            <p className="text-sm text-amber-900">
+              <strong>Instructor Permission Available:</strong>{' '}
+              {validation.instructorPermissionContext === 'OR'
+                ? 'This course can be taken with instructor permission instead of meeting the prerequisites.'
+                : 'This course requires instructor permission in addition to the prerequisites.'}
             </p>
           </div>
         )}

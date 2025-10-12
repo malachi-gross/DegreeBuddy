@@ -2,8 +2,29 @@
 
 import { GraduationCap, CheckCircle, Circle, ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { GenEdProgress as GenEdProgressType, GenEdRequirement } from '@/types/gen-ed';
+
+// Safe localStorage utilities for SSR compatibility
+const genEdStorage = {
+  get: (key: string) => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const item = localStorage.getItem(key);
+      return item ? JSON.parse(item) : null;
+    } catch {
+      return null;
+    }
+  },
+  set: (key: string, value: any) => {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (error) {
+      console.warn('Failed to save GenEd state to localStorage:', error);
+    }
+  }
+};
 
 interface GenEdProgressProps {
   progress: GenEdProgressType;
@@ -11,7 +32,25 @@ interface GenEdProgressProps {
 }
 
 export function GenEdProgress({ progress, onAddCourse }: GenEdProgressProps) {
+  // Initialize with defaults first to avoid hydration issues
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set(['First-Year Foundations']));
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  // Load from localStorage after component mounts (client-side only)
+  useEffect(() => {
+    const saved = genEdStorage.get('pathfinder_gened_expanded_groups');
+    if (saved) {
+      setExpandedGroups(new Set(saved));
+    }
+    setIsHydrated(true);
+  }, []);
+
+  // Persist expanded groups to localStorage (but only after hydration)
+  useEffect(() => {
+    if (isHydrated) {
+      genEdStorage.set('pathfinder_gened_expanded_groups', Array.from(expandedGroups));
+    }
+  }, [expandedGroups, isHydrated]);
 
   const toggleGroup = (groupName: string) => {
     const newExpanded = new Set(expandedGroups);
@@ -31,7 +70,7 @@ export function GenEdProgress({ progress, onAddCourse }: GenEdProgressProps) {
           <h3 className="text-lg font-medium text-gray-900 mb-2">
             General Education Requirements
           </h3>
-          <p className="text-gray-600">
+          <p className="text-gray-700">
             Loading requirements...
           </p>
         </div>
@@ -58,14 +97,14 @@ export function GenEdProgress({ progress, onAddCourse }: GenEdProgressProps) {
           <GraduationCap className="w-6 h-6 text-green-600" />
           <div>
             <h3 className="font-semibold text-gray-900">General Education</h3>
-            <p className="text-sm text-gray-600">University Requirements</p>
+            <p className="text-sm text-gray-700">University Requirements</p>
           </div>
         </div>
         <div className="text-right">
           <div className="text-2xl font-bold text-gray-900">
             {Math.round(progressPercentage)}%
           </div>
-          <div className="text-sm text-gray-600">
+          <div className="text-sm text-gray-700">
             {progress.completedRequirements} of {progress.totalRequirements} requirements
           </div>
         </div>
@@ -101,7 +140,7 @@ export function GenEdProgress({ progress, onAddCourse }: GenEdProgressProps) {
                   )}
                   <h4 className="font-medium text-gray-900">{groupName}</h4>
                 </div>
-                <span className="text-sm text-gray-600">
+                <span className="text-sm text-gray-700">
                   {groupCompleted}/{groupTotal}
                 </span>
               </button>
@@ -147,24 +186,115 @@ function GenEdRequirementItem({ requirement, onAddCourse }: GenEdRequirementItem
         </span>
       </div>
 
-      {requirement.fulfillingCourses.length > 0 && (
-        <div className="ml-6 text-xs text-green-600">
-          Fulfilled by: {requirement.fulfillingCourses.join(', ')}
+      {/* Show assigned course (not all fulfilling courses) */}
+      {requirement.assignedCourse && (
+        <div className="ml-6 space-y-1">
+          <div className="text-xs text-green-600">
+            Fulfilled by: {requirement.assignedCourse}
+          </div>
+          {requirement.isConflicted && requirement.conflictingRequirements && requirement.conflictingRequirements.length > 0 && (
+            <div className="text-xs text-orange-600">
+              Could also fulfill: {requirement.conflictingRequirements.join(', ')}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Show unfulfilled courses for FC requirements */}
+      {!requirement.isCompleted && requirement.fulfillingCourses.length > 0 && requirement.categoryCode.startsWith('FC-') && (
+        <div className="ml-6 space-y-1">
+          <div className="text-xs text-gray-700">
+            Available courses (assigned elsewhere):
+          </div>
+          <div className="text-xs text-gray-400">
+            {requirement.fulfillingCourses.join(', ')}
+          </div>
         </div>
       )}
 
       {!requirement.isCompleted && onAddCourse && (
         <div className="ml-6 flex items-center justify-between">
-          <div className="text-xs text-gray-500">
-            <p>{requirement.categoryCode}: Search for courses that fulfill this requirement</p>
+          <div className="text-xs text-gray-700">
+            <p>{requirement.categoryCode}</p>
           </div>
-          <button
-            onClick={() => onAddCourse(`search:${requirement.categoryCode}`)}
-            className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
-            title="Search for courses"
-          >
-            Search Courses
-          </button>
+          {requirement.categoryCode === 'FY-SEMINAR/FY-LAUNCH' ? (
+            <div className="flex gap-1">
+              <button
+                onClick={() => onAddCourse('search:FY-SEMINAR')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for FY-SEMINAR courses"
+              >
+                Search Seminars
+              </button>
+              <button
+                onClick={() => onAddCourse('search:FY-LAUNCH')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for FY-LAUNCH courses"
+              >
+                Search Launch
+              </button>
+            </div>
+          ) : requirement.categoryCode === 'HIGH-IMPACT' ? (
+            <div className="flex gap-1 flex-wrap">
+              <button
+                onClick={() => onAddCourse('search:HI-INTERN')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for Internship courses"
+              >
+                Internship
+              </button>
+              <button
+                onClick={() => onAddCourse('search:HI-SERVICE')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for Public Service courses"
+              >
+                Service
+              </button>
+              <button
+                onClick={() => onAddCourse('search:HI-PERFORM')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for Performance courses"
+              >
+                Performance
+              </button>
+              <button
+                onClick={() => onAddCourse('search:HI-LEARNTA')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for Learning Assistant courses"
+              >
+                Learning Assistant
+              </button>
+              <button
+                onClick={() => onAddCourse('search:HI-GENERAL')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for General High-Impact courses"
+              >
+                General HI
+              </button>
+              <button
+                onClick={() => onAddCourse('search:HI-COIL')}
+                className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+                title="Search for COIL courses"
+              >
+                COIL
+              </button>
+              <button
+                onClick={() => onAddCourse('search:RESEARCH')}
+                className="px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded hover:bg-blue-200 transition-colors"
+                title="Search for additional Research courses"
+              >
+                Research (2nd)
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => onAddCourse(`search:${requirement.categoryCode}`)}
+              className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition-colors"
+              title="Search for courses"
+            >
+              Search Courses
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { adminCourseApi } from '../../../../../lib/admin-api';
 import { requisiteTreeToText } from '../../../../../lib/utils/requisites';
+import { formatGenEdFulfillments, getGenEdBadgeClasses } from '../../../../../lib/utils/genEdFormatting';
 import RequisiteTreeDisplay from '../../../../components/RequisiteTreeDisplay';
 import { ArrowLeft, Edit, AlertCircle, Loader2, BookOpen, GraduationCap, Clock, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
@@ -39,7 +40,7 @@ export default function ViewCoursePage() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex items-center justify-center min-h-64">
           <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-          <span className="ml-2 text-gray-600">Loading course...</span>
+          <span className="ml-2 text-gray-700">Loading course...</span>
         </div>
       </div>
     );
@@ -89,14 +90,14 @@ export default function ViewCoursePage() {
           <div className="flex items-center space-x-4">
             <button
               onClick={() => router.push('/admin/courses')}
-              className="flex items-center text-gray-600 hover:text-gray-900"
+              className="flex items-center text-gray-700 hover:text-gray-900"
             >
               <ArrowLeft className="w-5 h-5 mr-2" />
               Back
             </button>
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Course Details</h1>
-              <p className="mt-2 text-gray-600">
+              <p className="mt-2 text-gray-700">
                 View comprehensive course information and requirements
               </p>
             </div>
@@ -129,28 +130,62 @@ export default function ViewCoursePage() {
               </div>
             </div>
 
+            {/* Same As Course Badge */}
+            {course.sameAsCourseId && (
+              <div className="mb-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm font-medium text-purple-900">
+                    Same as:
+                  </span>
+                  <Link
+                    href={`/admin/courses/${encodeURIComponent(course.sameAsCourseId)}/view`}
+                    className="text-sm font-semibold text-purple-700 hover:text-purple-900 underline"
+                  >
+                    {course.sameAsCourseId}
+                  </Link>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
               <div className="flex items-center space-x-2">
-                <GraduationCap className="w-4 h-4 text-gray-500" />
-                <span className="text-sm text-gray-600">Credits:</span>
+                <GraduationCap className="w-4 h-4 text-gray-700" />
+                <span className="text-sm text-gray-700">Credits:</span>
                 <span className="font-medium">{course.credits}</span>
               </div>
               <div className="flex items-center space-x-2">
-                <CheckCircle className="w-4 h-4 text-gray-500" />
-                <span className="text-sm text-gray-600">Grading:</span>
+                <CheckCircle className="w-4 h-4 text-gray-700" />
+                <span className="text-sm text-gray-700">Grading:</span>
                 <span className="font-medium">{course.gradingStatus}</span>
               </div>
               <div className="flex items-center space-x-2">
-                <Clock className="w-4 h-4 text-gray-500" />
-                <span className="text-sm text-gray-600">Status:</span>
+                <Clock className="w-4 h-4 text-gray-700" />
+                <span className="text-sm text-gray-700">Status:</span>
                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${course.isActive
-                    ? 'bg-green-100 text-green-800'
-                    : 'bg-red-100 text-red-800'
+                  ? 'bg-green-100 text-green-800'
+                  : 'bg-red-100 text-red-800'
                   }`}>
                   {course.isActive ? 'Active' : 'Inactive'}
                 </span>
               </div>
             </div>
+
+            {/* Repeatable for Credit */}
+            {course.repeatCreditLimit !== null && course.repeatCreditLimit !== undefined && (
+              <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                <div className="flex items-start space-x-2">
+                  <CheckCircle className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <span className="text-sm font-medium text-blue-900">Repeatable for Credit</span>
+                    <p className="text-sm text-blue-800 mt-1">
+                      {course.repeatCreditLimit === 0
+                        ? 'This course can be repeated for credit unlimited times.'
+                        : `This course can be repeated for credit up to ${course.repeatCreditLimit} time${course.repeatCreditLimit > 1 ? 's' : ''}.`}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -170,12 +205,13 @@ export default function ViewCoursePage() {
         <div className="bg-white rounded-lg shadow-sm border p-6 mb-8">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">General Education Requirements</h3>
           <div className="flex flex-wrap gap-2">
-            {course.genEdFulfillments.map((genEd, index) => (
+            {formatGenEdFulfillments(course.genEdFulfillments).map((item, index) => (
               <span
                 key={index}
-                className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-purple-100 text-purple-800"
+                className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${getGenEdBadgeClasses(item.isFocusCapacity)}`}
+                title={item.isFocusCapacity && item.originalCodes.length > 1 ? `Can fulfill any one of: ${item.originalCodes.join(', ')}` : undefined}
               >
-                {genEd}
+                {item.text}
               </span>
             ))}
           </div>
@@ -198,7 +234,7 @@ export default function ViewCoursePage() {
                       ...prev,
                       [rule.id]: !prev[rule.id]
                     }))}
-                    className="text-xs text-gray-500 hover:text-gray-700 font-medium"
+                    className="text-xs text-gray-700 hover:text-gray-700 font-medium"
                   >
                     {showTextView[rule.id] ? 'Show as tree' : 'Show as text'}
                   </button>

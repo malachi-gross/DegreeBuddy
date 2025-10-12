@@ -24,7 +24,7 @@ export function PrerequisiteTree({ prerequisites }: PrerequisiteTreeProps) {
         <div className="flex-1">
           <div className="mb-2">
             {group.courses.length > 1 && (
-              <p className="text-sm text-gray-600 mb-1">Choose one:</p>
+              <p className="text-sm text-gray-700 mb-1">Choose one:</p>
             )}
             <div className="flex flex-wrap gap-2">
               {group.courses.map((course, courseIndex) => (
@@ -34,7 +34,7 @@ export function PrerequisiteTree({ prerequisites }: PrerequisiteTreeProps) {
                     className="inline-block px-3 py-1 bg-white border border-gray-300 rounded hover:border-blue-500 hover:bg-blue-50 transition-colors"
                   >
                     <span className="font-medium">{course.course_id}</span>
-                    <span className="text-gray-600 text-sm ml-1">
+                    <span className="text-gray-700 text-sm ml-1">
                       {course.name}
                     </span>
                   </a>
@@ -46,7 +46,7 @@ export function PrerequisiteTree({ prerequisites }: PrerequisiteTreeProps) {
             </div>
           </div>
           {!isLastGroup && (
-            <p className="text-sm text-gray-500 font-medium">AND</p>
+            <p className="text-sm text-gray-700 font-medium">AND</p>
           )}
         </div>
       </div>
@@ -58,7 +58,7 @@ export function PrerequisiteTree({ prerequisites }: PrerequisiteTreeProps) {
     prerequisites.corequisite_groups.length === 0
   ) {
     return (
-      <p className="text-gray-500 italic">No prerequisites required</p>
+      <p className="text-gray-700 italic">No prerequisites required</p>
     );
   }
 
