@@ -660,12 +660,17 @@ const RequisiteBuilder: React.FC<RequisiteBuilderProps> = ({ rules, onChange, er
   };
 
   // Get all courses used across all rules to prevent duplicates
+  // Note: INSTRUCTOR PERMISSION is excluded from duplicate checking to allow it in multiple rules
   const getAllUsedCourses = (): string[] => {
     const usedCourses: string[] = [];
     rules.forEach(rule => {
       const extractCourses = (node: RequisiteNode): void => {
         if (node.type === 'course' && node.course && node.course.department && node.course.number) {
-          usedCourses.push(`${node.course.department} ${node.course.number}`);
+          const courseKey = `${node.course.department} ${node.course.number}`;
+          // Allow INSTRUCTOR PERMISSION to be used in multiple rules
+          if (courseKey !== 'INSTRUCTOR PERMISSION') {
+            usedCourses.push(courseKey);
+          }
         }
         if (node.type === 'group' && node.children) {
           node.children.forEach(child => extractCourses(child));
