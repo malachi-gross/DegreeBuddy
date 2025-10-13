@@ -27,6 +27,7 @@ interface ScheduleContextType {
   addCourseWithValidation: (semesterId: string, course: PlannedCourse, hasInstructorPermission?: boolean) => Promise<CourseValidationResult>;
   removeCourse: (semesterId: string, courseId: string) => void;
   moveCourse: (fromSemesterId: string, toSemesterId: string, courseId: string) => void;
+  reorderCourses: (semesterId: string, newCourseOrder: PlannedCourse[]) => void;
   getCompletedCourses: (beforeSemesterId?: string) => string[];
   getTotalCredits: (semesterId: string) => number;
   addProgram: (program: Program) => void;
@@ -309,6 +310,18 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
     },
     [schedule.semesters]
   );
+
+  const reorderCourses = useCallback((semesterId: string, newCourseOrder: PlannedCourse[]) => {
+    setSchedule((prev) => ({
+      ...prev,
+      semesters: prev.semesters.map((sem) =>
+        sem.id === semesterId
+          ? { ...sem, courses: newCourseOrder }
+          : sem
+      ),
+      updatedAt: new Date(),
+    }));
+  }, []);
 
   const getCompletedCourses = useCallback(
     (beforeSemesterId?: string): string[] => {
@@ -656,6 +669,7 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
         addCourseWithValidation,
         removeCourse,
         moveCourse,
+        reorderCourses,
         getCompletedCourses,
         getTotalCredits,
         addProgram,

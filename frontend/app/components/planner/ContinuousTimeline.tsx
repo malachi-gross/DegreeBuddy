@@ -4,8 +4,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { Semester } from '@/types/planner';
 import { useSchedule } from '@/contexts/ScheduleContext';
-import { Plus, Calendar, ChevronDown, GripVertical, LayoutGrid, List, Trash2 } from 'lucide-react';
+import { Plus, Calendar, ChevronDown, GripVertical, LayoutGrid, List, Trash2, ArrowUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { CourseReorderModal } from './CourseReorderModal';
 import {
   DndContext,
   DragEndEvent,
@@ -131,9 +132,10 @@ interface DroppableSemesterProps {
   semester: Semester;
   onAddCourse: (semesterId: string) => void;
   onRemoveCourse: (semesterId: string, courseId: string) => void;
+  onReorder: (semesterId: string) => void;
 }
 
-function DroppableSemester({ semester, onAddCourse, onRemoveCourse }: DroppableSemesterProps) {
+function DroppableSemester({ semester, onAddCourse, onRemoveCourse, onReorder }: DroppableSemesterProps) {
   const { setNodeRef, isOver } = useDroppable({
     id: semester.id,
     data: { semesterId: semester.id },
@@ -159,6 +161,16 @@ function DroppableSemester({ semester, onAddCourse, onRemoveCourse }: DroppableS
           <Plus className="w-3 h-3" />
           Add Course
         </button>
+        {semester.courses.length > 1 && (
+          <button
+            onClick={() => onReorder(semester.id)}
+            className="ml-1 text-gray-600 hover:text-gray-800 text-xs flex items-center gap-1"
+            title="Reorder courses"
+          >
+            <ArrowUpDown className="w-3 h-3" />
+            Reorder
+          </button>
+        )}
       </div>
 
       {/* Course List - Drop Zone */}
@@ -192,9 +204,10 @@ interface DroppableSemesterCardProps {
   semester: Semester;
   onAddCourse: (semesterId: string) => void;
   onRemoveCourse: (semesterId: string, courseId: string) => void;
+  onReorder: (semesterId: string) => void;
 }
 
-function DroppableSemesterCard({ semester, onAddCourse, onRemoveCourse }: DroppableSemesterCardProps) {
+function DroppableSemesterCard({ semester, onAddCourse, onRemoveCourse, onReorder }: DroppableSemesterCardProps) {
   const { removeSemester, getTotalCredits, schedule } = useSchedule();
   const totalCredits = getTotalCredits(semester.id);
 
@@ -265,6 +278,18 @@ function DroppableSemesterCard({ semester, onAddCourse, onRemoveCourse }: Droppa
             </div>
           </div>
           <div className="flex items-center space-x-1">
+            {semester.courses.length > 1 && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onReorder(semester.id);
+                }}
+                className="p-1 text-gray-400 hover:text-gray-600 transition-colors"
+                title="Reorder courses"
+              >
+                <ArrowUpDown className="w-3 h-3" />
+              </button>
+            )}
             {isExtensionSemester() && (
               <button
                 onClick={(e) => {
@@ -327,6 +352,7 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
   const [showSummerDropdown, setShowSummerDropdown] = useState(false);
   const [activeDragCourse, setActiveDragCourse] = useState<{ id: string; name: string } | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [reorderSemesterId, setReorderSemesterId] = useState<string | null>(null);
   const summerDropdownRef = useRef<HTMLDivElement>(null);
   const {
     schedule,
@@ -335,6 +361,7 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
     getLastSemester,
     moveCourse,
     removeCourse,
+    reorderCourses,
     validateCourseAddition
   } = useSchedule();
 
@@ -465,6 +492,22 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
     }
   };
 
+  // Reorder modal handlers
+  const handleOpenReorder = (semesterId: string) => {
+    setReorderSemesterId(semesterId);
+  };
+
+  const handleCloseReorder = () => {
+    setReorderSemesterId(null);
+  };
+
+  const handleSaveReorder = (newCourseOrder: any[]) => {
+    if (reorderSemesterId) {
+      reorderCourses(reorderSemesterId, newCourseOrder);
+      setReorderSemesterId(null);
+    }
+  };
+
   return (
     <DndContext
       sensors={sensors}
@@ -533,6 +576,7 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
                 semester={semester}
                 onAddCourse={onAddCourse}
                 onRemoveCourse={removeCourse}
+                onReorder={handleOpenReorder}
               />
             ))}
 
@@ -595,6 +639,7 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
                     semester={semester}
                     onAddCourse={onAddCourse}
                     onRemoveCourse={removeCourse}
+                    onReorder={handleOpenReorder}
                   />
                 </div>
               ))}
@@ -674,6 +719,21 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
           </div>
         ) : null}
       </DragOverlay>
+
+      {/* Course Reorder Modal */}
+      {reorderSemesterId && (() => {
+        const semester = sortedSemesters.find(s => s.id === reorderSemesterId);
+        if (!semester) return null;
+
+        return (
+          <CourseReorderModal
+            semesterName={`${semester.term} ${semester.year}`}
+            courses={semester.courses}
+            onReorder={handleSaveReorder}
+            onClose={handleCloseReorder}
+          />
+        );
+      })()}
     </DndContext>
   );
 }
