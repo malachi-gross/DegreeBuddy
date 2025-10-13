@@ -470,21 +470,62 @@ def get_departments():
             return cur.fetchall()
 
 @app.get("/api/departments/{dept_code}/courses")
-def get_department_courses(dept_code: str):
+def get_department_courses(
+    dept_code: str,
+    level: Optional[int] = None,
+    credits: Optional[float] = None,
+    grading_status: Optional[str] = None,
+    gen_ed: Optional[str] = None,
+    limit: int = 100
+):
     with get_db_connection() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("""
-                SELECT c.*, d.code as department_code
+            # Build query with optional filters
+            query = """
+                SELECT DISTINCT c.*, d.code as department_code,
+                       COALESCE(
+                           ARRAY_AGG(gec.category_code) FILTER (WHERE gec.category_code IS NOT NULL),
+                           ARRAY[]::text[]
+                       ) as gen_ed_fulfillments
                 FROM courses c
                 JOIN departments d ON c.department_id = d.id
+                LEFT JOIN course_gen_ed_fulfillments cgef ON c.id = cgef.course_id
+                LEFT JOIN gen_ed_categories gec ON cgef.gen_ed_category_id = gec.id
                 WHERE d.code = %s
-                ORDER BY c.course_number
-            """, (dept_code.upper(),))
-            
+            """
+            params = [dept_code.upper()]
+
+            # Add optional filters
+            if level is not None:
+                # Extract first digit of course_number to match level
+                query += " AND SUBSTRING(c.course_number FROM 1 FOR 1) = %s"
+                params.append(str(level))
+
+            if credits is not None:
+                query += " AND c.credits::float = %s"
+                params.append(credits)
+
+            if grading_status:
+                query += " AND c.grading_status = %s"
+                params.append(grading_status)
+
+            # Gen ed filter requires at least one match
+            if gen_ed:
+                gen_ed_codes = [code.strip() for code in gen_ed.split(',') if code.strip()]
+                if gen_ed_codes:
+                    placeholders = ','.join(['%s'] * len(gen_ed_codes))
+                    query += f" AND EXISTS (SELECT 1 FROM course_gen_ed_fulfillments cgef2 JOIN gen_ed_categories gec2 ON cgef2.gen_ed_category_id = gec2.id WHERE cgef2.course_id = c.id AND gec2.category_code IN ({placeholders}))"
+                    params.extend(gen_ed_codes)
+
+            query += " GROUP BY c.id, d.code ORDER BY c.course_number LIMIT %s"
+            params.append(limit)
+
+            cur.execute(query, params)
             courses = cur.fetchall()
+
             if not courses:
                 raise HTTPException(status_code=404, detail=f"No courses found for department {dept_code}")
-            
+
             return courses
 
 ## Program Endpoints

@@ -46,8 +46,35 @@ export const courseApi = {
   },
 
   // Get courses by department
-  getDepartmentCourses: async (deptCode: string): Promise<Course[]> => {
-    const { data } = await api.get(`/api/departments/${deptCode}/courses`);
+  getDepartmentCourses: async (
+    deptCode: string,
+    filters?: {
+      level?: number;
+      credits?: number;
+      gradingStatus?: string;
+      genEd?: string[];
+      limit?: number;
+    }
+  ): Promise<Course[]> => {
+    const params: any = {};
+
+    if (filters?.level !== undefined) {
+      params.level = filters.level;
+    }
+    if (filters?.credits !== undefined) {
+      params.credits = filters.credits;
+    }
+    if (filters?.gradingStatus) {
+      params.grading_status = filters.gradingStatus;
+    }
+    if (filters?.genEd && filters.genEd.length > 0) {
+      params.gen_ed = filters.genEd.join(',');
+    }
+    if (filters?.limit !== undefined) {
+      params.limit = filters.limit;
+    }
+
+    const { data } = await api.get(`/api/departments/${deptCode}/courses`, { params });
     return data;
   },
 

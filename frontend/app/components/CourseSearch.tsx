@@ -43,7 +43,6 @@ export function CourseSearch() {
   });
 
   // Load courses based on filters when filters are applied (no search query)
-  // Only works for non-gen-ed filters since department API doesn't include gen ed data
   const { data: filteredSearchCourses, isLoading: filteredLoading } = useQuery({
     queryKey: ['courses', 'filtered', filters],
     queryFn: async () => {
@@ -51,19 +50,36 @@ export function CourseSearch() {
 
       // If department filter is specified, load only from that department
       if (filters.department) {
-        return courseApi.getDepartmentCourses(filters.department);
+        // Pass all applicable filters to the API
+        const apiFilters = {
+          level: filters.level,
+          credits: filters.credits,
+          gradingStatus: filters.gradingStatus,
+          genEd: filters.genEd,
+          limit: 100
+        };
+        const courses = await courseApi.getDepartmentCourses(filters.department, apiFilters);
+
+        // Apply client-side filtering for 'noRequisites' which isn't supported by the API
+        return applyCourseFilters(courses, { noRequisites: filters.noRequisites });
       }
 
       // Otherwise load from multiple departments and take first 50 matching courses
       const coursePromises = departments.slice(0, 10).map(dept =>
-        courseApi.getDepartmentCourses(dept.code).catch(() => [])
+        courseApi.getDepartmentCourses(dept.code, {
+          level: filters.level,
+          credits: filters.credits,
+          gradingStatus: filters.gradingStatus,
+          genEd: filters.genEd,
+          limit: 10
+        }).catch(() => [])
       );
 
       const allDepartmentCourses = await Promise.all(coursePromises);
       const allCourses = allDepartmentCourses.flat();
 
-      // Apply filters and return first 50
-      const filtered = applyCourseFilters(allCourses, filters);
+      // Apply noRequisites filter client-side and return first 50
+      const filtered = applyCourseFilters(allCourses, { noRequisites: filters.noRequisites });
       return filtered.slice(0, 50);
     },
     enabled: hasNonGenEdFilters && !debouncedQuery.trim() && !!departments?.length,
@@ -133,7 +149,8 @@ export function CourseSearch() {
       delete nonGenEdFilters.genEd; // Remove gen ed since it's already applied
       return applyCourseFilters(courses, nonGenEdFilters);
     }
-    // For other filter-based results, they're already filtered
+    // For department-filtered results, most filters are already applied by the API
+    // but noRequisites is still applied client-side in the query function
     return courses;
   }, [courses, filters, debouncedQuery, hasGenEdFilters]);
 
