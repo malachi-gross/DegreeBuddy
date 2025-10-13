@@ -65,6 +65,9 @@ export function CourseFilters({
     if (Array.isArray(value)) {
       return value.length > 0;
     }
+    if (typeof value === 'boolean') {
+      return value === true; // Only true boolean values count as active filters
+    }
     return value !== undefined && value !== '';
   });
 
@@ -245,6 +248,7 @@ export function CourseFilters({
             <span className="ml-2 px-2 py-0.5 text-xs bg-blue-100 text-blue-800 rounded-full">
               {Object.values(filters).filter(v => {
                 if (Array.isArray(v)) return v.length > 0;
+                if (typeof v === 'boolean') return v === true;
                 return v !== undefined && v !== '';
               }).length}
             </span>

@@ -20,6 +20,9 @@ export function CourseSearch() {
     if (Array.isArray(value)) {
       return value.length > 0;
     }
+    if (typeof value === 'boolean') {
+      return value === true; // Only true boolean values count as active filters
+    }
     return value !== undefined && value !== '';
   });
 
@@ -28,6 +31,9 @@ export function CourseSearch() {
     if (key === 'genEd') return false; // Skip gen ed filters
     if (Array.isArray(value)) {
       return value.length > 0;
+    }
+    if (typeof value === 'boolean') {
+      return value === true; // Only true boolean values count as active filters
     }
     return value !== undefined && value !== '';
   });
