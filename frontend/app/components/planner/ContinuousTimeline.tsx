@@ -157,20 +157,42 @@ function DroppableSemester({ semester, onAddCourse, onRemoveCourse, onReorder, o
 
   const isSummer = semester.term === 'Summer I' || semester.term === 'Summer II';
 
+  // Calculate total credits for the semester
+  const totalCredits = semester.courses.reduce((sum, course) => {
+    return sum + (parseInt(course.credits) || 0);
+  }, 0);
+
+  const creditWarning = totalCredits > 18 || (totalCredits > 0 && totalCredits < 12 && !isSummer);
+
   return (
     <div ref={setNodeRef}>
       {/* Semester Header */}
       <div className="flex items-center gap-2 mb-2">
         <Calendar className={cn('w-4 h-4', isSummer ? 'text-orange-600' : 'text-gray-700')} />
-        <h3 className={cn(
-          'font-semibold text-sm',
-          isSummer ? 'text-orange-800' : 'text-gray-900'
-        )}>
-          {semester.term} {semester.year}
-        </h3>
+        <div className="flex-1">
+          <div className="flex items-center gap-2">
+            <h3 className={cn(
+              'font-semibold text-sm',
+              isSummer ? 'text-orange-800' : 'text-gray-900'
+            )}>
+              {semester.term} {semester.year}
+            </h3>
+            <span className={cn(
+              'text-xs',
+              creditWarning ? 'text-amber-600 font-medium' : isSummer ? 'text-orange-600' : 'text-gray-600'
+            )}>
+              {semester.courses.length} course{semester.courses.length !== 1 ? 's' : ''} • {totalCredits} credits
+              {creditWarning && (
+                <span className="ml-1">
+                  {totalCredits > 18 ? '(overload)' : totalCredits > 0 ? '(underload)' : ''}
+                </span>
+              )}
+            </span>
+          </div>
+        </div>
         <button
           onClick={() => onAddCourse(semester.id)}
-          className="ml-2 text-blue-600 hover:text-blue-700 text-xs flex items-center gap-1"
+          className="text-blue-600 hover:text-blue-700 text-xs flex items-center gap-1"
         >
           <Plus className="w-3 h-3" />
           Add Course
