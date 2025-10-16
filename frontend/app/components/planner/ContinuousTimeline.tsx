@@ -21,6 +21,7 @@ import { useDraggable, useDroppable } from '@dnd-kit/core';
 
 interface ContinuousTimelineProps {
   onAddCourse: (semesterId: string) => void;
+  onCourseClick?: (courseId: string) => void;
 }
 
 type ViewMode = 'grid' | 'list';
@@ -32,10 +33,11 @@ interface DraggableCourseProps {
   credits: string;
   semesterId: string;
   onRemove: () => void;
+  onCourseClick?: (courseId: string) => void;
 }
 
 // Draggable Course Component (List View)
-function DraggableCourse({ courseId, courseName, credits, semesterId, onRemove }: DraggableCourseProps) {
+function DraggableCourse({ courseId, courseName, credits, semesterId, onRemove, onCourseClick }: DraggableCourseProps) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `${semesterId}-${courseId}`,
     data: { courseId, semesterId },
@@ -45,15 +47,17 @@ function DraggableCourse({ courseId, courseName, credits, semesterId, onRemove }
     <div
       ref={setNodeRef}
       className={cn(
-        'text-sm text-gray-800 flex items-center justify-between py-1 hover:bg-gray-50 px-2 rounded',
+        'text-sm text-gray-800 flex items-center justify-between py-1 hover:bg-gray-50 px-2 rounded cursor-pointer',
         isDragging && 'opacity-50'
       )}
+      onClick={() => onCourseClick?.(courseId)}
     >
       <div className="flex items-center gap-2 flex-1">
         <button
           {...listeners}
           {...attributes}
           className="cursor-grab active:cursor-grabbing text-gray-400 hover:text-gray-600"
+          onClick={(e) => e.stopPropagation()}
         >
           <GripVertical className="w-4 h-4" />
         </button>
@@ -63,7 +67,10 @@ function DraggableCourse({ courseId, courseName, credits, semesterId, onRemove }
         </span>
       </div>
       <button
-        onClick={onRemove}
+        onClick={(e) => {
+          e.stopPropagation();
+          onRemove();
+        }}
         className="text-gray-400 hover:text-red-600 text-xs"
       >
         ✕
@@ -79,9 +86,10 @@ interface CompactDraggableCourseProps {
   credits: string;
   semesterId: string;
   onRemove: () => void;
+  onCourseClick?: (courseId: string) => void;
 }
 
-function CompactDraggableCourse({ courseId, courseName, credits, semesterId, onRemove }: CompactDraggableCourseProps) {
+function CompactDraggableCourse({ courseId, courseName, credits, semesterId, onRemove, onCourseClick }: CompactDraggableCourseProps) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `${semesterId}-${courseId}`,
     data: { courseId, semesterId },
@@ -90,8 +98,9 @@ function CompactDraggableCourse({ courseId, courseName, credits, semesterId, onR
   return (
     <div
       ref={setNodeRef}
+      onClick={() => onCourseClick?.(courseId)}
       className={cn(
-        'bg-gray-50 p-2 rounded border border-gray-200 group hover:border-gray-300 transition-colors',
+        'bg-gray-50 p-2 rounded border border-gray-200 group hover:border-gray-300 transition-colors cursor-pointer hover:bg-gray-100',
         isDragging && 'opacity-50'
       )}
     >
@@ -100,6 +109,7 @@ function CompactDraggableCourse({ courseId, courseName, credits, semesterId, onR
           {...listeners}
           {...attributes}
           className="cursor-grab active:cursor-grabbing text-gray-400 hover:text-gray-600 mt-0.5"
+          onClick={(e) => e.stopPropagation()}
         >
           <GripVertical className="w-3 h-3" />
         </button>
@@ -112,7 +122,10 @@ function CompactDraggableCourse({ courseId, courseName, credits, semesterId, onR
               )}
             </div>
             <button
-              onClick={onRemove}
+              onClick={(e) => {
+                e.stopPropagation();
+                onRemove();
+              }}
               className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-600 transition-all flex-shrink-0"
             >
               <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -133,9 +146,10 @@ interface DroppableSemesterProps {
   onAddCourse: (semesterId: string) => void;
   onRemoveCourse: (semesterId: string, courseId: string) => void;
   onReorder: (semesterId: string) => void;
+  onCourseClick?: (courseId: string) => void;
 }
 
-function DroppableSemester({ semester, onAddCourse, onRemoveCourse, onReorder }: DroppableSemesterProps) {
+function DroppableSemester({ semester, onAddCourse, onRemoveCourse, onReorder, onCourseClick }: DroppableSemesterProps) {
   const { setNodeRef, isOver } = useDroppable({
     id: semester.id,
     data: { semesterId: semester.id },
@@ -191,6 +205,7 @@ function DroppableSemester({ semester, onAddCourse, onRemoveCourse, onReorder }:
               credits={course.credits}
               semesterId={semester.id}
               onRemove={() => onRemoveCourse(semester.id, course.course_id)}
+              onCourseClick={onCourseClick}
             />
           ))
         )}
@@ -205,9 +220,10 @@ interface DroppableSemesterCardProps {
   onAddCourse: (semesterId: string) => void;
   onRemoveCourse: (semesterId: string, courseId: string) => void;
   onReorder: (semesterId: string) => void;
+  onCourseClick?: (courseId: string) => void;
 }
 
-function DroppableSemesterCard({ semester, onAddCourse, onRemoveCourse, onReorder }: DroppableSemesterCardProps) {
+function DroppableSemesterCard({ semester, onAddCourse, onRemoveCourse, onReorder, onCourseClick }: DroppableSemesterCardProps) {
   const { removeSemester, getTotalCredits, schedule } = useSchedule();
   const totalCredits = getTotalCredits(semester.id);
 
@@ -323,6 +339,7 @@ function DroppableSemesterCard({ semester, onAddCourse, onRemoveCourse, onReorde
                   credits={course.credits}
                   semesterId={semester.id}
                   onRemove={() => onRemoveCourse(semester.id, course.course_id)}
+                  onCourseClick={onCourseClick}
                 />
               ))}
               {semester.courses.length === 0 && (
@@ -347,7 +364,7 @@ function DroppableSemesterCard({ semester, onAddCourse, onRemoveCourse, onReorde
   );
 }
 
-export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
+export function ContinuousTimeline({ onAddCourse, onCourseClick }: ContinuousTimelineProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [showSummerDropdown, setShowSummerDropdown] = useState(false);
   const [activeDragCourse, setActiveDragCourse] = useState<{ id: string; name: string } | null>(null);
@@ -577,6 +594,7 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
                 onAddCourse={onAddCourse}
                 onRemoveCourse={removeCourse}
                 onReorder={handleOpenReorder}
+                onCourseClick={onCourseClick}
               />
             ))}
 
@@ -640,6 +658,7 @@ export function ContinuousTimeline({ onAddCourse }: ContinuousTimelineProps) {
                     onAddCourse={onAddCourse}
                     onRemoveCourse={removeCourse}
                     onReorder={handleOpenReorder}
+                    onCourseClick={onCourseClick}
                   />
                 </div>
               ))}

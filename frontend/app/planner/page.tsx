@@ -10,6 +10,7 @@ import { CollapsibleSidebar } from '@/app/components/planner/CollapsibleSidebar'
 import { CourseCard } from '@/app/components/planner/CourseCard';
 import { CourseSelector } from '@/app/components/planner/CourseSearch';
 import { VersionHistory } from '@/app/components/planner/VersionHistory';
+import { CourseInfoModal } from '@/app/components/planner/CourseInfoModal';
 import { PlannedCourse } from '@/types/planner';
 import { calculateRequirementProgress } from '@/lib/requirementTracking';
 import { useGenEdRequirements } from '@/lib/useGenEdRequirements';
@@ -41,6 +42,7 @@ function PlannerContent() {
   const [showVersionHistory, setShowVersionHistory] = useState(false);
   const [saveName, setSaveName] = useState('');
   const [saveDescription, setSaveDescription] = useState('');
+  const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
 
   // Handle clicking outside the modals to close them
   const closeCourseSelector = () => {
@@ -56,6 +58,14 @@ function PlannerContent() {
 
   const closeVersionHistory = () => {
     setShowVersionHistory(false);
+  };
+
+  const closeCourseInfo = () => {
+    setSelectedCourseId(null);
+  };
+
+  const handleCourseClick = (courseId: string) => {
+    setSelectedCourseId(courseId);
   };
 
   const courseSelectorRef = useClickOutside<HTMLDivElement>(closeCourseSelector, showCourseSelector);
@@ -275,7 +285,10 @@ function PlannerContent() {
 
             {/* Continuous Timeline */}
             <div className="p-4 md:p-6 max-h-[80vh] overflow-y-auto">
-              <ContinuousTimeline onAddCourse={openCourseSelector} />
+              <ContinuousTimeline
+                onAddCourse={openCourseSelector}
+                onCourseClick={handleCourseClick}
+              />
             </div>
           </div>
         </div>
@@ -378,6 +391,11 @@ function PlannerContent() {
       {/* Version History Modal */}
       {showVersionHistory && (
         <VersionHistory ref={versionHistoryRef} onClose={closeVersionHistory} />
+      )}
+
+      {/* Course Info Modal */}
+      {selectedCourseId && (
+        <CourseInfoModal courseId={selectedCourseId} onClose={closeCourseInfo} />
       )}
     </div>
   );

@@ -10,9 +10,10 @@ import { findCourseRequirementMatches } from '@/lib/requirementTracking';
 interface CourseCardProps {
   course: PlannedCourse;
   semesterId: string;
+  onCourseClick?: (courseId: string) => void;
 }
 
-export function CourseCard({ course, semesterId }: CourseCardProps) {
+export function CourseCard({ course, semesterId, onCourseClick }: CourseCardProps) {
   const { removeCourse, selectedPrograms } = useSchedule();
 
   const requirementMatches = findCourseRequirementMatches(course.course_id, selectedPrograms);
@@ -20,9 +21,10 @@ export function CourseCard({ course, semesterId }: CourseCardProps) {
 
   return (
     <div
+      onClick={() => onCourseClick?.(course.course_id)}
       className={cn(
-        'bg-gray-50 p-2 rounded border flex items-center gap-2 group',
-        course.prereqsMet === false && 'border-red-300 bg-red-50'
+        'bg-gray-50 p-2 rounded border flex items-center gap-2 group cursor-pointer hover:bg-gray-100 transition-colors',
+        course.prereqsMet === false && 'border-red-300 bg-red-50 hover:bg-red-100'
       )}
     >
 
@@ -48,7 +50,10 @@ export function CourseCard({ course, semesterId }: CourseCardProps) {
       </div>
 
       <button
-        onClick={() => removeCourse(semesterId, course.course_id)}
+        onClick={(e) => {
+          e.stopPropagation();
+          removeCourse(semesterId, course.course_id);
+        }}
         className="opacity-0 group-hover:opacity-100 p-1 text-gray-700 hover:text-red-600 transition-all rounded hover:bg-red-50 ml-auto"
         title="Remove course from semester"
       >
