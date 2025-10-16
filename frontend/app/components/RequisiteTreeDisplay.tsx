@@ -177,12 +177,12 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeProps> = ({
         {/* Render children */}
         {isExpanded && (
           <div className="ml-4 space-y-1">
-            {node.children.map((child, index) => (
+            {node.children?.map((child, index) => (
               <RequisiteNodeComponent
                 key={child.id}
                 node={child}
                 level={level + 1}
-                isLast={index === node.children.length - 1}
+                isLast={index === (node.children?.length ?? 0) - 1}
                 parentOperator={operator}
               />
             ))}
@@ -192,7 +192,7 @@ const RequisiteNodeComponent: React.FC<RequisiteNodeProps> = ({
         {/* Show collapsed summary if not expanded */}
         {!isExpanded && (
           <div className="ml-8 text-xs text-gray-700 italic">
-            Click to expand {node.children.length} {operator === 'AND' ? 'requirement' : 'option'}{node.children.length !== 1 ? 's' : ''}...
+            Click to expand {node.children?.length ?? 0} {operator === 'AND' ? 'requirement' : 'option'}{(node.children?.length ?? 0) !== 1 ? 's' : ''}...
           </div>
         )}
       </div>

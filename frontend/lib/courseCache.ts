@@ -1,4 +1,5 @@
 import { Course } from '@/types/course';
+import { Semester } from '@/types/planner';
 import { courseApi } from '@/lib/api';
 
 export interface CourseWithRequisites extends Course {
@@ -100,7 +101,7 @@ export const courseCache = new CourseCache();
 export async function validateCoursePrerequisites(
   courseId: string,
   semesterId: string,
-  semesters: Array<{ id: string; courses: Array<{ course_id: string }> }>,
+  semesters: Semester[],
   transferCredits: Array<{ course_id: string }> = [],
   hasInstructorPermission: boolean = false
 ): Promise<{ isValid: boolean; errors: string[]; warnings: string[]; needsInstructorPermission?: boolean; instructorPermissionContext?: 'OR' | 'AND' }> {
@@ -139,7 +140,7 @@ export async function validateCoursePrerequisites(
 }
 
 export async function preloadScheduleCourses(
-  semesters: Array<{ courses: Array<{ course_id: string }> }>
+  semesters: Semester[]
 ): Promise<void> {
   const allCourseIds = semesters.flatMap(sem => sem.courses.map(c => c.course_id));
   courseCache.preloadCourses(allCourseIds);

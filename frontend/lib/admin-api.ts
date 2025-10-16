@@ -12,7 +12,7 @@ const adminApi = axios.create({
 });
 
 // Error handling helper
-const handleApiError = (error: any) => {
+const handleApiError = (error: any): never => {
   if (error.response) {
     // Handle different HTTP status codes with specific messages
     const status = error.response.status;
@@ -119,7 +119,7 @@ export const adminCourseApi = {
         updatedAt: data.updated_at,
       };
     } catch (error) {
-      handleApiError(error);
+      return handleApiError(error);
     }
   },
 
@@ -235,7 +235,7 @@ export const adminProgramApi = {
         updatedAt: data.updated_at,
       };
     } catch (error) {
-      handleApiError(error);
+      return handleApiError(error);
     }
   },
 
@@ -356,7 +356,7 @@ export const adminActivityApi = {
       const { data } = await adminApi.get(`/api/admin/activities?${params.toString()}`);
       return data;
     } catch (error) {
-      handleApiError(error);
+      return handleApiError(error);
     }
   },
 
@@ -365,7 +365,7 @@ export const adminActivityApi = {
       const { data } = await adminApi.get(`/api/admin/activities/recent?limit=${limit}`);
       return data;
     } catch (error) {
-      handleApiError(error);
+      return handleApiError(error);
     }
   },
 
@@ -374,7 +374,7 @@ export const adminActivityApi = {
       const { data } = await adminApi.get(`/api/admin/activities/stats?days_back=${days_back}`);
       return data;
     } catch (error) {
-      handleApiError(error);
+      return handleApiError(error);
     }
   },
 

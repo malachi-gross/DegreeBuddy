@@ -50,7 +50,7 @@ export function CourseFilters({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const updateFilter = (key: keyof CourseFilterOptions, value: string | number | boolean | undefined) => {
+  const updateFilter = (key: keyof CourseFilterOptions, value: string | number | boolean | string[] | undefined) => {
     onFiltersChange({
       ...filters,
       [key]: value === '' ? undefined : value

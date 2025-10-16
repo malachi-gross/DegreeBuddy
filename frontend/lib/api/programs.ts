@@ -9,57 +9,7 @@ let mockPrograms: AdminProgram[] = [
     degreeType: 'B.S.',
     description: 'A comprehensive program covering algorithms, software engineering, and systems programming. Prepares students for careers in technology and graduate study.',
     totalCreditsRequired: 120,
-    sections: [
-      {
-        id: 'gateway',
-        sectionType: 'Gateway Requirements',
-        title: 'Gateway Requirements',
-        description: 'Foundation courses for computer science',
-        rules: [
-          {
-            id: 'rule-1',
-            type: 'specific_courses',
-            description: 'Required foundation courses',
-            courses: [
-              {
-                courseId: 'comp-110',
-                department: 'COMP',
-                courseNumber: '110',
-                courseName: 'Introduction to Programming',
-                credits: 3,
-                isRequired: true
-              },
-              {
-                courseId: 'comp-210',
-                department: 'COMP',
-                courseNumber: '210',
-                courseName: 'Data Structures',
-                credits: 3,
-                isRequired: true
-              }
-            ]
-          }
-        ],
-        isRequired: true
-      },
-      {
-        id: 'core',
-        sectionType: 'Core Requirements',
-        title: 'Core Requirements',
-        description: 'Core computer science courses',
-        rules: [
-          {
-            id: 'rule-2',
-            type: 'level_requirement',
-            description: 'Upper-level COMP courses',
-            minLevel: 400,
-            courseCount: 4,
-            department: 'COMP'
-          }
-        ],
-        isRequired: true
-      }
-    ],
+    requirements: [],
     isActive: true,
     createdAt: '2024-01-15T10:00:00Z',
     updatedAt: '2024-02-01T10:00:00Z'
@@ -71,64 +21,7 @@ let mockPrograms: AdminProgram[] = [
     degreeType: null,
     description: 'A minor program providing fundamental mathematical skills and analytical thinking.',
     totalCreditsRequired: 18,
-    sections: [
-      {
-        id: 'core',
-        sectionType: 'Core Requirements',
-        title: 'Core Mathematics',
-        description: 'Essential mathematics courses',
-        rules: [
-          {
-            id: 'rule-3',
-            type: 'specific_courses',
-            description: 'Calculus sequence',
-            courses: [
-              {
-                courseId: 'math-231',
-                department: 'MATH',
-                courseNumber: '231',
-                courseName: 'Calculus I',
-                credits: 4,
-                isRequired: true
-              },
-              {
-                courseId: 'math-232',
-                department: 'MATH',
-                courseNumber: '232',
-                courseName: 'Calculus II',
-                credits: 4,
-                isRequired: true
-              }
-            ]
-          },
-          {
-            id: 'rule-4',
-            type: 'choose_from_list',
-            description: 'Choose additional math courses',
-            selectCount: 2,
-            courseOptions: [
-              {
-                courseId: 'math-233',
-                department: 'MATH',
-                courseNumber: '233',
-                courseName: 'Calculus III',
-                credits: 4,
-                isRequired: false
-              },
-              {
-                courseId: 'stat-155',
-                department: 'STAT',
-                courseNumber: '155',
-                courseName: 'Statistics',
-                credits: 3,
-                isRequired: false
-              }
-            ]
-          }
-        ],
-        isRequired: true
-      }
-    ],
+    requirements: [],
     isActive: true,
     createdAt: '2024-01-10T10:00:00Z',
     updatedAt: '2024-01-25T10:00:00Z'
@@ -140,7 +33,7 @@ let mockPrograms: AdminProgram[] = [
     degreeType: 'B.A.',
     description: 'Study of English literature from historical periods. This program has been discontinued.',
     totalCreditsRequired: 120,
-    sections: [],
+    requirements: [],
     isActive: false,
     createdAt: '2023-12-01T10:00:00Z',
     updatedAt: '2024-01-15T10:00:00Z'
@@ -257,7 +150,7 @@ export const ProgramAPI = {
         degreeType: programData.degreeType,
         description: programData.description,
         totalCreditsRequired: programData.totalCreditsRequired,
-        sections: programData.sections.map(section => ({
+        requirements: programData.requirements.map((section: any) => ({
           ...section,
           id: section.id || generateId()
         })),
@@ -316,7 +209,7 @@ export const ProgramAPI = {
         degreeType: programData.degreeType,
         description: programData.description,
         totalCreditsRequired: programData.totalCreditsRequired,
-        sections: programData.sections.map(section => ({
+        requirements: programData.requirements.map((section: any) => ({
           ...section,
           id: section.id || generateId()
         })),
@@ -385,10 +278,10 @@ export const ProgramAPI = {
         ...originalProgram,
         id: generateId(),
         programName: `${originalProgram.programName} (Copy)`,
-        sections: originalProgram.sections.map(section => ({
+        requirements: originalProgram.requirements.map((section: any) => ({
           ...section,
           id: generateId(),
-          rules: section.rules.map(rule => ({
+          requirements: section.requirements.map((rule: any) => ({
             ...rule,
             id: generateId()
           }))
@@ -571,34 +464,13 @@ export const ProgramAPI = {
       const sectionBreakdown: Record<string, number> = {};
 
       // Validate each section
-      programData.sections.forEach(section => {
+      programData.requirements.forEach((section: any) => {
         let sectionCredits = 0;
 
-        section.rules.forEach(rule => {
-          switch (rule.type) {
-            case 'specific_courses':
-              if (rule.courses) {
-                sectionCredits += rule.courses.reduce((sum, course) => sum + course.credits, 0);
-              }
-              break;
-            case 'credit_requirement':
-              if (rule.minCredits) {
-                sectionCredits += rule.minCredits;
-              }
-              break;
-            case 'choose_from_list':
-              if (rule.courseOptions && rule.selectCount) {
-                // Estimate based on average credits of options
-                const avgCredits = rule.courseOptions.reduce((sum, course) => sum + course.credits, 0) / rule.courseOptions.length;
-                sectionCredits += avgCredits * rule.selectCount;
-              }
-              break;
-            case 'level_requirement':
-              if (rule.courseCount) {
-                sectionCredits += rule.courseCount * 3; // Assume 3 credits per course
-              }
-              break;
-          }
+        section.requirements.forEach((rule: any) => {
+          // For new-style program requirements, we can't easily estimate credits
+          // without a full tree traversal, so we'll just use a simple estimate
+          sectionCredits += 3; // Assume 3 credits per requirement
         });
 
         sectionBreakdown[section.title] = Math.round(sectionCredits);
@@ -614,11 +486,11 @@ export const ProgramAPI = {
         warnings.push('Estimated credits are significantly below the required total');
       }
 
-      if (programData.sections.length === 0) {
+      if (programData.requirements.length === 0) {
         warnings.push('Program has no requirement sections defined');
       }
 
-      const hasEmptySections = programData.sections.some(section => section.rules.length === 0);
+      const hasEmptySections = programData.requirements.some((section: any) => section.requirements.length === 0);
       if (hasEmptySections) {
         warnings.push('Some sections have no requirements defined');
       }

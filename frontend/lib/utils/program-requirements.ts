@@ -247,7 +247,8 @@ export const calculateEstimatedCredits = (node: ProgramRequirementNode): number 
   if (!node) return 0;
 
   if (node.type === 'course') {
-    return node.course?.credits || 3; // Default to 3 credits if not specified
+    // CourseReference doesn't have a credits property, so default to 3
+    return 3;
   }
 
   if (node.type === 'level') {

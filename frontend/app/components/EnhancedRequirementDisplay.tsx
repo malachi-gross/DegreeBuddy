@@ -142,7 +142,7 @@ export function EnhancedRequirementDisplay({ requirement, onAddCourse }: Enhance
                         <div>
                           {isGroupedOption ? (
                             // For AND groups, show the group name (e.g., "CHEM 101 AND CHEM 101L")
-                            <div className="font-medium text-gray-900">{option.name}</div>
+                            <div className="font-medium text-gray-900">{('name' in option) ? (option as any).name : option.courseId}</div>
                           ) : (
                             // For single courses
                             <>

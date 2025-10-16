@@ -262,7 +262,7 @@ export default function CoursesManagementPage() {
 
   const handleSelectAll = () => {
     setSelectedCourses(
-      selectedCourses.length === paginatedCourses.length && selectedCourses.every(id => paginatedCourses.some(course => course.id === id))
+      selectedCourses.length === paginatedCourses.length && selectedCourses.every(id => paginatedCourses.some((course: AdminCourse) => course.id === id))
         ? selectedCourses.filter(id => !paginatedCourses.some((course: AdminCourse) => course.id === id))
         : [...selectedCourses, ...paginatedCourses.map((course: AdminCourse) => course.id!).filter((id: string) => !selectedCourses.includes(id))]
     );
@@ -604,7 +604,7 @@ export default function CoursesManagementPage() {
                     <p className="mt-2 text-gray-700">Loading courses...</p>
                   </td>
                 </tr>
-              ) : paginatedCourses.map((course) => (
+              ) : paginatedCourses.map((course: AdminCourse) => (
                 <tr key={course.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
@@ -629,7 +629,7 @@ export default function CoursesManagementPage() {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex flex-wrap gap-1">
-                      {course.genEdFulfillments.slice(0, 2).map((fulfillment) => (
+                      {course.genEdFulfillments.slice(0, 2).map((fulfillment: string) => (
                         <span
                           key={fulfillment}
                           className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800"

@@ -132,9 +132,9 @@ const searchCourses = async (query: string): Promise<CourseReference[]> => {
           ...searchResult
         };
       })
-      .filter(result => result.matches)
-      .sort((a, b) => b.score - a.score) // Sort by score descending
-      .map(result => result.course);
+      .filter((result: { matches: boolean; score: number; course: AdminCourse }) => result.matches)
+      .sort((a: { score: number }, b: { score: number }) => b.score - a.score) // Sort by score descending
+      .map((result: { course: AdminCourse }) => result.course);
 
     return searchResults.map((course: AdminCourse) => ({
       id: course.id!.toString(),

@@ -68,6 +68,12 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
   const [searchResults, setSearchResults] = useState<CourseSelection[]>([]);
   const [isSearching, setIsSearching] = useState(false);
 
+  // Fetch departments for the level requirement dropdown
+  const { data: departments = [] } = useQuery({
+    queryKey: ['departments'],
+    queryFn: () => departmentApi.getPublicDepartments(),
+  });
+
   const updateRule = (updates: Partial<ProgramRequirementRule>) => {
     onChange({ ...rule, ...updates });
   };
@@ -393,7 +399,7 @@ const RuleComponent: React.FC<RuleComponentProps> = ({ rule, onChange, onRemove,
                 className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
               >
                 <option value="">Any Department</option>
-                {departments.map(dept => (
+                {departments.map((dept: { id: number; code: string; name: string | null }) => (
                   <option key={dept.code} value={dept.code}>{dept.code}</option>
                 ))}
               </select>

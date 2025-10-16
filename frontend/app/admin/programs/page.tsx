@@ -70,7 +70,7 @@ export default function ProgramsManagementPage() {
 
   // Filter and sort programs
   const filteredPrograms = useMemo(() => {
-    const filtered = programs.filter(program => {
+    const filtered = programs.filter((program: AdminProgram) => {
       // Search filter
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
@@ -101,7 +101,7 @@ export default function ProgramsManagementPage() {
     });
 
     // Sort programs
-    filtered.sort((a, b) => {
+    filtered.sort((a: AdminProgram, b: AdminProgram) => {
       let comparison = 0;
 
       switch (sortBy) {
@@ -137,7 +137,7 @@ export default function ProgramsManagementPage() {
     setSelectedPrograms(
       selectedPrograms.length === filteredPrograms.length
         ? []
-        : filteredPrograms.map(program => program.id!)
+        : filteredPrograms.map((program: AdminProgram) => program.id!)
     );
   };
 
@@ -436,7 +436,7 @@ export default function ProgramsManagementPage() {
 
         {filteredPrograms.length > 0 ? (
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 p-6">
-            {filteredPrograms.map((program) => (
+            {filteredPrograms.map((program: AdminProgram) => (
               <div
                 key={program.id}
                 className="border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow"

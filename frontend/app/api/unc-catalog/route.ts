@@ -87,7 +87,7 @@ function parseCourseHTML(html: string, department: string, courseNumber: string)
     // Use regex and string manipulation since we don't have DOM on server
 
     // Look for the course block
-    const courseBlockMatch = html.match(/<div class="courseblock".*?<\/div>\s*<\/div>/s);
+    const courseBlockMatch = html.match(/<div class="courseblock"[\s\S]*?<\/div>\s*<\/div>/);
 
     if (!courseBlockMatch) {
       return {
@@ -116,11 +116,11 @@ function parseCourseHTML(html: string, department: string, courseNumber: string)
     const credits = creditsNumberMatch ? parseFloat(creditsNumberMatch[1]) : 3;
 
     // Extract description - capture the entire <p> element including nested HTML
-    const descriptionMatch = courseBlock.match(/<p class="courseblockextra"[^>]*>(.*?)<\/p>/s);
+    const descriptionMatch = courseBlock.match(/<p class="courseblockextra"[^>]*>([\s\S]*?)<\/p>/);
     const courseDescription = descriptionMatch ? extractTextContent(descriptionMatch[1]) : '';
 
     // Extract grading status - match the entire grading status section
-    const gradingMatch = courseBlock.match(/<span class="text detail-grading_status[^"]*"[^>]*>.*?<\/div>/s);
+    const gradingMatch = courseBlock.match(/<span class="text detail-grading_status[^"]*"[^>]*>[\s\S]*?<\/div>/);
     const gradingText = gradingMatch ? extractTextContent(gradingMatch[0]) : '';
     // Look for "Pass/Fail" anywhere in the text
     const gradingStatus = /pass\/fail/i.test(gradingText) ? 'Pass/Fail' as const : 'Letter Grade' as const;
@@ -164,7 +164,7 @@ function extractGenEdFulfillments(courseBlock: string): string[] {
     // Look for the gen ed pattern in detail-idea_action span and surrounding text
     // Pattern: IDEAs in Action Gen Ed: FC-QUANT, HI-INTERN, etc.
     // Capture everything until the next div or end of line to get full gen ed text including HTML tags
-    const genEdMatch = courseBlock.match(/<span class="text detail-idea_action[^"]*"[^>]*>.*?<\/span>.*?(?=<\/div>|$)/s);
+    const genEdMatch = courseBlock.match(/<span class="text detail-idea_action[^"]*"[^>]*>[\s\S]*?<\/span>[\s\S]*?(?=<\/div>|$)/);
 
     if (genEdMatch) {
       const genEdText = genEdMatch[0];

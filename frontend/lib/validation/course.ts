@@ -1,6 +1,15 @@
 import { z } from 'zod';
 import type { CourseFormData, RequisiteRule, GenEdFulfillment, ValidationError } from '../../types/admin';
 
+// Define valid gen ed values for runtime validation
+const genEdValues = [
+  'FY-THRIVE', 'FY-DATA', 'FY-SEMINAR', 'FY-LAUNCH', 'FY-WRITING', 'GLBL-LANG',
+  'FC-AESTH', 'FC-CREATE', 'FC-PAST', 'FC-VALUES', 'FC-GLOBAL', 'FC-NATSCI',
+  'FC-POWER', 'FC-QUANT', 'FC-KNOWING', 'FC-LAB',
+  'RESEARCH', 'HI-INTERN', 'HI-SERVICE', 'HI-PERFORM', 'HI-LEARNTA',
+  'HI-GENERAL', 'HI-COIL', 'COMMBEYOND', 'INTERDISCI', 'LIFE-FIT', 'FAD'
+] as const;
+
 // Zod schema for course form validation
 export const courseFormSchema = z.object({
   department: z.string()
@@ -28,7 +37,7 @@ export const courseFormSchema = z.object({
 
   gradingStatus: z.enum(['Letter Grade', 'Pass/Fail']),
 
-  genEdFulfillments: z.array(z.string()).default([]),
+  genEdFulfillments: z.array(z.enum(genEdValues)).default([]),
 
   requisites: z.array(z.any()).default([]), // We'll validate requisites separately
 
@@ -50,7 +59,7 @@ export const validateCourseForm = (data: CourseFormData): { isValid: boolean; er
     courseFormSchema.parse(data);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      error.errors.forEach((err) => {
+      error.issues.forEach((err: z.ZodIssue) => {
         errors.push({
           field: err.path.join('.'),
           message: err.message

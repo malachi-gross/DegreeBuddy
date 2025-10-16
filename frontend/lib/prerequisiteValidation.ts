@@ -22,11 +22,11 @@ export interface PrerequisiteWarning {
 }
 
 export interface CourseWithRequisites extends Course {
-  requisites?: {
-    prerequisites?: any;
-    corequisites?: any;
-    restrictions?: any;
-  };
+  requisites?: Array<{
+    id: string;
+    requisiteType: string;
+    expression: any;
+  }>;
 }
 
 /**

@@ -33,8 +33,8 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
   const { data: courses, isLoading } = useQuery({
     queryKey: ['courses', 'search', debouncedQuery, genEdFilter],
     queryFn: () => courseApi.searchCourses(debouncedQuery, 20, genEdFilter),
-    enabled: debouncedQuery.length > 2 || (genEdFilter && debouncedQuery.length >= 0),
-  });
+    enabled: debouncedQuery.length > 2 || (!!genEdFilter && debouncedQuery.length >= 0),
+  }) as { data: any[], isLoading: boolean };
 
   // Get count of each course in the schedule (for repeat checking)
   const scheduledCourseCounts = new Map<string, number>();
@@ -125,7 +125,7 @@ export function CourseSelector({ onAddCourse, targetSemesterId, genEdFilter }: C
 
       {courses && courses.length > 0 && (
         <div className="space-y-2 max-h-[400px] overflow-y-auto">
-          {courses.map((course) => {
+          {courses.map((course: any) => {
             const courseCount = scheduledCourseCounts.get(course.course_id) || 0;
             const repeatLimit = course.repeat_credit_limit;
 

@@ -54,7 +54,7 @@ export default function NewCoursePage() {
     setValue,
     formState: { errors, isValid, isDirty }
   } = useForm<CourseFormData>({
-    resolver: zodResolver(courseFormSchema),
+    resolver: zodResolver(courseFormSchema) as any,
     defaultValues: {
       department: '',
       courseNumber: '',
@@ -308,7 +308,7 @@ export default function NewCoursePage() {
         {/* Form */}
         {!isPreviewMode && (
           <div>
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
+            <form onSubmit={handleSubmit(onSubmit as any)} className="space-y-8">
               {/* Basic Information */}
               <div className="bg-white shadow rounded-lg p-6">
                 <h2 className="text-lg font-medium text-gray-900 mb-6">Basic Information</h2>

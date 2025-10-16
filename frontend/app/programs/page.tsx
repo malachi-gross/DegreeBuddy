@@ -110,10 +110,10 @@ function ProgramCard({ program }: { program: Program }) {
         {program.degree_type && (
           <span>{program.degree_type}</span>
         )}
-        {program.total_hours && (
+        {program.total_credit_hours && (
           <span className="flex items-center">
             <BookOpen className="w-4 h-4 mr-1" />
-            {program.total_hours} hours
+            {program.total_credit_hours} hours
           </span>
         )}
       </div>

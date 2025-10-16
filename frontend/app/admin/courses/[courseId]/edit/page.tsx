@@ -63,7 +63,7 @@ export default function EditCoursePage() {
     setValue,
     formState: { errors, isValid, isDirty }
   } = useForm<CourseFormData>({
-    resolver: zodResolver(courseFormSchema),
+    resolver: zodResolver(courseFormSchema) as any,
     defaultValues: {
       department: '',
       courseNumber: '',

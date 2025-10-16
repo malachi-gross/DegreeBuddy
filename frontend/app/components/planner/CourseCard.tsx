@@ -32,10 +32,14 @@ export function CourseCard({ course, semesterId, onCourseClick }: CourseCardProp
         <div className="flex items-center gap-2">
           <span className="font-medium text-sm text-gray-900">{course.course_id}</span>
           {course.prereqsMet === false && (
-            <AlertCircle className="w-4 h-4 text-red-500" title="Missing prerequisites" />
+            <div title="Missing prerequisites">
+              <AlertCircle className="w-4 h-4 text-red-500" />
+            </div>
           )}
           {hasRequirementMatch && (
-            <CheckCircle className="w-4 h-4 text-green-500" title="Fulfills program requirements" />
+            <div title="Fulfills program requirements">
+              <CheckCircle className="w-4 h-4 text-green-500" />
+            </div>
           )}
         </div>
         <p className="text-xs text-gray-700 truncate">{course.name}</p>

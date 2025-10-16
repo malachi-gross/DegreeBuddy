@@ -362,10 +362,10 @@ function extractCourseOptionsFromExpression(expression: any, completedCourses: s
       // Mark requirement status based on operator
       switch (expression.operator) {
         case 'AND':
-          return groupOptions.map(option => ({ ...option, isRequired: true }));
+          return groupOptions.map((option: CourseOption) => ({ ...option, isRequired: true }));
         case 'OR':
         case 'CHOOSE_N':
-          return groupOptions.map(option => ({ ...option, isRequired: false }));
+          return groupOptions.map((option: CourseOption) => ({ ...option, isRequired: false }));
         default:
           return groupOptions;
       }
@@ -384,7 +384,7 @@ function extractCourseOptionsFromExpression(expression: any, completedCourses: s
       const andOptions = expression.children?.flatMap((child: any) =>
         extractCourseOptionsFromExpression(child, completedCourses)
       ) || [];
-      return andOptions.map(option => ({ ...option, isRequired: true }));
+      return andOptions.map((option: CourseOption) => ({ ...option, isRequired: true }));
 
     case 'or':
     case 'count':
@@ -394,7 +394,7 @@ function extractCourseOptionsFromExpression(expression: any, completedCourses: s
       ) || [];
 
       // For OR/COUNT/CREDITS, mark all as not strictly required (user can choose)
-      return options.map(option => ({
+      return options.map((option: CourseOption) => ({
         ...option,
         isRequired: false
       }));
