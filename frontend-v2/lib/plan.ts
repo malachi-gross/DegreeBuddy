@@ -1,0 +1,204 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api, ApiError } from "./api";
+import { useMe } from "./auth";
+import type { EnrollmentIn, PlanData, PlanMeta, Slot, StudentIn } from "./types";
+
+export interface PlannedCourse {
+  code: string; title: string; credits: number;
+  term: number;                                   // ordinal from the entry term; -1 = credit earned before college (AP / placement / transfer)
+  status: "completed" | "in_progress" | "planned";
+  source: "resident" | "by_exam" | "transfer" | "ap";
+  placeholder?: boolean;                          // "free elective": credits only, not a catalog course
+}
+export interface Entry { year: number; season: string }
+export interface Plan {
+  school: string;
+  entry: Entry;                                   // first term, e.g. { year: 2026, season: "fall" }
+  programs: string[];                             // program slugs the student is tracking
+  courses: PlannedCourse[];
+  showSummers: boolean;
+}
+
+export const cohortOf = (e: Entry) => `${e.year}-${e.season}`;
+export const REGULAR_TERMS = 8;
+
+const KEY = "pathfinder.plan.v2";
+/** The next fall that has not started yet (August onward counts as started). */
+const nextFall = (): Entry => { const d = new Date(); return { year: d.getMonth() >= 7 ? d.getFullYear() + 1 : d.getFullYear(), season: "fall" }; };
+export const fresh = (school: string): Plan => ({ school, entry: nextFall(), programs: [], courses: [], showSummers: false });
+
+/** Everything the server needs. Placeholders are not catalog courses, so they travel only as a credit total. */
+export function toStudent(plan: Plan): StudentIn {
+  const real = plan.courses.filter((c) => !c.placeholder);
+  return {
+    enrollments: real.map((c): EnrollmentIn => ({ code: c.code, term: c.term, status: c.status, source: c.source })),
+    profile: { cohort: cohortOf(plan.entry), programs: plan.programs },
+    unassigned_credits: plan.courses.filter((c) => c.placeholder && c.term >= 0).reduce((s, c) => s + c.credits, 0),
+  };
+}
+
+/** Slots to draw: through the REGULAR_TERMS-th regular term, or further if a course sits later. */
+export function visibleSlots(slots: Slot[], courses: PlannedCourse[]): Slot[] {
+  let seen = 0, last = 0;
+  slots.forEach((s, i) => { if (!s.optional && seen < REGULAR_TERMS) { seen++; last = i; } });
+  const lastCourse = courses.reduce((m, c) => Math.max(m, c.term), 0);
+  return slots.slice(0, Math.max(last, lastCourse) + 1);
+}
+
+/** What the server stores: the plan minus the school (the account already has one). */
+export const toData = (p: Plan): PlanData => ({
+  entry: p.entry, programs: p.programs, showSummers: p.showSummers,
+  courses: p.courses.map((c) => ({ code: c.code, title: c.title, credits: c.credits, term: c.term, status: c.status, source: c.source, ...(c.placeholder ? { placeholder: true } : {}) })),
+});
+const fromData = (school: string, d: PlanData): Plan => ({ school, entry: d.entry, programs: d.programs, showSummers: d.showSummers, courses: d.courses });
+const hasContent = (p: Plan | null) => !!p && (p.courses.length > 0 || p.programs.length > 0);
+
+function readLocal(school: string): Plan | null {
+  try {
+    const raw = localStorage.getItem(`${KEY}.${school}`);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as Plan & { startYear?: number };
+    // plans saved before flexible terms had only a start year (always fall)
+    return { ...fresh(school), ...p, entry: p.entry ?? { year: p.startYear ?? new Date().getFullYear(), season: "fall" } };
+  } catch { return null; }
+}
+
+export type SyncStatus = "local" | "loading" | "saved" | "saving" | "error" | "conflict";
+
+export function usePlan(school: string | undefined, edition?: number | null) {
+  const me = useMe();
+  const user = me.data ?? null;
+  const signedIn = !!user;
+  const [plan, setPlan] = useState<Plan | null>(null);
+
+  // ---- signed-out (or still finding out): the plan lives in this browser
+  useEffect(() => {
+    if (!school || signedIn) return;
+    setPlan(readLocal(school) ?? fresh(school));
+  }, [school, signedIn]);
+  useEffect(() => { if (plan && !signedIn && !me.isLoading) localStorage.setItem(`${KEY}.${plan.school}`, JSON.stringify(plan)); }, [plan, signedIn, me.isLoading]);
+
+  // ---- signed in: the plan lives in the account; edits autosave
+  const plans = useQuery({ queryKey: ["plans", user?.id], queryFn: api.plans, enabled: signedIn, staleTime: 30_000 });
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [status, setStatus_] = useState<SyncStatus>("local");
+  const [importOffer, setImportOffer] = useState<Plan | null>(null);
+  const version = useRef(0);
+  const creating = useRef(false);                    // guards the one-time first-plan creation
+  const synced = useRef<Plan | null>(null);          // the last plan object known to match the server
+  const activeKey = school ? `pathfinder.activePlan.${school}` : "";
+  const refetchPlans = plans.refetch;                // stable; the query result object itself changes every render
+
+  const adopt = useCallback((id: string, ver: number, p: Plan) => {
+    setActiveId(id); version.current = ver; synced.current = p; setPlan(p); setStatus_("saved");
+    if (activeKey) localStorage.setItem(activeKey, id);
+  }, [activeKey]);
+
+  const load = useCallback(async (id: string) => {
+    setStatus_("loading");
+    const f = await api.plan(id);
+    adopt(f.id, f.version, fromData(school!, f.data));
+  }, [adopt, school]);
+
+  useEffect(() => {
+    if (!signedIn) { setActiveId(null); setImportOffer(null); setStatus_("local"); synced.current = null; return; }
+    if (!school || !plans.data || activeId || importOffer) return;
+    const list = plans.data;
+    if (list.length) {
+      const want = localStorage.getItem(activeKey);
+      load((list.find((p) => p.id === want) ?? list[0]).id).catch(() => setStatus_("error"));
+      return;
+    }
+    const local = readLocal(school);
+    if (hasContent(local)) { setImportOffer(local); setPlan(local); setStatus_("loading"); return; }   // wait for the student's choice
+    if (creating.current) return;
+    creating.current = true;
+    const p = fresh(school);
+    api.createPlan("My plan", toData(p), edition ?? null).then((f) => { adopt(f.id, f.version, p); refetchPlans(); }).catch(() => setStatus_("error")).finally(() => { creating.current = false; });
+  }, [signedIn, school, plans.data, activeId, importOffer, activeKey, load, adopt, edition, refetchPlans]);
+
+  // debounced autosave; skipped while the plan is exactly what the server has
+  useEffect(() => {
+    if (!signedIn || !activeId || !plan || plan === synced.current || status === "conflict") return;
+    setStatus_("saving");
+    const t = setTimeout(async () => {
+      try {
+        const f = await api.savePlan(activeId, version.current, { data: toData(plan) });
+        version.current = f.version; synced.current = plan; setStatus_("saved");
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 409) setStatus_("conflict"); else setStatus_("error");
+      }
+    }, 800);
+    return () => clearTimeout(t);
+  }, [plan, signedIn, activeId, status]);
+
+  const update = useCallback((fn: (p: Plan) => Plan) => setPlan((p) => (p ? fn(p) : p)), []);
+  const actions = useMemo(() => ({
+    addCourse: (c: PlannedCourse) => update((p) => p.courses.some((x) => x.code === c.code) ? p : { ...p, courses: [...p.courses, c] }),
+    removeCourse: (code: string) => update((p) => ({ ...p, courses: p.courses.filter((c) => c.code !== code) })),
+    moveCourse: (code: string, term: number) => update((p) => ({
+      ...p, courses: p.courses.map((c) => c.code !== code ? c : { ...c, term, status: term < 0 ? "completed" : c.status === "completed" ? "planned" : c.status, source: term < 0 ? (c.source === "resident" ? "by_exam" : c.source) : "resident" }),
+    })),
+    setStatus: (code: string, status: PlannedCourse["status"]) => update((p) => ({ ...p, courses: p.courses.map((c) => c.code === code ? { ...c, status } : c) })),
+    toggleProgram: (slug: string) => update((p) => ({ ...p, programs: p.programs.includes(slug) ? p.programs.filter((s) => s !== slug) : [...p.programs, slug] })),
+    setEntry: (entry: Entry) => update((p) => ({ ...p, entry })),
+    setShowSummers: (showSummers: boolean) => update((p) => ({ ...p, showSummers })),
+    replaceCourses: (courses: PlannedCourse[]) => update((p) => ({ ...p, courses })),
+    reset: () => update((p) => ({ ...fresh(p.school), entry: p.entry })),
+  }), [update]);
+
+  const refresh = () => refetchPlans();
+  const cloud = {
+    signedIn, user, status, plans: (plans.data ?? []) as PlanMeta[], activeId, version: () => version.current,
+    importOffer,
+    /** Save the browser's plan to the account as the first plan. */
+    importLocal: async () => {
+      if (!importOffer) return;
+      const f = await api.createPlan("My plan", toData(importOffer), edition ?? null);
+      adopt(f.id, f.version, importOffer); setImportOffer(null); refresh();
+    },
+    skipImport: async () => {
+      if (!school) return;
+      const p = fresh(school);
+      const f = await api.createPlan("My plan", toData(p), edition ?? null);
+      adopt(f.id, f.version, p); setImportOffer(null); refresh();
+    },
+    switchTo: async (id: string) => { if (id !== activeId) await load(id); },
+    create: async (name: string) => {
+      if (!school) return;
+      const p = { ...fresh(school), entry: plan?.entry ?? fresh(school).entry };
+      const f = await api.createPlan(name, toData(p), edition ?? null);
+      adopt(f.id, f.version, p); refresh();
+    },
+    rename: async (name: string) => {
+      if (!activeId) return;
+      const f = await api.savePlan(activeId, version.current, { name }); version.current = f.version; refresh();
+    },
+    remove: async () => {
+      if (!activeId) return;
+      await api.deletePlan(activeId);
+      const rest = (await api.plans()).filter((p) => p.id !== activeId);
+      refresh();
+      if (rest.length) await load(rest[0].id);
+      else {
+        const p = fresh(school!); const f = await api.createPlan("My plan", toData(p), edition ?? null); adopt(f.id, f.version, p); refresh();
+      }
+    },
+    restore: async (v: number) => {
+      if (!activeId) return;
+      const f = await api.restorePlan(activeId, version.current, v);
+      adopt(f.id, f.version, fromData(school!, f.data)); refresh();
+    },
+    /** After a conflict: take the server's copy. */
+    useServerCopy: async () => { if (activeId) await load(activeId); },
+    /** After a conflict: keep this tab's copy and save it over the server's. */
+    keepMine: async () => {
+      if (!activeId || !plan) return;
+      const cur = await api.plan(activeId);
+      version.current = cur.version; synced.current = null; setStatus_("saving"); setPlan({ ...plan });
+    },
+  };
+  return { plan, ...actions, cloud };
+}

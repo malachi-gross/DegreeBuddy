@@ -1,0 +1,215 @@
+"""Parsing for the CourseLeaf catalog platform (used by many universities).
+
+Everything here is platform-level: it knows CourseLeaf's HTML, not any
+university's rules. Schools plug in via their adapter, which decides what
+the extra `detail-*` fields mean.
+"""
+from __future__ import annotations
+import re
+from bs4 import BeautifulSoup, Tag
+
+_WS = re.compile(r"\s+")
+
+
+def clean(s: str) -> str:
+    return _WS.sub(" ", s.replace("\xa0", " ")).strip()
+
+
+def expand_codes(code: str) -> list[str]:
+    """Expand CourseLeaf cross-list notation: 'AMST/ENGL/POLI 248/WGST 249' -> 4 codes."""
+    out, pending = [], []
+    for tok in (t.strip() for t in code.split("/")):
+        m = re.fullmatch(r"([A-Z]{2,5})(?:\s+(\d{2,3}[A-Z]{0,2}))?", tok)
+        if not m:
+            return [code]  # unrecognised shape: leave untouched, never guess
+        if m.group(2):
+            out += [f"{sj} {m.group(2)}" for sj in pending + [m.group(1)]]
+            pending = []
+        else:
+            pending.append(m.group(1))
+    return out if out and not pending else [code]
+
+
+def parse_credits(text: str) -> tuple[float, float]:
+    nums = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", text)]
+    if not nums:
+        return (0.0, 0.0)
+    return (min(nums), max(nums))
+
+
+def _field(block: Tag, name: str) -> Tag | None:
+    return block.select_one(f"span.detail-{name}")
+
+
+def _field_text(block: Tag, name: str) -> str | None:
+    el = _field(block, name)
+    if el is None:
+        return None
+    label = el.select_one("span.label")
+    full = clean(el.get_text(" "))
+    if label:
+        full = full.replace(clean(label.get_text(" ")), "", 1).strip()
+    return full or None
+
+
+def _linked_codes(el: Tag | None) -> list[str]:
+    """Course links carry the full code in `title`, even when the visible text is a bare number."""
+    if el is None:
+        return []
+    out = []
+    for a in el.select("a.bubblelink"):
+        t = clean(a.get("title", ""))
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+def parse_courseblocks(html: str) -> list[dict]:
+    soup = BeautifulSoup(html, "lxml")
+    out = []
+    for b in soup.select("div.courseblock"):
+        code_el, title_el, hours_el = _field(b, "code"), _field(b, "title"), _field(b, "hours")
+        if not code_el:
+            continue
+        desc = b.select_one("p.courseblockextra")
+        req_el = _field(b, "requisites")
+        known = {"code", "title", "hours", "requisites", "grading_status", "repeat_rules", "same_as", "rules___requirements"}
+        extras = {}
+        for span in b.select("span.text"):
+            for c in span.get("class", []):
+                if c.startswith("detail-"):
+                    n = c[len("detail-"):]
+                    if n not in known and n != "idea_code":
+                        extras[n] = _field_text(b, n) or ""
+        out.append({
+            "code": clean(code_el.get_text()).rstrip("."),
+            "title": clean(title_el.get_text()).rstrip(".") if title_el else "",
+            "hours": clean(hours_el.get_text()) if hours_el else "",
+            "description": clean(desc.get_text(" ")) if desc else "",
+            "requisites_text": _field_text(b, "requisites") or "",
+            "requisites_codes": _linked_codes(req_el),
+            "grading": _field_text(b, "grading_status"),
+            "repeat_rules": _field_text(b, "repeat_rules"),
+            "same_as": _linked_codes(_field(b, "same_as")) or ([_field_text(b, "same_as")] if _field_text(b, "same_as") else []),
+            "extras": extras,
+        })
+    return out
+
+
+def parse_courselist(html: str) -> dict:
+    """Requirement table (table.sc_courselist) + footnotes + sample plan grid."""
+    soup = BeautifulSoup(html, "lxml")
+    name_el = soup.select_one("h1.page-title") or soup.find("h1")
+    rows = []
+    table = soup.select_one("table.sc_courselist")
+    if table:
+        for tr in table.select("tbody tr"):
+            cls = tr.get("class", [])
+            tds = tr.find_all("td")
+            if "areaheader" in cls:
+                rows.append({"kind": "header", "text": clean(tr.get_text(" "))})
+                continue
+            code_td = tr.select_one("td.codecol")
+            link = code_td.select_one("a.bubblelink") if code_td else None
+            sups = [clean(s.get_text()) for s in tr.select("sup")]
+            hours = clean(tds[-1].get_text()) if tds and "hourscol" in (tds[-1].get("class") or []) else None
+            title_td = tds[1] if len(tds) > 1 else None
+            if link:
+                title = clean(title_td.get_text(" ")) if title_td else ""
+                for s in sups:
+                    title = re.sub(rf"\s*{re.escape(s)}\s*$", "", title)
+                rows.append({"kind": "or_course" if "orclass" in cls else "course", "code": clean(link.get("title", link.get_text())), "codes": expand_codes(clean(link.get("title", link.get_text()))), "title": title, "credits": hours, "footnotes": [x for x in sups if x]})
+            else:
+                text = clean(tr.get_text(" "))
+                if text:
+                    rows.append({"kind": "comment", "text": text, "credits": hours})
+    notes = [clean(li.get_text(" ")) for li in soup.select("div.sc_footnotes li, ol.sc_footnotes li, div#footnotes li")]
+    plan = []
+    grid = soup.select_one("table.sc_plangrid")
+    if grid:
+        cur = None
+        for tr in grid.select("tr"):
+            cls = tr.get("class", [])
+            if "plangridyear" in cls or "plangridterm" in cls:
+                cur = {"term": clean(tr.get_text(" ")), "items": []}
+                plan.append(cur)
+            elif cur is not None:
+                cells = [clean(td.get_text(" ")) for td in tr.find_all("td")]
+                if any(cells):
+                    cur["items"].append(cells)
+    intro = soup.select_one("#requirementstextcontainer")
+    intro_text = ""
+    if intro:
+        first = intro.find(["p", "ul"])
+        intro_text = clean(intro.get_text(" "))[:1500]
+    return {"name": clean(name_el.get_text()) if name_el else "", "rows": rows, "footnotes": notes, "sample_plan": plan, "intro_text": intro_text}
+
+
+def _table_rows(table: Tag) -> list[dict]:
+    rows = []
+    for tr in table.select("tbody tr"):
+        cls = tr.get("class", [])
+        tds = tr.find_all("td")
+        if "areaheader" in cls:
+            rows.append({"kind": "header", "text": clean(tr.get_text(" "))})
+            continue
+        code_td = tr.select_one("td.codecol")
+        link = code_td.select_one("a.bubblelink") if code_td else None
+        sups = [clean(x.get_text()) for x in tr.select("sup")]
+        hours = clean(tds[-1].get_text()) if tds and "hourscol" in (tds[-1].get("class") or []) else None
+        if link:
+            title_td = tds[1] if len(tds) > 1 else None
+            title = clean(title_td.get_text(" ")) if title_td else ""
+            for sp in sups:
+                title = re.sub(rf"\s*{re.escape(sp)}\s*$", "", title)
+            full = clean(link.get("title", link.get_text()))
+            rows.append({"kind": "or_course" if "orclass" in cls else "course", "codes": expand_codes(full), "title": title, "credits": hours or None, "footnotes": [x for x in sups if x]})
+        else:
+            text = clean(tr.get_text(" "))
+            if text:
+                rows.append({"kind": "comment", "text": text, "credits": hours or None})
+    return rows
+
+
+def parse_requirement_blocks(html: str, container: str = "#requirementstextcontainer") -> list[dict]:
+    """Ordered blocks from the requirements tab: heading / text / table / footnotes.
+
+    Nothing is interpreted here. Order and nesting are preserved so a downstream
+    parser (LLM or rules) sees the page the way a student would read it.
+    """
+    soup = BeautifulSoup(html, "lxml")
+    root = soup.select_one(container) or soup.select_one("#textcontainer")
+    blocks: list[dict] = []
+    if root is None:
+        return blocks
+
+    def walk(el: Tag):
+        for ch in el.children:
+            if not isinstance(ch, Tag):
+                continue
+            cls = ch.get("class", [])
+            if ch.name in ("h1", "h2", "h3", "h4", "h5"):
+                blocks.append({"kind": "heading", "level": int(ch.name[1]), "text": clean(ch.get_text(" "))})
+            elif ch.name == "table" and "sc_courselist" in cls:
+                blocks.append({"kind": "table", "rows": _table_rows(ch)})
+            elif "sc_footnotes" in cls:
+                if ch.name == "dl":
+                    items = [clean(x.get_text(" ")) for x in ch.find_all(["dt", "dd"])]
+                else:
+                    items = [clean(tr.get_text(" ")) for tr in ch.find_all("tr")]
+                items = [i for i in items if i]
+                if items:
+                    blocks.append({"kind": "footnotes", "items": items})
+            elif "sc_plangrid" in cls:
+                continue  # sample plan handled separately
+            elif ch.name in ("p", "ul", "ol"):
+                t = clean(ch.get_text(" "))
+                if t:
+                    blocks.append({"kind": "text", "text": t})
+            elif ch.name == "table":
+                continue
+            else:
+                walk(ch)
+
+    walk(root)
+    return blocks

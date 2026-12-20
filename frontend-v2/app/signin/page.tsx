@@ -1,0 +1,45 @@
+"use client";
+import { useState } from "react";
+import { useSchool } from "@/app/providers";
+import { api, ApiError } from "@/lib/api";
+import { Card } from "@/components/ui";
+
+export default function SignIn() {
+  const { school } = useSchool();
+  const [email, setEmail] = useState("");
+  const [state, setState] = useState<{ kind: "idle" | "sending" | "sent" | "error"; msg?: string }>({ kind: "idle" });
+  const domain = school?.email_domains?.[0];
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setState({ kind: "sending" });
+    try { const r = await api.requestLink(email.trim()); setState({ kind: "sent", msg: `This link works for ${r.minutes} minutes and only once.` }); }
+    catch (err) { setState({ kind: "error", msg: err instanceof ApiError ? err.message : "Could not reach the server. Try again." }); }
+  }
+
+  return (
+    <main className="mx-auto max-w-md pt-8">
+      <Card>
+        <h1 className="text-2xl font-bold">Sign in</h1>
+        {state.kind === "sent" ? (
+          <div role="status" className="mt-3 space-y-2">
+            <p className="font-semibold">Check your email.</p>
+            <p className="text-ink-2">If <span className="font-medium text-ink">{email.trim()}</span> is a school address we support, a sign-in link is on its way. {state.msg}</p>
+            <button onClick={() => setState({ kind: "idle" })} className="text-sm font-semibold underline">Use a different address</button>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="mt-3 space-y-3">
+            <p className="text-ink-2">Use your school email{domain ? ` (@${domain})` : ""}. We email you a one-time link, so there is no password.</p>
+            <label className="block text-sm font-semibold">School email
+              <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={domain ? `you@${domain}` : "you@school.edu"}
+                className="mt-1 w-full rounded-2xl bg-canvas px-4 py-3 text-base font-normal" />
+            </label>
+            {state.kind === "error" && <p role="alert" className="text-sm text-warn-ink">{state.msg}</p>}
+            <button disabled={state.kind === "sending"} className="rounded-full bg-ink px-5 py-2.5 font-semibold text-white disabled:opacity-50">{state.kind === "sending" ? "Sending…" : "Email me a link"}</button>
+            <p className="text-xs text-ink-2">Signing in is optional. Without it your plan stays in this browser.</p>
+          </form>
+        )}
+      </Card>
+    </main>
+  );
+}

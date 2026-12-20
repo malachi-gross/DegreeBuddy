@@ -1,0 +1,96 @@
+import pytest
+pytest.importorskip("ortools")
+from pathfinder.core.rules import Requisites, ProgramRequirements
+from pathfinder.engine import CatalogView, EngineConfig, Enrollment, StudentProfile, StudentRecord, Status, audit_program, validate_plan
+from pathfinder.engine.catalog import CourseInfo, ProgramInfo
+from pathfinder.planner import PlanOptions, generate_plan
+
+
+def course(code, cr=3.0, title=None, attrs=None):
+    s, n = code.split()
+    return CourseInfo(code, s, n, title=title or code, credits_min=cr, credits_max=cr, attributes=attrs or {})
+
+
+def cat_of(codes, reqs, programs, degree_credits=None):
+    return CatalogView({c: course(c) for c in codes}, {k: Requisites.model_validate(v) for k, v in reqs.items()},
+                       {k: ProgramInfo(k, k, "major", ProgramRequirements.model_validate(v)) for k, v in programs.items()},
+                       cfg=EngineConfig(degree_credits=degree_credits))
+
+
+def C(code, **kw): return {"type": "course", "code": code, **kw}
+def sel(inc, **kw): return {"type": "select", "pool": {"include": inc}, **kw}
+def sec(name, root, **kw): return {"name": name, "root": root, **kw}
+def student(*enr, cohort="2026-fall"): return StudentRecord([Enrollment(*e) for e in enr], StudentProfile(cohort=cohort))
+
+
+CODES = ["AAA 100", "AAA 200", "AAA 300", "AAA 400", "BBB 100", "BBB 200", "CCC 100"]
+REQS = {"AAA 200": {"root": C("AAA 100")}, "AAA 300": {"root": C("AAA 200")}, "AAA 400": {"root": C("AAA 300")}}
+PROG = {"p": {"sections": [sec("Core", {"type": "all_of", "children": [C("AAA 100"), C("AAA 400")]})]}}
+
+
+def term_of(res, code): return next(i.term for i in res.items if i.code == code)
+
+
+def test_prerequisite_chain_forces_distinct_ordered_terms():
+    res = generate_plan(cat_of(CODES, REQS, PROG), student(), ["p"])
+    assert res.status in ("ok", "verified_with_gaps"), res.message
+    t = [term_of(res, c) for c in ("AAA 100", "AAA 200", "AAA 300", "AAA 400")]
+    assert t == sorted(t) and len(set(t)) == 4                # strictly increasing: each needs the previous one first
+
+
+def test_respects_completed_courses_and_picks_cheapest_route():
+    res = generate_plan(cat_of(CODES, REQS, PROG), student(("AAA 100", 0, "completed", "A"), ("AAA 200", 1, "completed", "A")), ["p"])
+    assert {i.code for i in res.items} == {"AAA 300", "AAA 400"}
+
+
+def test_any_of_picks_one_option_and_select_counts():
+    prog = {"p": {"sections": [sec("Pick", {"type": "any_of", "children": [C("BBB 100"), C("CCC 100")]}), sec("Many", sel([{"subjects": ["AAA"]}], min_courses=2))]}}
+    res = generate_plan(cat_of(CODES, REQS, prog), student(), ["p"])
+    codes = [i.code for i in res.items]
+    assert sum(c in ("BBB 100", "CCC 100") for c in codes) == 1       # exactly one option, not both
+    assert sum(c.startswith("AAA") for c in codes) >= 2
+    assert res.status in ("ok", "verified_with_gaps")
+
+
+def test_credit_limit_and_free_electives_fill_to_degree_total():
+    cat = cat_of(CODES, REQS, PROG, degree_credits=30)
+    res = generate_plan(cat, student(), ["p"], PlanOptions(load="balanced"))
+    total = sum(i.credits for i in res.items)
+    assert total >= 30 and any(i.kind == "free_elective" for i in res.items)
+    for t in {i.term for i in res.items}:
+        assert sum(i.credits for i in res.items if i.term == t) <= 18
+
+
+def test_spring_start_and_summers():
+    res = generate_plan(cat_of(CODES, REQS, PROG, degree_credits=36), student(cohort="2026-spring"), ["p"], PlanOptions(summers="use"))
+    assert res.status in ("ok", "verified_with_gaps")
+    assert min(i.term for i in res.items) == 0                 # a degree total means a real first term in the entry term (spring)
+    no = generate_plan(cat_of(CODES, REQS, PROG), student(cohort="2026-spring"), ["p"], PlanOptions(summers="no", regular_terms=4))
+    assert no.status in ("ok", "verified_with_gaps")
+    # a 4-course chain cannot fit in 3 regular terms without summers
+    tight = generate_plan(cat_of(CODES, REQS, PROG), student(), ["p"], PlanOptions(summers="no", regular_terms=3))
+    assert tight.status == "infeasible"
+    ok = generate_plan(cat_of(CODES, REQS, PROG), student(), ["p"], PlanOptions(summers="use", regular_terms=3))
+    assert ok.status in ("ok", "verified_with_gaps")           # summers make it fit
+
+
+def test_strict_sections_do_not_share_courses():
+    prog = {"p": {"sections": [sec("One", sel([{"subjects": ["AAA"]}], min_courses=1), double_count="forbidden"),
+                               sec("Two", sel([{"subjects": ["AAA"]}], min_courses=1), double_count="forbidden")]}}
+    res = generate_plan(cat_of(CODES, REQS, prog), student(), ["p"])
+    assert sum(i.code.startswith("AAA") for i in res.items) == 2
+
+
+def test_missing_program_rules_and_bad_cohort():
+    cat = cat_of(CODES, REQS, PROG)
+    r = generate_plan(cat, student(), ["nope"])
+    assert any("nope" in a for a in r.assumptions)
+    assert generate_plan(cat, StudentRecord([], StudentProfile()), ["p"]).status == "error"
+
+
+def test_verified_by_engine_not_by_solver():
+    cat = cat_of(CODES, REQS, PROG)
+    res = generate_plan(cat, student(), ["p"])
+    rec = student(*[(i.code, i.term, "planned") for i in res.items if i.code])
+    assert audit_program(cat, rec, "p").status == Status.SATISFIED
+    assert not [i for i in validate_plan(cat, rec) if i.severity == "error"]

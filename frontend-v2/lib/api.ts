@@ -1,0 +1,56 @@
+import type { Calendar, Me, PlanData, PlanMeta, PlanFull, PlanVersionMeta, GeneratedPlan, PlanOptions, PoolFilter, Audit, CourseDetail, CourseSummary, Issue, NodeResult, ProgramDetail, ProgramSummary, School, StudentIn } from "./types";
+
+const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  // cookies carry the session; state-changing calls also send the CSRF header the API requires
+  const unsafe = init?.method && init.method !== "GET";
+  const res = await fetch(`${BASE}${path}`, { ...init, credentials: "include", headers: { "Content-Type": "application/json", ...(unsafe ? { "X-Pathfinder-CSRF": "1" } : {}), ...init?.headers } });
+  if (!res.ok) {
+    let msg = res.statusText;
+    try { const j = await res.json(); msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch { /* keep statusText */ }
+    throw new ApiError(res.status, msg);
+  }
+  return res.json() as Promise<T>;
+}
+const send = <T,>(method: string, path: string, body?: unknown) => call<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+const post = <T,>(path: string, body: unknown) => call<T>(path, { method: "POST", body: JSON.stringify(body) });
+
+export const api = {
+  schools: () => call<School[]>("/schools"),
+  courses: (ed: number, q: string, limit = 25, offset = 0) =>
+    call<{ total: number; items: CourseSummary[] }>(`/editions/${ed}/courses?${new URLSearchParams({ q, limit: String(limit), offset: String(offset) })}`),
+  course: (ed: number, code: string) => call<CourseDetail>(`/editions/${ed}/courses/${encodeURIComponent(code)}`),
+  programs: (ed: number) => call<ProgramSummary[]>(`/editions/${ed}/programs`),
+  program: (ed: number, slug: string) => call<ProgramDetail>(`/editions/${ed}/programs/${encodeURIComponent(slug)}`),
+  audit: (ed: number, student: StudentIn, programs: string[]) =>
+    post<{ audits: Audit[] }>(`/editions/${ed}/audit`, { student, programs }),
+  validate: (ed: number, student: StudentIn) =>
+    post<{ ok: boolean; issues: Issue[] }>(`/editions/${ed}/plan/validate`, { student }),
+  pool: (ed: number, include: PoolFilter[], exclude: PoolFilter[], q: string, hide: string[]) =>
+    post<{ items: { code: string; title: string; credits: [number, number] }[]; truncated: boolean; unmatchable: string[] }>(`/editions/${ed}/pool/courses`, { include, exclude, q: q || null, hide_codes: hide, limit: 40 }),
+  calendar: (ed: number, cohort: string) => call<Calendar>(`/editions/${ed}/calendar?${new URLSearchParams({ cohort, count: "41" })}`),
+  generate: (ed: number, student: StudentIn, programs: string[], options: PlanOptions) =>
+    post<GeneratedPlan>(`/editions/${ed}/plan/generate`, { student, programs, options: { ...options, time_limit_s: 20 } }),
+  checkRequisites: (ed: number, student: StudentIn, code: string, term: number) =>
+    post<NodeResult>(`/editions/${ed}/requisites/check`, { student, code, term }),
+
+  // accounts and saved plans
+  session: () => call<{ user: Me | null }>("/auth/session").then((r) => r.user),
+  requestLink: (email: string) => post<{ sent: boolean; minutes: number }>("/auth/request-link", { email }),
+  verify: (token: string) => post<{ id: number; email: string }>("/auth/verify", { token }),
+  logout: () => post<unknown>("/auth/logout", {}),
+  logoutAll: () => post<unknown>("/auth/logout-all", {}),
+  deleteAccount: () => send<unknown>("DELETE", "/me"),
+  plans: () => call<PlanMeta[]>("/plans"),
+  plan: (id: string) => call<PlanFull>(`/plans/${id}`),
+  createPlan: (name: string, data: PlanData, edition_id: number | null) => post<PlanFull>("/plans", { name, data, edition_id }),
+  savePlan: (id: string, base_version: number, patch: { name?: string; data?: PlanData }) => send<PlanFull>("PUT", `/plans/${id}`, { base_version, ...patch }),
+  deletePlan: (id: string) => send<unknown>("DELETE", `/plans/${id}`),
+  planVersions: (id: string) => call<PlanVersionMeta[]>(`/plans/${id}/versions`),
+  restorePlan: (id: string, base_version: number, version: number) => post<PlanFull>(`/plans/${id}/restore`, { base_version, version }),
+};

@@ -1,0 +1,88 @@
+"use client";
+import { useMutation } from "@tanstack/react-query";
+import { Sparkles, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
+import { toStudent, type Plan } from "@/lib/plan";
+import type { GeneratedPlan, PlanOptions } from "@/lib/types";
+
+const DEFAULTS: PlanOptions = { regular_terms: 8, summers: "avoid", load: "balanced", lock_planned: true };
+
+function Choice<T extends string>({ name, value, onChange, options }: { name: string; value: T; onChange: (v: T) => void; options: { v: T; label: string; hint: string }[] }) {
+  return (
+    <fieldset className="space-y-1.5">
+      <legend className="mb-1 text-sm font-semibold">{name}</legend>
+      {options.map((o) => (
+        <label key={o.v} className={`flex cursor-pointer items-start gap-2.5 rounded-2xl px-3.5 py-2.5 ${value === o.v ? "bg-prog-1" : "bg-canvas hover:bg-canvas/70"}`}>
+          <input type="radio" name={name} checked={value === o.v} onChange={() => onChange(o.v)} className="mt-1" />
+          <span><span className="font-semibold">{o.label}</span><span className="block text-xs text-ink-2">{o.hint}</span></span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+export default function AutoPlan({ edition, plan, programs, names, onPreview, onClose }: {
+  edition: number; plan: Plan; programs: string[]; names: Record<string, string>; onPreview: (r: GeneratedPlan, o: PlanOptions) => void; onClose: () => void;
+}) {
+  const [opt, setOpt] = useState<PlanOptions>(DEFAULTS);
+  useEffect(() => { const h = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [onClose]);
+  const run = useMutation({ mutationFn: () => api.generate(edition, toStudent(plan), programs, opt) });
+  const r = run.data;
+  const usable = r && (r.status === "ok" || r.status === "verified_with_gaps");
+  const flagged = r?.items.filter((i) => i.flags.length).length ?? 0;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 pt-[6vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label="Auto-plan" className="w-full max-w-xl space-y-4 rounded-[26px] bg-white p-5 shadow-2xl">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-xl font-semibold"><Sparkles size={18} aria-hidden />Auto-plan</h2>
+            <p className="text-sm text-ink-2">Plans the courses still needed for {programs.map((p) => names[p] ?? p).join(", ")}. Your finished and placed courses stay where they are.</p>
+          </div>
+          <button onClick={onClose} aria-label="Close" className="rounded-full p-1.5 hover:bg-canvas"><X size={18} /></button>
+        </div>
+
+        {!r && (
+          <>
+            <label className="flex items-center justify-between rounded-2xl bg-canvas px-3.5 py-2.5 text-sm font-semibold">Finish within
+              <select value={opt.regular_terms} onChange={(e) => setOpt({ ...opt, regular_terms: Number(e.target.value) })} className="rounded-full bg-white px-3 py-1">
+                {[4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n} regular terms{n === 8 ? " (four years)" : ""}</option>)}
+              </select>
+            </label>
+            <Choice name="Summers" value={opt.summers} onChange={(v) => setOpt({ ...opt, summers: v })} options={[
+              { v: "no", label: "Don’t plan summers", hint: "Only fall and spring." },
+              { v: "avoid", label: "Only if needed", hint: "Use a summer only when it saves a regular term." },
+              { v: "use", label: "Use summers", hint: "Spread courses over summers too." }]} />
+            <Choice name="Course load" value={opt.load} onChange={(v) => setOpt({ ...opt, load: v })} options={[
+              { v: "balanced", label: "Balanced", hint: "Even loads across the terms you have." },
+              { v: "light", label: "Lighter", hint: "No more than 15 credits in a regular term." },
+              { v: "fast", label: "Fastest", hint: "Fewest terms, heavier loads up front." }]} />
+            <label className="flex items-center gap-2.5 text-sm"><input type="checkbox" checked={opt.lock_planned} onChange={(e) => setOpt({ ...opt, lock_planned: e.target.checked })} />Keep the courses I have already placed in future terms</label>
+            {run.error && <p role="alert" className="rounded-2xl bg-[#fbe0db] px-3.5 py-2.5 text-sm text-warn-ink">{(run.error as Error).message}</p>}
+            <button onClick={() => run.mutate()} disabled={run.isPending} className="w-full rounded-full bg-ink py-3 font-semibold text-white disabled:opacity-60">{run.isPending ? "Planning… this can take up to 20 seconds" : "Generate plan"}</button>
+          </>
+        )}
+
+        {r && (
+          <div className="space-y-3">
+            <p role={usable ? "status" : "alert"} className={`rounded-2xl px-3.5 py-3 text-sm ${usable ? "bg-gen" : "bg-[#fbe0db] text-warn-ink"}`}>
+              <strong>{usable ? "Plan ready." : r.status === "infeasible" ? "No plan fits." : "Plan not trusted."}</strong> {r.message}
+            </p>
+            {usable && <p className="text-sm">{r.items.filter((i) => i.kind === "course").length} courses and {r.items.filter((i) => i.kind === "free_elective").length} free-elective slots over {r.terms_used} regular terms.</p>}
+            {flagged > 0 && <p className="rounded-2xl bg-prog-3/60 px-3.5 py-2.5 text-sm">{flagged} course{flagged > 1 ? "s" : ""} could not have {flagged > 1 ? "their" : "its"} prerequisites fully checked yet. Look for the notes on those cards.</p>}
+            {r.assumptions.length > 0 && (
+              <details className="text-sm"><summary className="cursor-pointer font-semibold">What this plan assumes ({r.assumptions.length})</summary>
+                <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs text-ink-2">{r.assumptions.map((a, i) => <li key={i}>{a}</li>)}</ul></details>
+            )}
+            <p className="text-xs text-ink-2">The catalog does not say which terms a course is offered, so check the schedule of classes before you register.</p>
+            <div className="flex gap-2">
+              {usable && <button onClick={() => onPreview(r, opt)} className="flex-1 rounded-full bg-ink py-3 font-semibold text-white">Preview on the board</button>}
+              <button onClick={() => run.reset()} className="flex-1 rounded-full bg-canvas py-3 font-semibold">Change options</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

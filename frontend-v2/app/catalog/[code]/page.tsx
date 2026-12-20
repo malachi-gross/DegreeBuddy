@@ -1,0 +1,47 @@
+"use client";
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { use } from "react";
+import { useSchool } from "../../providers";
+import Requisites from "@/components/Requisites";
+import { Card } from "@/components/ui";
+import { api } from "@/lib/api";
+
+export default function CoursePage({ params }: { params: Promise<{ code: string }> }) {
+  const { code } = use(params);
+  const { edition } = useSchool();
+  const decoded = decodeURIComponent(code);
+  const q = useQuery({ queryKey: ["course", edition, decoded], queryFn: () => api.course(edition!, decoded), enabled: edition != null, retry: false });
+  if (q.error) return <main className="mx-auto max-w-3xl"><Card><p>Course not found.</p><Link href="/catalog" className="font-semibold underline">Back to the catalog</Link></Card></main>;
+  const c = q.data;
+  if (!c) return <p className="px-3 py-10 text-ink-2">Loading…</p>;
+  const root = c.requisites?.rules.root;
+  return (
+    <main className="mx-auto max-w-3xl space-y-4">
+      <Link href="/catalog" className="text-sm font-semibold text-ink-3 hover:underline">← Catalog</Link>
+      <Card>
+        <h1 className="text-3xl font-bold tracking-tight">{c.code}</h1>
+        <p className="mt-1 text-xl text-ink-3">{c.title}</p>
+        <p className="mt-2 text-sm text-ink-2">{c.credits[0] === c.credits[1] ? c.credits[0] : `${c.credits[0]}–${c.credits[1]}`} credits{c.grading ? ` · ${c.grading}` : ""}</p>
+        {c.aliases.length > 0 && <p className="mt-1 text-sm text-ink-2">Also listed as {c.aliases.map((a) => a.code).join(", ")}</p>}
+        <p className="mt-4 leading-relaxed">{c.description}</p>
+        {Object.entries(c.attributes).some(([, v]) => v.length) && (
+          <div className="mt-4 flex flex-wrap gap-2">{Object.values(c.attributes).flat().map((t) => <span key={t} className="rounded-full bg-gen px-3 py-1 text-xs font-semibold">{t}</span>)}</div>
+        )}
+      </Card>
+      <Card>
+        <h2 className="mb-2 text-lg font-semibold">Requisites</h2>
+        {c.requisites_text ? (
+          <>
+            <p className="rounded-2xl bg-canvas px-4 py-3 text-sm">{c.requisites_text}</p>
+            {root ? <div className="mt-3 text-sm"><Requisites root={root} /></div>
+              : <p className="mt-3 text-sm text-ink-2">{c.requisites ? "This requisite text could not be read automatically; use the catalog wording above." : "Not yet machine-read, so the planner cannot check this course automatically."}</p>}
+            {c.requisites && c.requisites.status !== "approved" && <p className="mt-2 text-xs text-ink-2">Machine-read, not yet reviewed by a person ({c.requisites.confidence} confidence).</p>}
+          </>
+        ) : <p className="text-sm text-ink-2">No requisites listed.</p>}
+      </Card>
+      {c.repeat_rules && <Card><h2 className="mb-1 text-lg font-semibold">Repeat rules</h2><p className="text-sm">{c.repeat_rules}</p></Card>}
+      <a href={c.source_url} target="_blank" rel="noreferrer" className="text-sm text-ink-2 underline">Source: official catalog</a>
+    </main>
+  );
+}

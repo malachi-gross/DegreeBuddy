@@ -1,0 +1,68 @@
+import pytest
+from fastapi.testclient import TestClient
+from pathfinder.api.app import create_app
+from pathfinder.db.session import make_session_factory
+from pathfinder.tests.dbutil import test_engine
+from pathfinder.ingest import publish, review, rules_stage
+from pathfinder.tests.demo_school import REQ_210_V1, PROG_RULE
+from pathfinder.tests.test_pipeline import ingest, static
+
+
+@pytest.fixture()
+def client_and_ids(tmp_path):
+    engine = test_engine(f"{tmp_path}/api.db")
+    factory = make_session_factory(engine)
+    with factory() as s:
+        _, ed, _ = ingest(s)
+        rules_stage.parse_rules(s, ed, static())
+        review.evaluate_review(s, ed)
+        publish.publish_edition(s, ed.id)
+        eid = ed.id
+    return TestClient(create_app(factory)), eid
+
+
+def test_public_catalog_endpoints(client_and_ids):
+    c, eid = client_and_ids
+    assert c.get("/health").json() == {"ok": True}
+    assert c.get("/schools").json()[0]["published_edition"]["id"] == eid
+    r = c.get(f"/editions/{eid}/courses", params={"q": "structures"}).json()
+    assert r["total"] == 1 and r["items"][0]["code"] == "COMP 210"
+    d = c.get(f"/editions/{eid}/courses/comp 210").json()
+    assert d["requisites"]["rules"]["root"]["code"] == "COMP 110" and d["requisites"]["status"] == "auto"
+    assert c.get(f"/editions/{eid}/courses/NOPE 1").status_code == 404
+    p = c.get(f"/editions/{eid}/programs/cs-major").json()
+    assert p["rules"]["rules"]["sections"][0]["name"] == "Core"
+
+
+def test_unpublished_editions_are_not_served(tmp_path):
+    engine = test_engine(f"{tmp_path}/d.db")
+    factory = make_session_factory(engine)
+    with factory() as s:
+        _, ed, _ = ingest(s); eid = ed.id           # draft only
+    assert TestClient(create_app(factory)).get(f"/editions/{eid}/courses").status_code == 404
+
+
+def test_admin_routes_locked_by_default_and_with_wrong_token(client_and_ids, monkeypatch):
+    c, eid = client_and_ids
+    monkeypatch.delenv("PATHFINDER_ADMIN_TOKEN", raising=False)
+    assert c.get(f"/admin/editions/{eid}/review", headers={"X-Admin-Token": "anything"}).status_code == 403
+    monkeypatch.setenv("PATHFINDER_ADMIN_TOKEN", "s3cret")
+    assert c.get(f"/admin/editions/{eid}/review").status_code == 403
+    assert c.get(f"/admin/editions/{eid}/review", headers={"X-Admin-Token": "wrong"}).status_code == 403
+    assert c.get(f"/admin/editions/{eid}/review", headers={"X-Admin-Token": "s3cret"}).status_code == 200
+
+
+def test_draft_switch_is_off_by_default_and_works_when_set(tmp_path, monkeypatch):
+    engine = test_engine(f"{tmp_path}/dev.db")
+    factory = make_session_factory(engine)
+    with factory() as s:
+        _, ed, _ = ingest(s); eid = ed.id
+    c = TestClient(create_app(factory))
+    monkeypatch.delenv("PATHFINDER_ALLOW_DRAFT", raising=False)
+    assert c.get(f"/editions/{eid}/courses").status_code == 404
+    assert c.post(f"/editions/{eid}/plan/validate", json={"student": {}}).status_code == 404
+    assert c.get("/schools").json()[0]["published_edition"] is None
+    monkeypatch.setenv("PATHFINDER_ALLOW_DRAFT", "1")
+    assert c.get(f"/editions/{eid}/courses").status_code == 200
+    assert c.post(f"/editions/{eid}/plan/validate", json={"student": {}}).status_code == 200
+    assert c.get("/schools").json()[0]["published_edition"]["status"] == "draft"

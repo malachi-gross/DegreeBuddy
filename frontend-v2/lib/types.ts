@@ -1,0 +1,92 @@
+import type { components } from "./api-schema";
+
+export type StudentIn = components["schemas"]["StudentIn"];
+export type EnrollmentIn = components["schemas"]["EnrollmentIn"];
+export type PoolFilter = components["schemas"]["Filter"];
+export interface PoolRequest { include: PoolFilter[]; exclude: PoolFilter[]; title: string }
+
+export type Status = "satisfied" | "partial" | "unsatisfied" | "unknown" | "not_applicable";
+
+export interface NodeResult {
+  type: string;
+  status: Status;
+  label: string | null;
+  text: string;
+  codes: string[];
+  basis: "completed" | "in_progress" | "planned" | null;
+  earned: number;
+  weight: number;
+  needs: Record<string, unknown>;
+  notes: string[];
+  children?: NodeResult[];
+}
+
+export interface SectionResult extends NodeResult {
+  name: string;
+  optional: boolean;
+  track: string | null;
+  alternative_of: string | null;
+  credits_stated: [number, number | null] | null;
+}
+
+export interface Audit {
+  slug: string;
+  status: Status;
+  percent: number;
+  sections: SectionResult[];
+  optional_sections: SectionResult[];
+  alternatives: Record<string, { chosen: string; tracks: Record<string, { status: Status; percent: number }> }>;
+  constraints: { kind: string; text: string; status: string; note?: string; actual?: number }[];
+  credits_counted: number;
+  credits_required: number | null;
+  gpa: number | null;
+  notes: string[];
+}
+
+export interface Issue {
+  severity: "error" | "warning" | "info";
+  kind: string;
+  term: number | null;
+  code: string | null;
+  message: string;
+  detail: Record<string, unknown>;
+}
+
+export interface Slot { ordinal: number; key: string; label: string; name: string; year: number; kind: string; optional: boolean; credit_min: number; credit_max: number }
+export interface Calendar { slots: Slot[]; terms: { name: string; optional: boolean }[]; degree_credits: number | null }
+export interface PlanItem { code: string | null; title: string; credits: number; term: number; kind: "course" | "free_elective"; flags: string[] }
+export interface GeneratedPlan {
+  status: "ok" | "verified_with_gaps" | "failed_verification" | "infeasible" | "error";
+  message: string; items: PlanItem[]; terms_used: number; audits: Audit[]; issues: Issue[]; assumptions: string[]; stats: Record<string, unknown>;
+}
+export interface PlanOptions { regular_terms: number; summers: "no" | "avoid" | "use"; load: "light" | "balanced" | "fast"; lock_planned: boolean }
+export interface School {
+  slug: string;
+  name: string;
+  theme: { accent?: string };
+  email_domains?: string[];
+  calendar?: { terms: { name: string; optional: boolean }[]; degree_credits: number | null };
+  published_edition: { id: number; label: string; status?: string } | null;
+}
+
+export interface CourseSummary { code: string; title: string; credits: [number, number]; attributes: Record<string, string[]> }
+export interface CourseDetail extends CourseSummary {
+  description: string; grading: string | null; repeat_rules: string | null; requisites_text: string; source_url: string;
+  requisites: { rules: { root: ReqNode | null; unparsed: string | null }; confidence: string; status: string } | null;
+  aliases: { code: string; kind: string }[];
+}
+export interface ReqNode { type: string; code?: string; text?: string; kind?: string; n?: number; min_grade?: string | null; children?: ReqNode[]; label?: string | null }
+export interface ProgramSummary { slug: string; name: string; kind: string | null; has_rules: boolean }
+export interface ProgramDetail { slug: string; name: string; kind: string | null; url: string; sample_plan: { term: string; items: string[][] }[] | null }
+
+// ---- accounts and saved plans (mirror the API's strict payload models)
+export interface Me { id: number; email: string; school: { slug: string; name: string } }
+export interface PlanData {
+  entry: { year: number; season: string };
+  programs: string[];
+  courses: { code: string; title: string; credits: number; term: number; status: "completed" | "in_progress" | "planned"; source: "resident" | "by_exam" | "transfer" | "ap"; placeholder?: boolean }[];
+  showSummers: boolean;
+}
+export interface PlanMeta { id: string; name: string; version: number; edition_id: number | null; catalog_label: string; created_at: string; updated_at: string }
+export interface PlanFull extends PlanMeta { data: PlanData }
+export interface PlanVersionMeta { version: number; name: string; saved_at: string; courses: number }

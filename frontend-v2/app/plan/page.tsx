@@ -1,0 +1,163 @@
+"use client";
+import { useQuery } from "@tanstack/react-query";
+import { Sparkles } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useSchool } from "../providers";
+import AutoPlan from "@/components/AutoPlan";
+import Detail from "@/components/audit/Detail";
+import Summary from "@/components/audit/Summary";
+import Board, { type Tag } from "@/components/Board";
+import CoursePicker from "@/components/CoursePicker";
+import { api } from "@/lib/api";
+import PlanBar from "@/components/PlanBar";
+import { cohortOf, toStudent, usePlan, visibleSlots, type PlannedCourse } from "@/lib/plan";
+import type { Audit, GeneratedPlan, NodeResult, PlanOptions, PoolRequest, StudentIn } from "@/lib/types";
+
+const PALETTE = ["#d5e4ff", "#ffe3cb", "#e8e2f6", "#fde7ef"];
+const GEN = "#d3f0e0", FREE = "#eef1f6";
+
+function useDebounced<T>(v: T, ms = 350): T {
+  const [d, setD] = useState(v);
+  useEffect(() => { const t = setTimeout(() => setD(v), ms); return () => clearTimeout(t); }, [v, ms]);
+  return d;
+}
+
+export default function PlanPage() {
+  const { school, edition } = useSchool();
+  const { plan: saved, addCourse, removeCourse, moveCourse, setStatus, setEntry, setShowSummers, replaceCourses, reset, cloud } = usePlan(school?.slug, edition);
+  const [picker, setPicker] = useState<{ term: number; suggest?: PoolRequest } | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
+  const [autoOpen, setAutoOpen] = useState(false);
+  const [preview, setPreview] = useState<{ result: GeneratedPlan; opt: PlanOptions } | null>(null);
+
+  // An auto-plan preview is merged over the saved plan for display only; Accept writes it, Discard drops it.
+  const merged = useMemo(() => {
+    if (!saved) return null;
+    if (!preview) return { plan: saved, suggested: new Set<string>() };
+    const base = preview.opt.lock_planned ? saved.courses : saved.courses.filter((c) => c.status !== "planned" || c.term < 0);
+    const have = new Set(base.map((c) => c.code));
+    const real: PlannedCourse[] = preview.result.items.flatMap((i) => i.code && !have.has(i.code) ? [{
+      code: i.code, title: i.title, credits: i.credits, term: i.term, status: "planned" as const, source: "resident" as const,
+    }] : []);
+    // free-elective placeholders collapse to one card per term so the board stays readable
+    const byTerm = new Map<number, { n: number; credits: number }>();
+    preview.result.items.filter((i) => i.kind === "free_elective").forEach((i) => {
+      const x = byTerm.get(i.term) ?? { n: 0, credits: 0 };
+      byTerm.set(i.term, { n: x.n + 1, credits: x.credits + i.credits });
+    });
+    const electives: PlannedCourse[] = Array.from(byTerm, ([term, x]) => ({
+      code: `FREE-ELECTIVE-T${term}`, title: `Free electives (${x.n} × ${x.credits / x.n} cr)`, credits: x.credits, term, status: "planned" as const, source: "resident" as const, placeholder: true,
+    }));
+    const added = [...real, ...electives];
+    return { plan: { ...saved, courses: [...base, ...added] }, suggested: new Set(added.map((c) => c.code)) };
+  }, [saved, preview]);
+  const plan = merged?.plan ?? null;
+
+  const programs = useQuery({ queryKey: ["programs", edition], queryFn: () => api.programs(edition!), enabled: edition != null, staleTime: 10 * 60_000 });
+  const cohort = plan ? cohortOf(plan.entry) : null;
+  const calendar = useQuery({ queryKey: ["calendar", edition, cohort], queryFn: () => api.calendar(edition!, cohort!), enabled: edition != null && cohort != null, staleTime: Infinity, placeholderData: (p) => p });
+  const slots = useMemo(() => (plan && calendar.data ? visibleSlots(calendar.data.slots, plan.courses) : []), [plan, calendar.data]);
+  const kinds = useMemo(() => Object.fromEntries((programs.data ?? []).map((p) => [p.slug, p.kind])), [programs.data]);
+  const names = useMemo(() => Object.fromEntries((programs.data ?? []).map((p) => [p.slug, p.name])), [programs.data]);
+  const genEd = useMemo(() => (programs.data ?? []).filter((p) => p.kind === "gen_ed" && p.has_rules).map((p) => p.slug), [programs.data]);
+  const tracked = useMemo(() => plan?.programs ?? [], [plan?.programs]);
+  const auditSlugs = useMemo(() => [...tracked, ...genEd.filter((g) => !tracked.includes(g))], [tracked, genEd]);
+
+  // The record is sent to the API as typed; nothing is stored server-side.
+  const student = useMemo(() => (plan ? toStudent(plan) : null), [plan]);
+  const key = useDebounced(JSON.stringify({ student, auditSlugs }));
+  // everything the queries use comes from the debounced snapshot, so enabled-ness and payload always agree
+  const snap = useMemo(() => JSON.parse(key) as { student: StudentIn | null; auditSlugs: string[] }, [key]);
+  const validate = useQuery({
+    queryKey: ["validate", edition, key], enabled: edition != null && (snap.student?.enrollments?.length ?? 0) > 0,
+    queryFn: () => api.validate(edition!, snap.student!), placeholderData: (p) => p,
+  });
+  const audit = useQuery({
+    queryKey: ["audit", edition, key], enabled: edition != null && snap.student != null && snap.auditSlugs.length > 0,
+    queryFn: () => api.audit(edition!, snap.student!, snap.auditSlugs), placeholderData: (p) => p,
+  });
+
+  const order = auditSlugs;
+  const tagFor = useMemo(() => {
+    const owner = new Map<string, number>();
+    (audit.data?.audits ?? []).forEach((a: Audit) => {
+      const idx = order.indexOf(a.slug);
+      a.sections.forEach((s: NodeResult) => s.codes.forEach((c) => { if (!owner.has(c)) owner.set(c, idx); }));
+    });
+    return (code: string): Tag => {
+      const i = owner.get(code);
+      if (i === undefined) return { label: "Elective", bg: FREE };
+      const slug = order[i];
+      return genEd.includes(slug) ? { label: "Gen Ed", bg: GEN } : { label: (names[slug] ?? slug).split(",")[0].slice(0, 18), bg: PALETTE[tracked.indexOf(slug) % PALETTE.length] };
+    };
+  }, [audit.data, order, genEd, names, tracked]);
+
+  if (!plan || !saved || edition == null || !calendar.data) {
+    return <p className="px-3 py-10 text-ink-2">{calendar.error ? "This school does not start terms in that season. Pick another entry term." : "Loading your plan…"}</p>;
+  }
+  const seasons = (school?.calendar?.terms ?? [{ name: "fall", optional: false }, { name: "spring", optional: false }]).map((t) => t.name);
+  const degree = calendar.data.degree_credits ?? 120;
+
+  // default landing term for "find courses": the first regular term that is not yet a full load
+  const load = (t: number) => plan.courses.filter((c) => c.term === t).reduce((x, c) => x + c.credits, 0);
+  const nextTerm = slots.find((sl) => !sl.optional && load(sl.ordinal) < 12)?.ordinal ?? 0;
+  const total = plan.courses.reduce((s, c) => s + c.credits, 0);
+  const issues = validate.data?.issues ?? [];
+  const errors = issues.filter((i) => i.severity === "error").length;
+  const unchecked = new Set(issues.filter((i) => i.kind === "requisite_unknown").map((i) => i.code)).size;
+  const audits = audit.data?.audits ?? [];
+  const pickerSlots = calendar.data.slots.filter((x) => !x.optional || plan.showSummers || plan.courses.some((c) => c.term === x.ordinal) || (picker && x.ordinal === picker.term)).slice(0, Math.max(slots.length, 1));
+
+  return (
+    <div className="flex flex-wrap items-start gap-6">
+      <main className="min-w-0 flex-[999_1_640px]">
+        <PlanBar cloud={cloud} />
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Your four-year plan</h1>
+            <p className="mt-1.5 text-ink-2" aria-live="polite">
+              {plan.courses.length === 0 ? "Add courses to each term. We check prerequisites and requirements as you go." :
+                errors ? `${errors} course${errors > 1 ? "s need" : " needs"} a second look.` :
+                unchecked ? `No prerequisite problems found, but ${unchecked} course${unchecked > 1 ? "s" : ""} could not be fully checked.` : "No prerequisite problems found."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold">Starting
+              <select aria-label="Entry term" value={plan.entry.season} onChange={(e) => setEntry({ ...plan.entry, season: e.target.value })} className="bg-transparent capitalize">
+                {seasons.map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+              <select aria-label="Entry year" value={plan.entry.year} onChange={(e) => setEntry({ ...plan.entry, year: Number(e.target.value) })} className="bg-transparent">
+                {Array.from({ length: 8 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => <option key={y}>{y}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold"><input type="checkbox" checked={plan.showSummers} onChange={(e) => setShowSummers(e.target.checked)} />Show summers</label>
+            <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold">{total} / {degree} credits</span>
+            <button onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}
+              className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"><Sparkles size={14} aria-hidden />Auto-plan</button>
+            <button onClick={() => { if (confirm("Clear your whole plan?")) reset(); }} className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink-2 hover:bg-ink/5">Clear</button>
+          </div>
+        </div>
+        {preview && (
+          <div role="region" aria-label="Auto-plan preview" className="mb-4 space-y-2 rounded-[22px] bg-white p-4 outline-dashed outline-2 -outline-offset-4 outline-ink/30">
+            <p className="font-semibold">Previewing an auto-generated plan <span className="font-normal text-ink-2">· dashed cards are suggestions. Nothing is saved yet.</span></p>
+            <p className="text-sm text-ink-2">{preview.result.message}</p>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => { replaceCourses(plan.courses); setPreview(null); }} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Accept plan</button>
+              <button onClick={() => setPreview(null)} className="rounded-full bg-canvas px-5 py-2 text-sm font-semibold">Discard</button>
+              <button onClick={() => { setPreview(null); setAutoOpen(true); }} className="rounded-full bg-canvas px-5 py-2 text-sm font-semibold">Change options</button>
+            </div>
+          </div>
+        )}
+        <Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} />
+      </main>
+      <aside className="flex min-w-0 max-w-[420px] flex-1 basis-[330px] flex-col gap-4 lg:sticky lg:top-4">
+        <Summary audits={audits} names={names} tracked={tracked} loading={audit.isFetching} error={audit.error ? "Could not check requirements right now." : null}
+          onOpen={setDetail} onFill={(p) => setPicker({ term: nextTerm, suggest: p })} />
+        <p className="px-2 text-xs text-ink-2">{cloud.signedIn ? "Your plan is saved to your account." : "Your plan is saved only in this browser."} Results are computed from the catalog and are not an official degree audit; confirm with your advisor.</p>
+      </aside>
+      {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
+      {autoOpen && <AutoPlan edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
+      {picker !== null && <CoursePicker key={JSON.stringify(picker)} edition={edition} term={picker.term} suggest={picker.suggest} slots={pickerSlots} have={new Set(plan.courses.map((c) => c.code))} onPick={addCourse} onClose={() => setPicker(null)} />}
+    </div>
+  );
+}

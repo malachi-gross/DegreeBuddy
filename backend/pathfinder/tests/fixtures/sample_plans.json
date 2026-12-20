@@ -1,0 +1,833 @@
+{
+ "source": "catalog.unc.edu sample plans + subagent-parsed requisites (consistency, not human-verified)",
+ "plans": {
+  "mathematics-major-bs": [
+   [
+    0,
+    "IDST 101"
+   ],
+   [
+    0,
+    "ENGL 105"
+   ],
+   [
+    0,
+    "IDST 111L"
+   ],
+   [
+    0,
+    "COMP 110"
+   ],
+   [
+    0,
+    "PHYS 118"
+   ],
+   [
+    0,
+    "PHYS 114"
+   ],
+   [
+    0,
+    "MATH 231"
+   ],
+   [
+    0,
+    "MATH 232"
+   ],
+   [
+    0,
+    "STOR 120"
+   ],
+   [
+    1,
+    "MATH 233"
+   ],
+   [
+    1,
+    "MATH 381"
+   ],
+   [
+    1,
+    "MATH 383"
+   ],
+   [
+    1,
+    "MATH 347"
+   ],
+   [
+    2,
+    "MATH 521"
+   ],
+   [
+    2,
+    "MATH 522"
+   ],
+   [
+    2,
+    "MATH 533"
+   ]
+  ],
+  "biology-major-bs": [
+   [
+    0,
+    "IDST 101"
+   ],
+   [
+    0,
+    "ENGL 105"
+   ],
+   [
+    0,
+    "IDST 111L"
+   ],
+   [
+    0,
+    "BIOL 101"
+   ],
+   [
+    0,
+    "BIOL 101L"
+   ],
+   [
+    0,
+    "CHEM 101"
+   ],
+   [
+    0,
+    "CHEM 101L"
+   ],
+   [
+    0,
+    "BIOL 105L"
+   ],
+   [
+    0,
+    "MATH 231"
+   ],
+   [
+    1,
+    "CHEM 102"
+   ],
+   [
+    1,
+    "CHEM 102L"
+   ],
+   [
+    1,
+    "CHEM 261"
+   ],
+   [
+    2,
+    "PHYS 114"
+   ]
+  ]
+ },
+ "requisites": {
+  "PHYS 118": {
+   "root": {
+    "type": "any_of",
+    "children": [
+     {
+      "type": "all_of",
+      "children": [
+       {
+        "type": "course",
+        "code": "MATH 231"
+       },
+       {
+        "type": "course",
+        "code": "MATH 232",
+        "timing": "concurrent_ok"
+       }
+      ]
+     },
+     {
+      "type": "condition",
+      "kind": "permission",
+      "text": "permission of the instructor for students lacking the prerequisites"
+     }
+    ]
+   },
+   "confidence": "medium",
+   "advisories": [],
+   "ambiguities": [
+    "Permission read as an alternative to the prerequisites, not an additional requirement."
+   ]
+  },
+  "MATH 232": {
+   "root": {
+    "type": "any_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "MATH 231",
+      "min_grade": "C-"
+     },
+     {
+      "type": "condition",
+      "kind": "proficiency",
+      "text": "placement by the department"
+     }
+    ]
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "MATH 231": {
+   "root": {
+    "type": "all_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "MATH 110"
+     },
+     {
+      "type": "any_of",
+      "children": [
+       {
+        "type": "course",
+        "code": "MATH 130",
+        "min_grade": "C-"
+       },
+       {
+        "type": "condition",
+        "kind": "proficiency",
+        "text": "placement by the department"
+       }
+      ]
+     }
+    ]
+   },
+   "confidence": "medium",
+   "advisories": [],
+   "ambiguities": [
+    "Grade/placement sentence read as applying to MATH 130 only."
+   ]
+  },
+  "MATH 130": {
+   "root": {
+    "type": "course",
+    "code": "MATH 110",
+    "min_grade": "C-"
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "PHYS 114": {
+   "root": {
+    "type": "any_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "MATH 129P"
+     },
+     {
+      "type": "course",
+      "code": "MATH 130"
+     },
+     {
+      "type": "course",
+      "code": "MATH 231"
+     }
+    ]
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "MATH 533": {
+   "root": {
+    "type": "any_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "MATH 381"
+     },
+     {
+      "type": "course",
+      "code": "STOR 215",
+      "min_grade": "A-"
+     }
+    ]
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "MATH 381": {
+   "root": {
+    "type": "any_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "MATH 232"
+     },
+     {
+      "type": "course",
+      "code": "MATH 231",
+      "min_grade": "B"
+     },
+     {
+      "type": "course",
+      "code": "MATH 210",
+      "min_grade": "B"
+     }
+    ]
+   },
+   "confidence": "medium",
+   "advisories": [],
+   "ambiguities": [
+    "'B or better' applied to both MATH 231 and MATH 210; could apply only to MATH 231."
+   ]
+  },
+  "MATH 210": {
+   "root": {
+    "type": "any_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "MATH 110"
+     },
+     {
+      "type": "course",
+      "code": "MATH 110P"
+     }
+    ]
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "STOR 215": {
+   "root": {
+    "type": "course",
+    "code": "MATH 110"
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "MATH 522": {
+   "root": {
+    "type": "all_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "MATH 383"
+     },
+     {
+      "type": "course",
+      "code": "MATH 521"
+     }
+    ]
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "MATH 383": {
+   "root": {
+    "type": "any_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "MATH 233"
+     },
+     {
+      "type": "course",
+      "code": "MATH 235"
+     }
+    ]
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "MATH 235": {
+   "root": {
+    "type": "all_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "MATH 231"
+     },
+     {
+      "type": "course",
+      "code": "MATH 232"
+     }
+    ]
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "MATH 233": {
+   "root": {
+    "type": "course",
+    "code": "MATH 232"
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "MATH 521": {
+   "root": {
+    "type": "all_of",
+    "children": [
+     {
+      "type": "any_of",
+      "children": [
+       {
+        "type": "course",
+        "code": "MATH 233"
+       },
+       {
+        "type": "course",
+        "code": "MATH 235"
+       }
+      ]
+     },
+     {
+      "type": "any_of",
+      "children": [
+       {
+        "type": "course",
+        "code": "MATH 381"
+       },
+       {
+        "type": "course",
+        "code": "STOR 215",
+        "min_grade": "A-"
+       }
+      ]
+     }
+    ]
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "MATH 347": {
+   "root": {
+    "type": "any_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "MATH 232"
+     },
+     {
+      "type": "all_of",
+      "children": [
+       {
+        "type": "course",
+        "code": "MATH 231"
+       },
+       {
+        "type": "course",
+        "code": "MATH 210"
+       }
+      ]
+     },
+     {
+      "type": "all_of",
+      "children": [
+       {
+        "type": "course",
+        "code": "MATH 231"
+       },
+       {
+        "type": "course",
+        "code": "MATH 381"
+       }
+      ]
+     },
+     {
+      "type": "course",
+      "code": "COMP 283"
+     },
+     {
+      "type": "course",
+      "code": "STOR 315"
+     }
+    ]
+   },
+   "confidence": "medium",
+   "advisories": [],
+   "ambiguities": [
+    "AND/OR precedence ambiguous; parsed with 'and' binding tighter than 'or'."
+   ]
+  },
+  "STOR 315": {
+   "root": {
+    "type": "course",
+    "code": "MATH 232"
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "COMP 283": {
+   "root": {
+    "type": "any_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "MATH 231",
+      "min_grade": "C"
+     },
+     {
+      "type": "course",
+      "code": "MATH 241",
+      "min_grade": "C"
+     }
+    ]
+   },
+   "confidence": "medium",
+   "advisories": [],
+   "ambiguities": [
+    "Grade C applied to both alternatives."
+   ]
+  },
+  "COMP 110": {
+   "root": {
+    "type": "any_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "MATH 130",
+      "min_grade": "C"
+     },
+     {
+      "type": "course",
+      "code": "MATH 152",
+      "min_grade": "C"
+     },
+     {
+      "type": "course",
+      "code": "MATH 210",
+      "min_grade": "C"
+     },
+     {
+      "type": "course",
+      "code": "MATH 231",
+      "min_grade": "C"
+     },
+     {
+      "type": "course",
+      "code": "MATH 129P",
+      "min_grade": "C"
+     },
+     {
+      "type": "course",
+      "code": "PHIL 155",
+      "min_grade": "C"
+     },
+     {
+      "type": "course",
+      "code": "STOR 120",
+      "min_grade": "C"
+     },
+     {
+      "type": "course",
+      "code": "STOR 151",
+      "min_grade": "C"
+     },
+     {
+      "type": "course",
+      "code": "STOR 155",
+      "min_grade": "C"
+     }
+    ]
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "CHEM 261": {
+   "root": {
+    "type": "any_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "CHEM 102",
+      "min_grade": "C-"
+     },
+     {
+      "type": "course",
+      "code": "CHEM 102H",
+      "min_grade": "C-"
+     }
+    ]
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "CHEM 102": {
+   "root": {
+    "type": "all_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "CHEM 101",
+      "min_grade": "C-"
+     },
+     {
+      "type": "course",
+      "code": "CHEM 101L"
+     }
+    ]
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "CHEM 101": {
+   "root": {
+    "type": "course",
+    "code": "MATH 110"
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "CHEM 102L": {
+   "root": {
+    "type": "all_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "CHEM 101L"
+     },
+     {
+      "type": "any_of",
+      "children": [
+       {
+        "type": "course",
+        "code": "CHEM 102",
+        "timing": "concurrent_ok"
+       },
+       {
+        "type": "course",
+        "code": "CHEM 102H",
+        "timing": "concurrent_ok"
+       }
+      ]
+     }
+    ]
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "CHEM 101L": {
+   "root": {
+    "type": "course",
+    "code": "CHEM 101",
+    "timing": "concurrent_ok"
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "BIOL 105L": {
+   "root": {
+    "type": "all_of",
+    "children": [
+     {
+      "type": "course",
+      "code": "BIOL 101"
+     },
+     {
+      "type": "any_of",
+      "children": [
+       {
+        "type": "course",
+        "code": "BIOL 101L"
+       },
+       {
+        "type": "course",
+        "code": "BIOL 102L"
+       }
+      ]
+     }
+    ]
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "BIOL 102L": {
+   "root": {
+    "type": "course",
+    "code": "BIOL 101",
+    "timing": "concurrent_ok"
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  },
+  "BIOL 101L": {
+   "root": {
+    "type": "course",
+    "code": "BIOL 101",
+    "timing": "concurrent_ok"
+   },
+   "confidence": "high",
+   "advisories": [],
+   "ambiguities": []
+  }
+ },
+ "courses": {
+  "BIOL 101": {
+   "credits": 3.0,
+   "text": ""
+  },
+  "BIOL 101L": {
+   "credits": 1.0,
+   "text": "Pre- or corequisite, BIOL 101 ."
+  },
+  "BIOL 102L": {
+   "credits": 1.0,
+   "text": "Pre- or corequisite, BIOL 101 ."
+  },
+  "BIOL 105L": {
+   "credits": 3.0,
+   "text": "Prerequisites, BIOL 101 ; and BIOL 101L or BIOL 102L ."
+  },
+  "CHEM 101": {
+   "credits": 3.0,
+   "text": "Prerequisite, MATH 110 ."
+  },
+  "CHEM 101L": {
+   "credits": 1.0,
+   "text": "Pre- or corequisite, CHEM 101 ."
+  },
+  "CHEM 102": {
+   "credits": 3.0,
+   "text": "Prerequisites, CHEM 101 and 101L ; C- or better required in CHEM 101 ."
+  },
+  "CHEM 102L": {
+   "credits": 1.0,
+   "text": "Prerequisite, CHEM 101L ; Pre- or corequisite, CHEM 102 or 102H ."
+  },
+  "CHEM 261": {
+   "credits": 3.0,
+   "text": "Prerequisite, CHEM 102 or 102H ; C- or better required."
+  },
+  "COMP 110": {
+   "credits": 3.0,
+   "text": "Prerequisite, A C or better in one of the following courses: MATH 130 , 152 , 210 , 231 , 129P , or PHIL 155 , or STOR 120 , 151 , 155 ."
+  },
+  "COMP 283": {
+   "credits": 3.0,
+   "text": "Prerequisite, MATH 231 or MATH 241; a grade of C or better is required."
+  },
+  "ENGL 105": {
+   "credits": 3.0,
+   "text": ""
+  },
+  "IDST 101": {
+   "credits": 1.0,
+   "text": ""
+  },
+  "IDST 111L": {
+   "credits": 1.0,
+   "text": ""
+  },
+  "MATH 110": {
+   "credits": 3.0,
+   "text": ""
+  },
+  "MATH 129P": {
+   "credits": 0.0,
+   "text": ""
+  },
+  "MATH 130": {
+   "credits": 3.0,
+   "text": "Prerequisite, MATH 110 ; a grade of C- or better is required."
+  },
+  "MATH 152": {
+   "credits": 3.0,
+   "text": "Prerequisite, MATH 110 ."
+  },
+  "MATH 210": {
+   "credits": 3.0,
+   "text": "Prerequisite, MATH 110 or 110P."
+  },
+  "MATH 231": {
+   "credits": 4.0,
+   "text": "Prerequisites, MATH 110 and 130 ; Requires a grade of C- or better in MATH 130 or placement by the department."
+  },
+  "MATH 232": {
+   "credits": 4.0,
+   "text": "Prerequisite, A grade of C- or better in MATH 231 or placement by the department."
+  },
+  "MATH 233": {
+   "credits": 4.0,
+   "text": "Prerequisite, MATH 232 ."
+  },
+  "MATH 235": {
+   "credits": 4.0,
+   "text": "Prerequisites, MATH 231 and MATH 232 ."
+  },
+  "MATH 347": {
+   "credits": 3.0,
+   "text": "Prerequisites, MATH 232 or MATH 231 and MATH 210 or MATH 231 and MATH 381 or COMP 283 or STOR 315 ."
+  },
+  "MATH 381": {
+   "credits": 3.0,
+   "text": "Prerequisite, MATH 232 or a B or better in MATH 231 or MATH 210 ."
+  },
+  "MATH 383": {
+   "credits": 3.0,
+   "text": "Prerequisite, MATH 233 or MATH 235 ."
+  },
+  "MATH 521": {
+   "credits": 3.0,
+   "text": "Prerequisites, MATH 233 or MATH 235 , and MATH 381 ; A grade of A- or better in STOR 215 may substitute for MATH 381 ."
+  },
+  "MATH 522": {
+   "credits": 3.0,
+   "text": "Prerequisites, MATH 383 and 521 ."
+  },
+  "MATH 533": {
+   "credits": 3.0,
+   "text": "Prerequisite, MATH 381 ; A grade of A- or better in STOR 215 may substitute for MATH 381 ."
+  },
+  "PHIL 155": {
+   "credits": 3.0,
+   "text": ""
+  },
+  "PHYS 114": {
+   "credits": 4.0,
+   "text": "Prerequisite, MATH 129P or 130 or 231 ."
+  },
+  "PHYS 118": {
+   "credits": 4.0,
+   "text": "Prerequisite, MATH 231 ; Pre- or corequisite, MATH 232 ; permission of the instructor for students lacking the prerequisites."
+  },
+  "STOR 120": {
+   "credits": 4.0,
+   "text": ""
+  },
+  "STOR 151": {
+   "credits": 3.0,
+   "text": "Prerequisite, MATH 110 ."
+  },
+  "STOR 155": {
+   "credits": 3.0,
+   "text": "Prerequisite, MATH 110 ."
+  },
+  "STOR 215": {
+   "credits": 3.0,
+   "text": "Prerequisite, MATH 110 ."
+  },
+  "STOR 315": {
+   "credits": 3.0,
+   "text": "Prerequisite, MATH 232 ."
+  }
+ }
+}

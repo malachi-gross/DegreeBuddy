@@ -1,0 +1,233 @@
+"""Stateless audit / plan-validation routes. The student's record arrives in the request body and is never stored or logged
+(accounts and saved plans come later). Only PUBLISHED editions are served."""
+from __future__ import annotations
+import os
+import re
+import threading
+from collections import OrderedDict
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.orm import Session
+from pathfinder.core.rules import Filter, Selector
+from pathfinder.core.terms import Calendar
+from pathfinder.db.models import CatalogEdition
+from pathfinder.engine.pool import match_selector
+from pathfinder.engine import (CatalogView, EngineConfig, Enrollment, StudentProfile, StudentRecord, audit_program, check_requisites, validate_plan)
+from pathfinder.engine.student import TermInfo
+
+CODE = re.compile(r"^[A-Z]{2,6} \d{2,4}[A-Z]{0,2}$")
+
+
+class EnrollmentIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    code: str
+    term: int = Field(ge=-1, le=40)                       # -1 = before college (transfer / AP / placement)
+    status: Literal["completed", "in_progress", "planned"] = "planned"
+    grade: str | None = Field(default=None, max_length=3)
+    credits: float | None = Field(default=None, ge=0, le=30)
+    source: Literal["resident", "transfer", "ap", "by_exam", "other"] = "resident"
+
+    @field_validator("code")
+    @classmethod
+    def _code(cls, v: str) -> str:
+        v = re.sub(r"\s+", " ", v.strip().upper())
+        if not CODE.match(v):
+            raise ValueError(f"bad course code {v!r}")
+        return v
+
+
+class ProfileIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    gpa: float | None = Field(default=None, ge=0, le=4.5)
+    standing: str | None = Field(default=None, max_length=40)
+    programs: list[str] = Field(default_factory=list, max_length=10)
+    degree_type: str | None = Field(default=None, max_length=20)
+    cohort: str | None = Field(default=None, pattern=r"^\d{4}-(spring|summer|fall|winter)$")
+    graduation_term: str | None = Field(default=None, pattern=r"^\d{4}-(spring|summer|fall|winter)$")
+    waivers: list[str] = Field(default_factory=list, max_length=50)
+    assertions: list[str] = Field(default_factory=list, max_length=50)
+
+
+class StudentIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    enrollments: list[EnrollmentIn] = Field(default_factory=list, max_length=400)
+    profile: ProfileIn = Field(default_factory=ProfileIn)
+    unassigned_credits: float = Field(default=0, ge=0, le=300)   # planned credits not tied to a course yet (free-elective placeholders)
+
+    def to_record(self, cfg: EngineConfig | None = None) -> StudentRecord:
+        """Build the engine's record. With a cohort and the school's term pattern, every term gets its label, kind and credit limits."""
+        p = self.profile
+        prof = StudentProfile(p.gpa, p.standing, set(p.programs), p.degree_type, p.cohort, p.graduation_term, set(p.waivers), set(p.assertions))
+        terms: dict[int, TermInfo] = {}
+        cal = Calendar.from_cohort((cfg or EngineConfig()).terms, p.cohort)
+        if cal:
+            for i in range(41):
+                sl = cal.slot(i)
+                terms[i] = TermInfo(sl.label, sl.spec.kind, sl.spec.credit_min, sl.spec.credit_max)
+        return StudentRecord([Enrollment(e.code, e.term, e.status, e.grade, e.credits, e.source) for e in self.enrollments], prof, terms, self.unassigned_credits)
+
+
+class AuditIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    student: StudentIn
+    programs: list[str] = Field(min_length=1, max_length=8)
+    assume_planned: bool = True
+
+
+class PlanIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    student: StudentIn
+    include_completed: bool = False
+
+
+class PlanOptionsIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    regular_terms: int = Field(default=8, ge=1, le=20)
+    summers: Literal["no", "avoid", "use"] = "avoid"
+    load: Literal["light", "balanced", "fast"] = "balanced"
+    lock_planned: bool = True
+    time_limit_s: float = Field(default=15.0, ge=1, le=30)
+
+
+class GenerateIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    student: StudentIn
+    programs: list[str] = Field(min_length=1, max_length=8)
+    options: PlanOptionsIn = Field(default_factory=PlanOptionsIn)
+
+
+class RequisiteIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    student: StudentIn
+    code: str
+    term: int = Field(ge=0, le=40)
+
+
+def servable(ed: CatalogEdition) -> bool:
+    """Published editions only, unless the DEV-ONLY switch PATHFINDER_ALLOW_DRAFT=1 is set (never set it in production)."""
+    return ed.status == "published" or os.getenv("PATHFINDER_ALLOW_DRAFT") == "1"
+
+
+class PoolIn(BaseModel):
+    """A pool as the audit reports it (`needs.pool` / `needs.exclude`), plus optional text search and codes to hide."""
+    model_config = {"extra": "forbid"}
+    include: list[Filter] = Field(min_length=1, max_length=12)
+    exclude: list[Filter] = Field(default_factory=list, max_length=12)
+    q: str | None = Field(default=None, max_length=80)
+    hide_codes: list[str] = Field(default_factory=list, max_length=400)
+    limit: int = Field(default=30, ge=1, le=100)
+
+
+class CatalogCache:
+    """Published editions never change, so a built CatalogView is reusable. Small LRU keeps memory bounded."""
+    def __init__(self, size: int = 4):
+        self.size, self._d = size, OrderedDict()
+
+    def get(self, s: Session, edition_id: int) -> CatalogView:
+        if edition_id in self._d:
+            self._d.move_to_end(edition_id)
+            return self._d[edition_id]
+        ed = s.get(CatalogEdition, edition_id)
+        if ed is None or not servable(ed):
+            raise HTTPException(404, "edition not found")
+        view = CatalogView.from_db(s, edition_id, EngineConfig.from_dict(ed.school.config.get("engine")))
+        self._d[edition_id] = view
+        while len(self._d) > self.size:
+            self._d.popitem(last=False)
+        return view
+
+
+_GEN_SLOTS = threading.BoundedSemaphore(int(os.getenv("PATHFINDER_MAX_PLANNERS", "2")))   # the solver is CPU-heavy: bound concurrency
+
+
+def build_router(db, cache: CatalogCache) -> APIRouter:
+    r = APIRouter(prefix="/editions/{edition_id}")
+
+    @r.get("/calendar")
+    def calendar(edition_id: int, cohort: str = Query(pattern=r"^\d{4}-[a-z]+$"), count: int = Query(41, ge=1, le=41), s: Session = Depends(db)):
+        """The school's term sequence for a student entering in `cohort` ("2026-spring"). Ordinal 0 is the entry term."""
+        cat = cache.get(s, edition_id)
+        cal = Calendar.from_cohort(cat.cfg.terms, cohort)
+        if cal is None:
+            raise HTTPException(422, f"this school's terms are {[t.name for t in cat.cfg.terms]}")
+        return {"slots": [x.to_dict() for x in cal.slots(count)], **cat.cfg.public()}
+
+    @r.post("/audit")
+    def audit(edition_id: int, body: AuditIn, s: Session = Depends(db)):
+        cat = cache.get(s, edition_id)
+        missing = [p for p in body.programs if p not in cat.programs]
+        if missing:
+            raise HTTPException(404, f"unknown program(s): {', '.join(missing)}")
+        record = body.student.to_record(cat.cfg)
+        return {"audits": [audit_program(cat, _copy(record), slug, assume_planned=body.assume_planned).to_dict() for slug in body.programs]}
+
+    @r.post("/plan/validate")
+    def plan(edition_id: int, body: PlanIn, s: Session = Depends(db)):
+        cat = cache.get(s, edition_id)
+        issues = [i.to_dict() for i in validate_plan(cat, body.student.to_record(cat.cfg), include_completed=body.include_completed)]
+        return {"ok": not any(i["severity"] == "error" for i in issues), "issues": issues}
+
+    @r.post("/plan/generate")
+    def generate(edition_id: int, body: GenerateIn, s: Session = Depends(db)):
+        """Propose a plan with the solver, then verify it with the rules engine. The student's own placed courses are kept
+        (unless lock_planned is false). Nothing is saved."""
+        try:
+            from pathfinder.planner import PlanOptions, generate_plan
+        except ImportError:
+            raise HTTPException(501, "the auto-planner is not installed on this server (needs ortools)")
+        cat = cache.get(s, edition_id)
+        missing = [p for p in body.programs if p not in cat.programs]
+        if missing:
+            raise HTTPException(404, f"unknown program(s): {', '.join(missing)}")
+        if not body.student.profile.cohort:
+            raise HTTPException(422, "profile.cohort (entry term, e.g. '2026-fall') is required to plan")
+        if not _GEN_SLOTS.acquire(blocking=False):
+            raise HTTPException(429, "the planner is busy; try again in a moment")
+        try:
+            o = body.options
+            res = generate_plan(cat, body.student.to_record(cat.cfg), body.programs,
+                                PlanOptions(regular_terms=o.regular_terms, summers=o.summers, load=o.load, lock_planned=o.lock_planned, time_limit_s=o.time_limit_s))
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        finally:
+            _GEN_SLOTS.release()
+        return res.to_dict()
+
+    @r.post("/requisites/check")
+    def requisites(edition_id: int, body: RequisiteIn, s: Session = Depends(db)):
+        cat = cache.get(s, edition_id)
+        code = re.sub(r"\s+", " ", body.code.strip().upper())
+        if cat.info(code) is None:
+            raise HTTPException(404, "course not found")
+        return check_requisites(cat, body.student.to_record(cat.cfg), code, body.term).to_dict()
+
+    @r.post("/pool/courses")
+    def pool_courses(edition_id: int, body: PoolIn, s: Session = Depends(db)):
+        """Courses that belong to a requirement pool, so the UI can offer 'fill this requirement'. Filters that depend on the
+        student (`when`) are treated as applying. Pools defined only by free text / approval match nothing and say so."""
+        from pathfinder.engine.pool import filter_is_unmatchable
+        cat = cache.get(s, edition_id)
+        sel = Selector(include=body.include, exclude=body.exclude)
+        unmatchable = [f for f in body.include if filter_is_unmatchable(f, cat)]
+        hide = {cat.rep(c) for c in body.hide_codes}
+        q = (body.q or "").strip().lower()
+        out = []
+        for code in sorted(cat.courses):
+            info = cat.courses[code]
+            if cat.rep(code) in hide or not match_selector(sel, info, cat):
+                continue
+            if q and q not in code.lower() and q not in info.title.lower():
+                continue
+            out.append({"code": code, "title": info.title, "credits": [info.credits_min, info.credits_max]})
+            if len(out) >= body.limit:
+                break
+        return {"items": out, "truncated": len(out) >= body.limit,
+                "unmatchable": [f.description or "approved courses" for f in unmatchable]}
+
+    return r
+
+
+def _copy(rec: StudentRecord) -> StudentRecord:
+    p = rec.profile
+    return StudentRecord(list(rec.enrollments), StudentProfile(p.gpa, p.standing, set(p.programs), p.degree_type, p.cohort, p.graduation_term, set(p.waivers), set(p.assertions)), dict(rec.terms), rec.unassigned_credits)

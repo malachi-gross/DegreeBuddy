@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+/* C1 soft-pastel tokens. Accent is overridden per school at runtime (--accent). */
+@theme {
+  --font-sans: var(--font-outfit), system-ui, sans-serif;
+  --color-canvas: #edf4fb;
+  --color-ink: #14264a;
+  --color-ink-2: #44557a;
+  --color-ink-3: #3a4c73;
+  --color-card: #ffffff;
+  --color-accent: var(--accent, #4b9cd3);
+  --color-accent-ink: #0b2b40;
+  --color-prog-1: #d5e4ff;
+  --color-prog-2: #ffe3cb;
+  --color-prog-3: #e8e2f6;
+  --color-gen: #d3f0e0;
+  --color-free: #eef1f6;
+  --color-ok: #78cba0;
+  --color-part: #f6b27e;
+  --color-bad: #e58b7a;
+  --color-unk: #b9a8ec;
+  --color-warn-ink: #8a2a1c;
+  --radius-card: 24px;
+}
+
+html, body { background: var(--color-canvas); color: var(--color-ink); }
+body { font-family: var(--font-sans); font-size: 15px; }
+:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; border-radius: 12px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
