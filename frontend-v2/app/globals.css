@@ -49,6 +49,8 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.005em; }
 :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; border-radius: 6px; }
 /* A bare input that sits inside a bordered box (search fields): the box shows the focus ring once, not the input inside it. */
 input[class*="bg-transparent"]:focus-visible { outline: none; }
+/* Dropdown options show their highlight with a background and an inset ring (controls.tsx), not the page-wide outline. */
+[role="option"]:focus-visible { outline: none; }
 :has(> input[class*="bg-transparent"]:focus-visible) { outline: 3px solid var(--color-ink); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 

@@ -8,6 +8,7 @@ import { useMe } from "@/lib/auth";
 import AccountMenu from "./AccountMenu";
 import { WaypointD, Wordmark } from "./Brand";
 import ThemeToggle from "./ThemeToggle";
+import type { School } from "@/lib/types";
 import { Select } from "./controls";
 
 const NAV = [
@@ -17,6 +18,19 @@ const NAV = [
 ];
 
 /** The school's own header: its color, its name, its monogram. Everything it shows comes from the school's theme (data). */
+/** A school's logo (or monogram) on its own color, for pickers. */
+function SchoolTile({ s }: { s: School }) {
+  const t = s.theme;
+  return (
+    <span aria-hidden className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg" style={{ background: t.accent, color: t.on_accent }}>
+      {t.logo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={t.logo} alt="" className="size-7 object-contain" />
+      ) : <b className="font-display text-lg">{t.monogram ?? s.name[0]}</b>}
+    </span>
+  );
+}
+
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { school, schools, chooseSchool, error } = useSchool();
@@ -73,7 +87,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
             {canSwitch && school && (
               <Select tone="band" label="Change school" iconOnlyOnPhone className="max-w-[8.5rem]" value={school.slug} onChange={chooseSchool}
-                options={schools.map((s) => ({ value: s.slug, label: s.theme.short_name ?? s.name, hint: s.theme.short_name ? s.name : undefined }))} />
+                options={schools.map((s) => ({ value: s.slug, label: s.theme.short_name ?? s.name, hint: s.theme.short_name ? s.name : undefined, icon: <SchoolTile s={s} /> }))} />
             )}
             <ThemeToggle />
             <AccountMenu />

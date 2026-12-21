@@ -3,7 +3,7 @@ import * as RadixSelect from "@radix-ui/react-select";
 import { ArrowLeftRight, Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 
-export interface Option<T extends string | number> { value: T; label: string; hint?: string }
+export interface Option<T extends string | number> { value: T; label: string; hint?: string; icon?: ReactNode }
 
 /** Custom dropdown (Radix Select: keyboard, type-ahead, screen-reader labels). Values may be strings or numbers.
  *  `tone="band"` is for use on the school-colored header. */
@@ -35,9 +35,10 @@ export function Select<T extends string | number>({ value, onChange, options, la
           <RadixSelect.Viewport className="p-1">
             {options.map((o) => (
               <RadixSelect.Item key={keyOf(o.value)} value={keyOf(o.value)}
-                className="relative flex cursor-pointer select-none items-center justify-between gap-4 rounded px-3 py-2 text-sm font-semibold outline-none data-[highlighted]:bg-tint data-[state=checked]:font-bold">
-                <span className="min-w-0"><RadixSelect.ItemText>{o.label}</RadixSelect.ItemText>{o.hint && <span className="block text-xs font-normal text-ink-2">{o.hint}</span>}</span>
-                <RadixSelect.ItemIndicator><Check size={15} aria-hidden /></RadixSelect.ItemIndicator>
+                className="relative flex cursor-pointer select-none items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold data-[highlighted]:bg-tint data-[highlighted]:shadow-[inset_0_0_0_2px_var(--color-ink)] data-[state=checked]:font-bold">
+                {o.icon}
+                <span className="min-w-0 flex-1"><RadixSelect.ItemText>{o.label}</RadixSelect.ItemText>{o.hint && <span className="block text-xs font-normal text-ink-2">{o.hint}</span>}</span>
+                <RadixSelect.ItemIndicator className="ml-auto shrink-0"><Check size={15} aria-hidden /></RadixSelect.ItemIndicator>
               </RadixSelect.Item>
             ))}
           </RadixSelect.Viewport>
