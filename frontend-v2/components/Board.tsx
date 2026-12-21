@@ -6,10 +6,12 @@ import { createContext, useContext, useState } from "react";
 import type { Plan, PlannedCourse } from "@/lib/plan";
 import type { Issue, Slot } from "@/lib/types";
 import { Select } from "@/components/controls";
+import ReqWarning from "@/components/ReqWarning";
 
 /** What this school calls credits ("credits" or "units"); the board writes the short form next to every number. */
 export const UnitContext = createContext<string>("credits");
 const short = (u: string) => (u === "credits" ? "cr" : u);
+const amount = (n: number, u: string) => `${n} ${u === "units" && n === 1 ? "unit" : short(u)}`;
 
 export interface Tag { label: string; color: string }     // color: a solid CSS color that marks the program (or Gen Ed / elective) a course counts toward
 interface Props {
@@ -22,12 +24,13 @@ interface Props {
   onRemove: (code: string) => void;
   onAdd: (term: number) => void;
   onStatus: (code: string, s: PlannedCourse["status"]) => void;
+  onAddCourse?: (c: PlannedCourse) => void;       // the one-click fixes in requisite warnings
 }
 
 const FREE_TAG: Tag = { label: "Elective", color: "#9aa3b2" };     // same label and color as courses that count toward no program
 const STATUS_ICON = { planned: <Circle size={15} />, in_progress: <Clock size={15} />, completed: <CircleCheck size={15} /> } as const;
 
-function CourseRow({ c, tag, warnings, onRemove, onStatus, overlay, suggested }: { c: PlannedCourse; tag: Tag; warnings: Issue[]; onRemove?: () => void; onStatus?: (s: PlannedCourse["status"]) => void; overlay?: boolean; suggested?: boolean }) {
+function CourseRow({ c, tag, warnings, slots, onMoveCourse, onAddCourse, onRemove, onStatus, overlay, suggested }: { c: PlannedCourse; tag: Tag; warnings: Issue[]; slots?: Slot[]; onMoveCourse?: (code: string, term: number) => void; onAddCourse?: (c: PlannedCourse) => void; onRemove?: () => void; onStatus?: (s: PlannedCourse["status"]) => void; overlay?: boolean; suggested?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: c.code, disabled: overlay || suggested });
   const errs = warnings.filter((w) => w.severity === "error");
   const name = c.placeholder ? "Free elective" : c.code;
@@ -39,7 +42,7 @@ function CourseRow({ c, tag, warnings, onRemove, onStatus, overlay, suggested }:
           <button {...listeners} {...attributes} aria-label={`Move ${name}. Press space to pick up, arrow keys to move, space to drop.`}
             className="flex min-w-0 cursor-grab touch-none items-center gap-0.5 overflow-hidden whitespace-nowrap text-left text-[14px] font-extrabold active:cursor-grabbing"><GripVertical size={13} className="-ml-1.5 shrink-0 opacity-30 group-hover:opacity-80" aria-hidden />{name}</button>
         )}
-        <span className="ml-auto shrink-0 whitespace-nowrap text-xs font-bold tabular-nums text-ink-2">{c.credits} {short(useContext(UnitContext))}</span>
+        <span className="ml-auto shrink-0 whitespace-nowrap text-xs font-bold tabular-nums text-ink-2">{amount(c.credits, useContext(UnitContext))}</span>
         {c.term >= 0 && onStatus && !suggested && !c.placeholder && (
           <Select label={`Status of ${c.code}`} value={c.status} onChange={onStatus} icon={STATUS_ICON[c.status]} className={`!p-1 ${c.status === "planned" ? "text-ink-2" : c.status === "completed" ? "!text-ok" : "!text-part"}`}
             options={[{ value: "planned", label: "Planned" }, { value: "in_progress", label: "In progress" }, { value: "completed", label: "Done" }]} />
@@ -51,11 +54,9 @@ function CourseRow({ c, tag, warnings, onRemove, onStatus, overlay, suggested }:
         )}
       </div>
       {c.placeholder ? null : <Link href={`/catalog/${encodeURIComponent(c.code)}`} className="block text-[13px] leading-snug text-ink-2 hover:text-ink hover:underline">{c.title}</Link>}
-      {warnings.map((w, i) => (
-        <div key={i} role={w.severity === "error" ? "alert" : "note"} className="mt-1.5 rounded border-l-4 border-bad bg-surface px-2 py-1 text-xs font-medium leading-snug text-warn-ink">
-          {w.severity === "error" ? requisiteHint(w) : w.message}
-        </div>
-      ))}
+      {warnings.map((w, i) => w.kind === "requisite" || w.kind === "requisite_unknown"
+        ? <ReqWarning key={i} issue={w} term={c.term} slots={slots ?? []} onMove={onMoveCourse ?? (() => {})} onAddCourse={onAddCourse ?? (() => {})} />
+        : <div key={i} role="note" className="mt-1.5 rounded border-l-4 border-unk bg-surface px-2 py-1 text-xs font-medium leading-snug text-ink-2">{w.message}</div>)}
     </article>
   );
 }
@@ -73,21 +74,6 @@ function FreeGroup({ items, render }: { items: PlannedCourse[]; render: (c: Plan
       {open && <div className="border-t border-t-ink/15">{items.map(render)}</div>}
     </div>
   );
-}
-
-interface ReqResult { status?: string; text?: string; type?: string; children?: ReqResult[] }
-function requisiteHint(w: Issue): string {
-  const r = (w.detail?.requisites ?? null) as ReqResult | null;
-  if (!r) return "Check the course page for requisites.";
-  const missing: string[] = [];
-  const walk = (n: ReqResult) => {
-    if (n.status !== "unsatisfied" && n.status !== "partial") return;
-    if (!n.children?.length || n.type === "any_of") { missing.push(n.type === "any_of" ? (n.children ?? []).map((c) => c.text).filter(Boolean).slice(0, 4).join(" or ") : n.text ?? ""); return; }
-    n.children.forEach(walk);
-  };
-  walk(r);
-  const list = missing.filter(Boolean).slice(0, 3).join("; ");
-  return list ? `Needs ${list} in an earlier term.` : "Check the course page for requisites.";
 }
 
 function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, locked, empty }: { term: number; label: string; credits: number; children: React.ReactNode; onAdd: () => void; wide?: boolean; cap?: number; extra?: boolean; locked?: boolean; empty?: boolean }) {
@@ -131,7 +117,7 @@ function Legend({ tags }: { tags: Tag[] }) {
   );
 }
 
-export default function Board({ plan, slots, suggested, tagFor, issues, onMove, onRemove, onAdd, onStatus }: Props) {
+export default function Board({ plan, slots, suggested, tagFor, issues, onMove, onRemove, onAdd, onStatus, onAddCourse }: Props) {
   const locked = !!suggested?.size;
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor));
   const [active, setActive] = useState<string | null>(null);
@@ -148,7 +134,7 @@ export default function Board({ plan, slots, suggested, tagFor, issues, onMove, 
     if (plan.courses.find((c) => c.code === code)?.term !== term) { onMove(code, term); setLive(`${code} moved to ${term < 0 ? "before college" : slots.find((x) => x.ordinal === term)?.label ?? "another term"}`); }
   }
   const dragged = plan.courses.find((c) => c.code === active);
-  const row = (c: PlannedCourse) => <CourseRow key={c.code} c={c} tag={c.placeholder ? FREE_TAG : tagFor(c.code)} warnings={issuesFor(c)} suggested={suggested?.has(c.code)}
+  const row = (c: PlannedCourse) => <CourseRow key={c.code} c={c} tag={c.placeholder ? FREE_TAG : tagFor(c.code)} warnings={issuesFor(c)} slots={slots} onMoveCourse={onMove} onAddCourse={onAddCourse} suggested={suggested?.has(c.code)}
     onRemove={() => onRemove(c.code)} onStatus={(st) => onStatus(c.code, st)} />;
   // real courses first, then the free-elective slots folded into one line
   const render = (t: number) => {

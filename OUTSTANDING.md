@@ -119,3 +119,8 @@ Credit units: the planner now takes the free-elective size, light-load cap, "mos
 - Programs: 156 parsed by Sonnet subagents (8 per agent), all schema-valid, loaded as `needs_review`/`auto`; audit sanity check ran on all 201 with no crashes; backup of rules tables taken before load (scratchpad `rules_backup_before_load.sql`).
 
 - [ ] Some UNC course titles carry a trailing attribute code scraped from the catalog (e.g. "AAAD 199 ... Studies, FC-GLOBAL"); strip in the adapter
+
+
+## Requisites UX (done this stretch, follow-ups)
+- Course page shows requisites as chips (all of / pick one / "or", grade and same-term labels, catalog sentence collapsed). Board warnings say what to do, with one-click "Add X to <earlier term>" / "Move X" and a "Why?" that opens the same block with each course's state.
+- Later: show plan status (done / planned earlier) on the course page block itself when the course is in the plan; chips for other screens that still print requisites as plain text (audit panel, what-if, share view); check phone drag-and-drop with the longer warnings.

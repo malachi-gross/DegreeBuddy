@@ -49,7 +49,7 @@ def _requisite_message(code: str, why: dict) -> str:
 
 def _unknown_message(code: str, r, why: dict) -> str:
     if why["unchecked"]:
-        return f"{code} also needs {'; '.join(o['text'] for o in why['unchecked'][:2])}. We can't check that, so confirm it yourself"
+        return f"{code}: part of the requisite can't be checked automatically (“{'”, “'.join(o['text'] for o in why['unchecked'][:2])}”); confirm it yourself"
     return f"{code}: requisites cannot be fully checked ({'; '.join(r.notes) or r.text})"
 
 

@@ -1,0 +1,88 @@
+"use client";
+import { useState } from "react";
+import { AlertTriangle, ChevronDown, ChevronRight, Info, Plus } from "lucide-react";
+import { useSchool } from "@/app/providers";
+import Requisites, { fromResult, type ReqState } from "@/components/Requisites";
+import { api } from "@/lib/api";
+import type { PlannedCourse } from "@/lib/plan";
+import type { Issue, Slot } from "@/lib/types";
+
+interface Opt { kind: string; code?: string; why?: ReqState; at_term?: number; min_grade?: string | null; grade?: string | null; text?: string }
+interface Missing { need: "all" | "one" | "n"; n?: number; options: Opt[] }
+interface Detail { missing?: Missing[]; unchecked?: { text: string }[]; requisites?: Parameters<typeof fromResult>[0] }
+
+const list = (xs: string[]) => xs.length > 1 ? `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}` : xs[0] ?? "";
+
+interface Props {
+  issue: Issue; term: number; slots: Slot[];
+  onMove: (code: string, term: number) => void;
+  onAddCourse: (c: PlannedCourse) => void;
+}
+
+/** A plan warning that says what to do: a sentence naming the courses and terms, buttons that fix it, and a "Why?" that opens the full requisite block. */
+export default function ReqWarning({ issue, term, slots, onMove, onAddCourse }: Props) {
+  const { edition } = useSchool();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const d = (issue.detail ?? {}) as Detail;
+  const label = (t: number) => t < 0 ? "college" : slots.find((s) => s.ordinal === t)?.label ?? "another term";
+  const here = label(term);
+  const earlier = slots.filter((s) => s.ordinal < term && s.ordinal >= 0 && !s.optional).at(-1);
+  const isError = issue.severity === "error";
+  const lines: string[] = [];
+  const actions: { key: string; text: string; run: () => void }[] = [];
+
+  const addEarlier = (code: string) => {
+    if (!earlier || edition == null) return;
+    actions.push({ key: `add:${code}`, text: `Add ${code} to ${earlier.label}`, run: async () => {
+      const c = await api.course(edition, code);
+      onAddCourse({ code: c.code, title: c.title, credits: c.credits[0], term: earlier.ordinal, status: "planned", source: "resident" });
+    } });
+  };
+  for (const m of d.missing ?? []) {
+    const usable = m.options.filter((o) => o.kind === "course" && o.code && o.why !== "not_in_catalog");
+    const opts = usable.length ? usable : m.options.filter((o) => o.kind === "course" && o.code);
+    if (m.need === "all" && opts.length === 1) {
+      const o = opts[0], code = o.code!;
+      if (o.why === "same_term") lines.push(`${code} is in ${here} too. It needs to come earlier.`);
+      else if (o.why === "later") lines.push(`${code} is planned for ${label(o.at_term ?? term)}. It needs to come before ${here}.`);
+      else if (o.why === "grade_low") lines.push(`${code} needs a grade of ${o.min_grade} or better${o.grade ? ` (you have ${o.grade})` : ""}.`);
+      else if (o.why === "not_in_catalog") lines.push(`${code} is in this course's rules but not in the current catalog, so it can't be added.`);
+      else lines.push(`Take ${code} before ${here}. It's not in your plan yet.`);
+      if (o.why === "same_term" || o.why === "later") { if (earlier) actions.push({ key: `mv:${code}`, text: `Move ${code} to ${earlier.label}`, run: () => onMove(code, earlier.ordinal) }); }
+      else if (o.why === "not_in_plan" || !o.why) addEarlier(code);
+    } else if (opts.length) {
+      const names = opts.map((o) => o.code!);
+      lines.push(`Take ${m.need === "n" ? `${m.n ?? 2} more of` : "one of"} ${list(names)} before ${here}.`);
+      opts.filter((o) => o.why === "not_in_plan").slice(0, 3).forEach((o) => addEarlier(o.code!));
+    } else if (m.options[0]?.text) lines.push(`${m.options[0].text} is needed.`);
+  }
+  if (!earlier && lines.length) lines.push("This is your first term. If you've already taken it, add it under Credit before college.");
+  const cant = (d.unchecked ?? []).map((u) => u.text).filter(Boolean);
+  if (cant.length) lines.push(`${isError ? "Also, " : ""}${isError ? "p" : "P"}art of this can't be checked automatically: “${cant.slice(0, 2).join("”, “")}”. Confirm it yourself.`);
+  if (!lines.length) lines.push(isError ? "Some requisites aren't met yet." : issue.message);
+
+  const tree = d.requisites ? fromResult(d.requisites, d as never) : null;
+  const Icon = isError ? AlertTriangle : Info;
+  return (
+    <div role={isError ? "alert" : "note"} className={`mt-1.5 rounded border-l-4 bg-surface px-2 py-1.5 text-xs leading-snug ${isError ? "border-bad text-warn-ink" : "border-unk text-ink-2"}`}>
+      {lines.map((l, i) => <p key={i} className="flex gap-1.5 font-medium">{i === 0 && <Icon size={13} className="mt-px shrink-0" aria-hidden />}<span className={i === 0 ? "" : "pl-[19px]"}>{l}</span></p>)}
+      {actions.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap gap-1.5 pl-[19px]">
+          {actions.slice(0, 3).map((a) => (
+            <button key={a.key} disabled={busy === a.key} onClick={async () => { setBusy(a.key); try { await a.run(); } finally { setBusy(null); } }}
+              className="inline-flex items-center gap-1 rounded-md border-2 border-ink/30 bg-surface px-2 py-1 text-[12px] font-bold text-ink hover:bg-tint disabled:opacity-50"><Plus size={12} aria-hidden />{a.text}</button>
+          ))}
+        </div>
+      )}
+      {tree && (
+        <div className="pl-[19px]">
+          <button onClick={() => setOpen(!open)} aria-expanded={open} className="mt-1 inline-flex items-center gap-0.5 text-[12px] font-bold text-ink-2 underline-offset-2 hover:text-ink hover:underline">
+            {open ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}Why?
+          </button>
+          {open && <div className="mt-1.5 text-ink"><Requisites root={tree} /></div>}
+        </div>
+      )}
+    </div>
+  );
+}

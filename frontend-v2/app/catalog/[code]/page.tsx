@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { use } from "react";
 import { useSchool } from "../../providers";
-import Requisites from "@/components/Requisites";
+import Requisites, { unitWord } from "@/components/Requisites";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import AddToPlan from "@/components/AddToPlan";
 import { Card, Skeleton } from "@/components/ui";
@@ -19,6 +19,7 @@ export default function CoursePage({ params }: { params: Promise<{ code: string 
   if (!c) return <main className="mx-auto max-w-3xl space-y-4"><Skeleton className="h-48 rounded-xl" /><Skeleton className="h-32 rounded-xl" /></main>;
   const tags = (school?.filter_attributes ?? []).flatMap((k) => c.attributes[k] ?? []);
   const root = c.requisites?.rules.root;
+  const unit = school?.calendar?.unit_label ?? "credits";
   return (
     <main className="mx-auto max-w-3xl space-y-4">
       <Link href="/catalog" className="inline-flex items-center gap-1 text-sm font-semibold text-ink-3 hover:underline"><ArrowLeft size={14} aria-hidden />Catalog</Link>
@@ -27,7 +28,7 @@ export default function CoursePage({ params }: { params: Promise<{ code: string 
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{c.code}</h1>
           <p className="mt-1 text-xl text-ink-3">{c.title}</p>
           <div className="mt-3 flex flex-wrap gap-2 text-sm font-semibold">
-            <span className="rounded-md bg-surface/80 px-3 py-1">{c.credits[0] === c.credits[1] ? c.credits[0] : `${c.credits[0]}–${c.credits[1]}`} credits</span>
+            <span className="rounded-md bg-surface/80 px-3 py-1">{c.credits[0] === c.credits[1] ? unitWord(c.credits[0], unit) : `${c.credits[0]}–${c.credits[1]} ${unit}`}</span>
             {c.grading && <span className="rounded-md bg-surface/80 px-3 py-1">{c.grading}</span>}
           </div>
           <div className="mt-4"><AddToPlan code={c.code} title={c.title} credits={c.credits[0]} /></div>
@@ -45,10 +46,13 @@ export default function CoursePage({ params }: { params: Promise<{ code: string 
         <h2 className="mb-2 text-lg font-semibold">Requisites</h2>
         {c.requisites_text ? (
           <>
-            <p className="rounded-2xl bg-canvas px-4 py-3 text-sm">{c.requisites_text}</p>
-            {root ? <div className="mt-3 text-sm"><Requisites root={root} /></div>
-              : <p className="mt-3 text-sm text-ink-2">{c.requisites ? "This requisite text could not be read automatically; use the catalog wording above." : "Not yet machine-read, so the planner cannot check this course automatically."}</p>}
-            {c.requisites && c.requisites.status !== "approved" && <p className="mt-2 text-xs text-ink-2">Machine-read, not yet reviewed by a person ({c.requisites.confidence} confidence).</p>}
+            {root ? <Requisites root={root} />
+              : <p className="text-sm text-ink-2">{c.requisites ? "We couldn't read this requisite automatically. Use the catalog wording below." : "Not yet machine-read, so the planner can't check this course automatically."}</p>}
+            <details className="mt-4 text-sm">
+              <summary className="cursor-pointer font-semibold text-ink-2 hover:text-ink">Catalog wording</summary>
+              <p className="mt-2 rounded-2xl bg-canvas px-4 py-3">{c.requisites_text}</p>
+            </details>
+            {c.requisites && c.requisites.status !== "approved" && <p className="mt-2 text-xs text-ink-2">Read by software, not yet reviewed by a person ({c.requisites.confidence} confidence).</p>}
           </>
         ) : <p className="text-sm text-ink-2">No requisites listed.</p>}
       </Card>
