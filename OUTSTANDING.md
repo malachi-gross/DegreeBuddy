@@ -124,3 +124,8 @@ Credit units: the planner now takes the free-elective size, light-load cap, "mos
 ## Requisites UX (done this stretch, follow-ups)
 - Course page shows requisites as chips (all of / pick one / "or", grade and same-term labels, catalog sentence collapsed). Board warnings say what to do, with one-click "Add X to <earlier term>" / "Move X" and a "Why?" that opens the same block with each course's state.
 - Later: show plan status (done / planned earlier) on the course page block itself when the course is in the plan; chips for other screens that still print requisites as plain text (audit panel, what-if, share view); check phone drag-and-drop with the longer warnings.
+
+
+## Landing hero and nicknames
+- Schools now have an optional `nickname` in the theme data (Tar Heels, Wolfpack, Blue Devils), shown on the hero school chips and as "Go <nickname>." Still to do: check each nickname and its use against the schools' brand and trademark rules (same open question as the logos); show it elsewhere (school switcher, share view) only if it feels natural.
+- The 8+ school marquee on the landing hero is built but not seen with real data (only 3 schools exist); check it when a fourth to eighth school is added, along with the Search schools box and the card grid.

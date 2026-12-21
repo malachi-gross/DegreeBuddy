@@ -19,7 +19,7 @@ DUKE = SchoolConfig(
         "NW": "Investigating the natural world", "QC": "Quantitative and computational reasoning", "SB": "Social and behavioral analysis", "WR": "Writing (Trinity)",
     },
     # Duke blue; no logo file yet (permission is the same open question as the other schools), so the header shows the monogram
-    theme={"accent": "#012169", "deep": "#001A57", "on_accent": "#FFFFFF", "tint": "#E8ECF5", "short_name": "Duke", "monogram": "D"},
+    theme={"accent": "#012169", "deep": "#001A57", "on_accent": "#FFFFFF", "tint": "#E8ECF5", "short_name": "Duke", "nickname": "Blue Devils", "monogram": "D"},
     email_domains=("duke.edu",),
     # Duke counts COURSE UNITS: a standard course is 1.0, a degree is 34 units, a full load is 4 to 5 courses
     engine={"term_credit_limits": [3, 5], "degree_credits": 34, "elective_credits": 1.0, "light_cap": 4.0, "default_course_credits": 1.0,
