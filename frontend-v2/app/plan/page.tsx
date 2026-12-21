@@ -134,12 +134,15 @@ export default function PlanPage() {
                 unchecked ? `No prerequisite problems found, but ${unchecked} course${unchecked > 1 ? "s" : ""} could not be fully checked.` : "No prerequisite problems found."}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <div className="flex w-full flex-col gap-2 print:hidden">
+            <div className="flex flex-wrap items-center gap-2">
             <Select label="Entry term" prefix="Start" value={plan.entry.season} onChange={(season) => setEntry({ ...plan.entry, season })} options={seasons.map((n) => ({ value: n, label: n[0].toUpperCase() + n.slice(1) }))} />
             <Select label="Entry year" value={plan.entry.year} onChange={(year) => setEntry({ ...plan.entry, year })} options={Array.from({ length: 8 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => ({ value: y, label: String(y) }))} />
             <Checkbox checked={plan.showSummers} onChange={setShowSummers}>Show summers</Checkbox>
             <span className="px-2 text-sm font-bold tabular-nums text-ink-2">{total} / {degree} credits</span>
             {audits.length > 0 && <Button variant="soft" size="md" onClick={() => setDetail(audits[0].slug)} className="lg:hidden">View audit</Button>}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
             <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
             <Button variant="secondary" disabled={!plan.courses.length} onClick={() => setWhatIf(true)} title="Compare how your courses count toward other majors"><GitCompareArrows size={14} aria-hidden /><span className="max-sm:sr-only">What if</span></Button>
             <Button variant="soft" onClick={() => setAdvisor(true)} title="Ask questions about your plan"><Bot size={14} aria-hidden /><span className="max-sm:sr-only">Ask buddy</span></Button>
@@ -147,6 +150,7 @@ export default function PlanPage() {
             <Button variant="secondary" disabled={!plan.courses.length} onClick={() => downloadIcs(`${school?.slug ?? "degree"}-plan`, planToIcs(slots, plan.courses))} title="Download the plan as a calendar file (.ics) for Google, Apple or Outlook Calendar"><CalendarPlus size={14} aria-hidden /><span className="max-sm:sr-only">Calendar</span></Button>
             <Button variant="secondary" onClick={() => window.print()} title="Opens the print dialog; choose Save as PDF"><Printer size={14} aria-hidden /><span className="max-sm:sr-only">Print</span></Button>
             <Button variant="ghost" onClick={() => { if (confirm("Clear your whole plan?")) reset(); }}><Eraser size={14} aria-hidden className="sm:hidden" /><span className="max-sm:sr-only">Clear</span></Button>
+            </div>
           </div>
         </div>
         {preview && (
