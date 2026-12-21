@@ -2,11 +2,13 @@
 import { Button } from "./ui";
 import ShareDialog from "./ShareDialog";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { usePlan } from "@/lib/plan";
 import { Select } from "@/components/controls";
+import { Menu } from "@/components/Menu";
+import { Ellipsis, X } from "lucide-react";
 
 type Cloud = ReturnType<typeof usePlan>["cloud"];
 const LABEL = { local: "", loading: "Loading…", saved: "Saved", saving: "Saving…", error: "Could not save. Retrying on your next change.", conflict: "" } as const;
@@ -18,8 +20,16 @@ export default function PlanBar({ cloud }: { cloud: Cloud }) {
   const [err, setErr] = useState<string | null>(null);
   const run = (f: () => Promise<unknown>) => f().then(() => setErr(null)).catch((e) => setErr(e instanceof Error ? e.message : "Something went wrong."));
 
+  const [hideNote, setHideNote] = useState(true);
+  useEffect(() => { try { setHideNote(localStorage.getItem("degreebuddy.hideLocalNote") === "1"); } catch { setHideNote(false); } }, []);
   if (!cloud.signedIn) {
-    return <p className="mb-4 rounded-r-md border-l-4 border-accent bg-tint px-3 py-2 text-sm text-ink-2 print:hidden">Your plan is saved only in this browser. <Link href="/signin" className="font-semibold text-ink underline">Sign in</Link> to keep it in your account and share it with a link.</p>;
+    if (hideNote) return null;
+    return (
+      <p className="mb-3 flex items-start gap-2 text-[13px] text-ink-2 print:hidden">
+        <span className="min-w-0 flex-1">Saved only in this browser. <Link href="/signin" className="font-semibold text-ink underline">Sign in</Link> to keep it in your account and share it with a link.</span>
+        <button onClick={() => { try { localStorage.setItem("degreebuddy.hideLocalNote", "1"); } catch { /* private mode */ } setHideNote(true); }} aria-label="Dismiss" className="-mt-0.5 rounded p-0.5 hover:bg-ink/10"><X size={14} /></button>
+      </p>
+    );
   }
   const active = cloud.plans.find((p) => p.id === cloud.activeId);
 
@@ -48,11 +58,13 @@ export default function PlanBar({ cloud }: { cloud: Cloud }) {
       {!cloud.importOffer && (
         <div className="flex flex-wrap items-center gap-2">
           <Select label="Saved plan" prefix="Plan" className="max-w-56" value={cloud.activeId ?? ""} onChange={(id) => run(() => cloud.switchTo(id))} options={cloud.plans.map((p) => ({ value: p.id, label: p.name }))} />
-          <Button variant="secondary" size="md" onClick={() => { const n = prompt("Name for the new plan", `Plan ${cloud.plans.length + 1}`); if (n?.trim()) run(() => cloud.create(n.trim())); }}>New plan</Button>
-          <Button variant="secondary" size="md" onClick={() => { const n = prompt("Rename plan", active?.name ?? ""); if (n?.trim()) run(() => cloud.rename(n.trim())); }}>Rename</Button>
-          <Button variant="secondary" size="md" onClick={() => setHist(true)}>History</Button>
           <Button variant="secondary" size="md" onClick={() => setShare(true)} disabled={!cloud.activeId || cloud.status === "saving" || cloud.status === "conflict"}>Share</Button>
-          <Button variant="danger" size="md" onClick={() => { if (confirm(`Delete “${active?.name}” and its history?`)) run(cloud.remove); }}>Delete</Button>
+          <Menu label="Plan options" button={<><Ellipsis size={16} aria-hidden /><span className="sr-only">Plan options</span></>} items={[
+            { label: "New plan…", onClick: () => { const n = prompt("Name for the new plan", `Plan ${cloud.plans.length + 1}`); if (n?.trim()) run(() => cloud.create(n.trim())); } },
+            { label: "Rename…", onClick: () => { const n = prompt("Rename plan", active?.name ?? ""); if (n?.trim()) run(() => cloud.rename(n.trim())); } },
+            { label: "History", onClick: () => setHist(true) },
+            { label: "Delete plan…", danger: true, divider: true, onClick: () => { if (confirm(`Delete “${active?.name}” and its history?`)) run(cloud.remove); } },
+          ]} />
           <span role="status" aria-live="polite" className="px-2 text-sm text-ink-2">{LABEL[cloud.status]}</span>
         </div>
       )}

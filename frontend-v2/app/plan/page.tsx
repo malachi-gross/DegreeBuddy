@@ -1,6 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Bot, CalendarPlus, GitCompareArrows, ClipboardPaste, Eraser, Printer, Sparkles, X } from "lucide-react";
+import { Bot, CalendarPlus, Ellipsis, GitCompareArrows, ClipboardPaste, Eraser, Printer, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSchool } from "../providers";
 import AdvisorPanel from "@/components/AdvisorPanel";
@@ -17,6 +18,7 @@ import { api } from "@/lib/api";
 import { downloadIcs, planToIcs } from "@/lib/ics";
 import { nextSteps, tallyAudit } from "@/lib/audit";
 import PlanBar from "@/components/PlanBar";
+import { Menu, Popover } from "@/components/Menu";
 import { cohortOf, toStudent, usePlan, visibleSlots, type PlannedCourse } from "@/lib/plan";
 import type { Audit, GeneratedPlan, NodeResult, PlanOptions, PoolRequest, StudentIn } from "@/lib/types";
 import { Select, Checkbox } from "@/components/controls";
@@ -123,35 +125,50 @@ export default function PlanPage() {
   const pickerSlots = calendar.data.slots.filter((x) => !x.optional || plan.showSummers || plan.courses.some((c) => c.term === x.ordinal) || (picker && x.ordinal === picker.term)).slice(0, Math.max(slots.length, 1));
 
   return (
-    <div className="mx-auto grid max-w-[1500px] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className={`mx-auto grid max-w-[1500px] items-start gap-6 ${tracked.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]" : ""}`}>
       <main className="min-w-0">
         <PlanBar cloud={cloud} />
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Your four-year plan</h1>
-            <p className="mt-1.5 text-ink-2" aria-live="polite">
-              {plan.courses.length === 0 ? "Add courses to each term. We check prerequisites and requirements as you go." :
-                errors ? `${errors} course${errors > 1 ? "s need" : " needs"} a second look.` :
-                unchecked ? `No prerequisite problems found, but ${unchecked} course${unchecked > 1 ? "s" : ""} could not be fully checked.` : "No prerequisite problems found."}
-            </p>
+        <div className="mb-4 print:mb-2">
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+            <div className="min-w-0">
+              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Your four-year plan</h1>
+              <p className="mt-1 text-ink-2" aria-live="polite">
+                {plan.courses.length === 0 ? "Add courses to each term. We check prerequisites and requirements as you go." :
+                  errors ? `${errors} course${errors > 1 ? "s need" : " needs"} a second look.` :
+                  unchecked ? `No prerequisite problems found, but ${unchecked} course${unchecked > 1 ? "s" : ""} could not be fully checked.` : "No prerequisite problems found."}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
+              <Button variant="secondary" onClick={() => setImporting(true)} title="Paste a transcript or course list"><ClipboardPaste size={14} aria-hidden />Import</Button>
+              <Popover label="Plan settings" title="Start term and summers" button={<><SlidersHorizontal size={14} aria-hidden /><span className="max-sm:sr-only">Starts {plan.entry.season[0].toUpperCase() + plan.entry.season.slice(1)} {plan.entry.year}</span></>} panelClass="w-64">
+                {() => (
+                  <div className="space-y-3">
+                    <p className="text-xs font-bold uppercase tracking-wide text-ink-2">First term</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Select label="Entry term" value={plan.entry.season} onChange={(season) => setEntry({ ...plan.entry, season })} options={seasons.map((n) => ({ value: n, label: n[0].toUpperCase() + n.slice(1) }))} />
+                      <Select label="Entry year" value={plan.entry.year} onChange={(year) => setEntry({ ...plan.entry, year })} options={Array.from({ length: 8 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => ({ value: y, label: String(y) }))} />
+                    </div>
+                    <Checkbox checked={plan.showSummers} onChange={setShowSummers}>Show summers</Checkbox>
+                  </div>
+                )}
+              </Popover>
+              <Menu label="More actions" button={<><Ellipsis size={16} aria-hidden /><span className="max-sm:sr-only">More</span></>} items={[
+                { label: "What if…", icon: <GitCompareArrows size={14} />, onClick: () => setWhatIf(true), disabled: !plan.courses.length, title: "Compare how your courses count toward other majors" },
+                { label: "Ask buddy", icon: <Bot size={14} />, onClick: () => setAdvisor(true), title: "Ask questions about your plan" },
+                { label: "Add to calendar (.ics)", icon: <CalendarPlus size={14} />, onClick: () => downloadIcs(`${school?.slug ?? "degree"}-plan`, planToIcs(slots, plan.courses)), disabled: !plan.courses.length, title: "Download the plan for Google, Apple or Outlook Calendar" },
+                { label: "Print or save as PDF", icon: <Printer size={14} />, onClick: () => window.print() },
+                { label: "Clear plan…", icon: <Eraser size={14} />, onClick: () => { if (confirm("Clear your whole plan?")) reset(); }, danger: true, divider: true },
+              ]} />
+            </div>
           </div>
-          <div className="flex w-full flex-col gap-2 print:hidden">
-            <div className="flex flex-wrap items-center gap-2">
-            <Select label="Entry term" prefix="Start" value={plan.entry.season} onChange={(season) => setEntry({ ...plan.entry, season })} options={seasons.map((n) => ({ value: n, label: n[0].toUpperCase() + n.slice(1) }))} />
-            <Select label="Entry year" value={plan.entry.year} onChange={(year) => setEntry({ ...plan.entry, year })} options={Array.from({ length: 8 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => ({ value: y, label: String(y) }))} />
-            <Checkbox checked={plan.showSummers} onChange={setShowSummers}>Show summers</Checkbox>
-            <span className="px-2 text-sm font-bold tabular-nums text-ink-2">{total} / {degree} {unit}</span>
-            {audits.length > 0 && <Button variant="soft" size="md" onClick={() => setDetail(audits[0].slug)} className="lg:hidden">View audit</Button>}
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
+            <div className="flex min-w-0 items-center gap-2.5" title={`${total} of ${degree} ${unit} planned`}>
+              <span className="text-sm font-bold tabular-nums text-ink-2">{total} / {degree} {unit}</span>
+              <span role="progressbar" aria-label="Planned toward the degree" aria-valuenow={Math.min(100, Math.round((total / (degree || 1)) * 100))} aria-valuemin={0} aria-valuemax={100} className="h-2 w-28 overflow-hidden rounded-sm border-2 border-ink bg-surface sm:w-40"><span className="block h-full bg-accent" style={{ width: `${Math.min(100, (total / (degree || 1)) * 100)}%` }} /></span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-            <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
-            <Button variant="secondary" disabled={!plan.courses.length} onClick={() => setWhatIf(true)} title="Compare how your courses count toward other majors"><GitCompareArrows size={14} aria-hidden /><span className="max-sm:sr-only">What if</span></Button>
-            <Button variant="soft" onClick={() => setAdvisor(true)} title="Ask questions about your plan"><Bot size={14} aria-hidden /><span className="max-sm:sr-only">Ask buddy</span></Button>
-            <Button variant="secondary" onClick={() => setImporting(true)} title="Paste a transcript or course list"><ClipboardPaste size={14} aria-hidden /><span className="max-sm:sr-only">Import</span></Button>
-            <Button variant="secondary" disabled={!plan.courses.length} onClick={() => downloadIcs(`${school?.slug ?? "degree"}-plan`, planToIcs(slots, plan.courses))} title="Download the plan as a calendar file (.ics) for Google, Apple or Outlook Calendar"><CalendarPlus size={14} aria-hidden /><span className="max-sm:sr-only">Calendar</span></Button>
-            <Button variant="secondary" onClick={() => window.print()} title="Opens the print dialog; choose Save as PDF"><Printer size={14} aria-hidden /><span className="max-sm:sr-only">Print</span></Button>
-            <Button variant="ghost" onClick={() => { if (confirm("Clear your whole plan?")) reset(); }}><Eraser size={14} aria-hidden className="sm:hidden" /><span className="max-sm:sr-only">Clear</span></Button>
-            </div>
+            {tracked.length === 0 && plan.courses.length > 0 && <Link href="/programs" className="text-sm font-semibold underline underline-offset-2">Track a major or minor to see what is left</Link>}
+            {audits.length > 0 && <Button variant="soft" size="sm" onClick={() => setDetail(audits[0].slug)} className="lg:hidden">View audit</Button>}
           </div>
         </div>
         {preview && (
@@ -179,10 +196,10 @@ export default function PlanPage() {
         )}
         <UnitContext.Provider value={unit}><Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} onAddCourse={addCourse} onOverride={setOverride} /></UnitContext.Provider>
       </main>
-      <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
+      {tracked.length > 0 && <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
         <Summary audits={audits} names={names} tracked={tracked} loading={audit.isFetching} error={audit.error ? "Could not check requirements right now." : null}
           onOpen={setDetail} onFill={(p) => setPicker({ term: nextTerm, suggest: p })} />
-      </aside>
+      </aside>}
       {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
       {autoOpen && <AutoPlan unit={unit} lightCap={calendar.data.light_cap ?? 15} maxChoices={calendar.data.max_credit_choices ?? [12, 13, 14, 15, 16, 17]} seasons={seasons} edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
       {whatIf && student && <WhatIf edition={edition} student={student} programs={programs.data ?? []} tracked={tracked} trackedAudits={audit.data?.audits ?? []} names={names} onTrack={toggleProgram} onClose={() => setWhatIf(false)} />}

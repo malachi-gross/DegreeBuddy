@@ -84,14 +84,14 @@ function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, l
   const pct = cap ? Math.min(100, Math.round((credits / cap) * 100)) : 0;
   if (wide && empty) {      // nothing here yet: a slim line instead of a full card
     return (
-      <section ref={setNodeRef} aria-label={label} className={`flex items-center justify-between gap-3 rounded-lg border-2 border-dashed border-ink/40 px-3 py-2 md:col-span-2 xl:col-span-4 ${isOver ? "shadow-[0_0_0_4px_var(--color-accent)]" : ""}`}>
+      <section ref={setNodeRef} aria-label={label} className={`flex items-center justify-between gap-3 rounded-lg border-2 border-dashed border-ink/40 px-3 py-2 @xl:col-span-2 @4xl:col-span-3 @6xl:col-span-4 ${isOver ? "shadow-[0_0_0_4px_var(--color-accent)]" : ""}`}>
         <h2 className="min-w-0 font-display text-base font-bold leading-snug text-ink-2">{label}</h2>
         {!locked && <button onClick={onAdd} aria-label={`Add course to ${label}`} className="print:hidden flex shrink-0 items-center gap-1 rounded px-2 py-1 text-[13px] font-bold text-ink-2 hover:bg-tint hover:text-ink"><Plus size={14} aria-hidden />Add</button>}
       </section>
     );
   }
   return (
-    <section ref={setNodeRef} aria-label={label} className={`flex min-w-0 flex-col overflow-hidden rounded-lg border-2 border-ink bg-surface transition-shadow ${isOver ? "shadow-[0_0_0_4px_var(--color-accent)]" : ""} ${extra ? "border-dashed" : ""} ${wide ? "md:col-span-2 xl:col-span-4" : ""}`}>
+    <section ref={setNodeRef} aria-label={label} className={`flex min-w-0 flex-col overflow-hidden rounded-lg border-2 border-ink bg-surface transition-shadow ${isOver ? "shadow-[0_0_0_4px_var(--color-accent)]" : ""} ${extra ? "border-dashed" : ""} ${wide ? "@xl:col-span-2 @4xl:col-span-3 @6xl:col-span-4" : ""}`}>
       <header className={`px-3 pb-2 pt-2 text-white ${extra ? "bg-[#4a505c]" : "bg-deep"}`}>
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="min-w-0 font-display text-lg font-bold leading-snug">{label}</h2>
@@ -109,10 +109,19 @@ function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, l
   );
 }
 
-function Legend({ tags }: { tags: Tag[] }) {
+/** Slim stand-in for the "credit before college" column while it is empty. Still a drop target: drag a course here to mark it earned before college. */
+function ApChip({ onAdd }: { onAdd: () => void }) {
+  const { setNodeRef, isOver } = useDroppable({ id: "t:-1" });
+  return (
+    <button ref={setNodeRef} onClick={onAdd} title="Credit before college: AP, placement, transfer. Click to add, or drop a course here."
+      className={`print:hidden inline-flex items-center gap-1 rounded-md border-2 border-dashed px-2.5 py-1 text-[13px] font-bold hover:bg-tint hover:text-ink ${isOver ? "border-ink bg-tint text-ink" : "border-ink/40 text-ink-2"}`}><Plus size={13} aria-hidden />AP / transfer credit</button>
+  );
+}
+
+function Legend({ tags, inline }: { tags: Tag[]; inline?: boolean }) {
   if (!tags.length) return null;
   return (
-    <ul aria-label="What the colors mean" className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold text-ink-2 print:hidden">
+    <ul aria-label="What the colors mean" className={`flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold text-ink-2 print:hidden ${inline ? "" : "mb-3"}`}>
       {tags.map((t) => <li key={t.label} className="flex items-center gap-1.5"><span aria-hidden className="inline-block h-3.5 w-1.5 rounded-sm" style={{ background: t.color }} />{t.label}</li>)}
     </ul>
   );
@@ -149,16 +158,21 @@ export default function Board({ plan, slots, suggested, tagFor, issues, onMove, 
 
   return (
     <DndContext sensors={sensors} onDragStart={(e: DragStartEvent) => setActive(String(e.active.id))} onDragEnd={end} onDragCancel={() => setActive(null)}>
+      <div className="@container">
       <div className="sr-only" aria-live="polite">{live}</div>
-      <Legend tags={legend} />
-      <div className="grid items-start gap-3.5 md:grid-cols-2 xl:grid-cols-4">
-        <TermColumn term={-1} wide empty={by(-1).length === 0} label="Credit before college (AP, placement, transfer)" credits={sum(-1)} locked={locked} onAdd={() => onAdd(-1)}>{render(-1)}</TermColumn>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <Legend tags={legend} inline />
+        {by(-1).length === 0 && !locked && <ApChip onAdd={() => onAdd(-1)} />}
+      </div>
+      <div className="grid items-start gap-3.5 @xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4">
+        {by(-1).length > 0 && <TermColumn term={-1} wide empty={false} label="Credit before college (AP, placement, transfer)" credits={sum(-1)} locked={locked} onAdd={() => onAdd(-1)}>{render(-1)}</TermColumn>}
         {shown.map((sl) => (
           <TermColumn key={sl.ordinal} empty={by(sl.ordinal).length === 0 && loadIssues(sl.ordinal).length === 0} term={sl.ordinal} label={sl.label} credits={sum(sl.ordinal)} cap={sl.credit_max} extra={sl.optional} locked={locked} onAdd={() => onAdd(sl.ordinal)}>
             {render(sl.ordinal)}
             {loadIssues(sl.ordinal).map((i, k) => <p key={k} className="border-t border-t-ink/15 px-3 py-1.5 text-xs text-warn-ink">{i.message}</p>)}
           </TermColumn>
         ))}
+      </div>
       </div>
       <DragOverlay>{dragged ? <CourseRow c={dragged} tag={dragged.placeholder ? FREE_TAG : tagFor(dragged.code)} warnings={[]} overlay /> : null}</DragOverlay>
     </DndContext>
