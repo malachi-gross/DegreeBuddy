@@ -129,3 +129,8 @@ Credit units: the planner now takes the free-elective size, light-load cap, "mos
 ## Landing hero and nicknames
 - Schools now have an optional `nickname` in the theme data (Tar Heels, Wolfpack, Blue Devils), shown on the hero school chips and as "Go <nickname>." Still to do: check each nickname and its use against the schools' brand and trademark rules (same open question as the logos); show it elsewhere (school switcher, share view) only if it feels natural.
 - The 8+ school marquee on the landing hero is built but not seen with real data (only 3 schools exist); check it when a fourth to eighth school is added, along with the Search schools box and the card grid.
+
+
+## More schools (shortlist, researched)
+Goal: enough schools to see the landing marquee (8+). Platform checked from each catalog's page source, robots.txt and sitemap fetched once (no crawling yet). CourseLeaf (same platform as `platforms/courseleaf.py`): Wake Forest, Georgia Tech, Florida, Penn State, Texas A&M, Notre Dame, WashU, Illinois, UT Austin, Northwestern, Georgetown, Rice, Brown, Cornell, Maryland, Wisconsin. Coursedog (same client as Duke): Emory. Not either: Clemson, Purdue, UVA (Acalog), Virginia Tech (custom).
+First batch to build, in order: Wake Forest, Georgia Tech, Florida, Penn State, Texas A&M (then Notre Dame, WashU, Emory). Not yet checked: how well each school's requirement tables parse with the existing CourseLeaf code (needs a small spike per school), logo permission, nicknames.
