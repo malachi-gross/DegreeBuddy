@@ -9,12 +9,12 @@ const SEG: { key: keyof Tally; label: string; cls: string }[] = [
 ];
 const pct = (t: Tally, k: keyof Tally) => (total(t) ? Math.round((100 * t[k]) / total(t)) : 0);
 
-export function SegBar({ t, label, tall }: { t: Tally; label: string; tall?: boolean }) {
+export function SegBar({ t, label, tall, size }: { t: Tally; label: string; tall?: boolean; size?: "sm" | "lg" }) {
   const sum = total(t) || 1;
   const done = pct(t, "done") + pct(t, "inprog"), planned = pct(t, "planned");
   return (
     <div role="img" aria-label={`${label}: ${done}% done or in progress, ${planned}% planned, ${pct(t, "unknown")}% needs a look, ${pct(t, "missing")}% still to do`}
-      className={`flex w-full overflow-hidden rounded-sm border-2 border-ink bg-surface ${tall ? "h-4" : "h-3"}`}>
+      className={`flex w-full overflow-hidden rounded-sm border-2 border-ink bg-surface ${size === "sm" ? "h-2.5 border" : size === "lg" ? "h-6" : tall ? "h-4" : "h-3"}`}>
       {SEG.filter((s) => s.key !== "missing").map((s) => t[s.key] > 0 && <div key={s.key} className={s.cls} style={{ width: `${(100 * t[s.key]) / sum}%` }} />)}
     </div>
   );

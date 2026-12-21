@@ -142,3 +142,8 @@ Students can override a course's requisite warning on the board: confirm a condi
 
 ## Plan page layout (done)
 Top of the plan page slimmed: one toolbar (Auto-plan, Import, "Starts Fall 2026" settings popover, More menu with What if / Ask buddy / calendar / print / clear), units as a slim progress bar, one-line dismissible "saved in this browser" note, legend and an "AP / transfer credit" chip share a row (the chip is still a drop target), signed-in plan actions (New, Rename, History, Delete) moved into a menu, the progress column only appears once a program is tracked, and the term grid adapts to the width of its own column (2, 3 or 4 columns). Not yet checked: the signed-in plan bar on a phone, the print layout with the new header, a screen-reader pass on the new menus.
+
+## Plan page: progress banner and academic-year board
+- Degree progress is now a full-width banner (percent, labelled bar, requirement chips that open the audit at that section, Next up with "+", program tabs, Hide remembered per browser, collapsed by default on phones). The old side card and phone "View audit" button are gone.
+- Board terms are grouped by academic year (summers become a third column).
+- Not yet checked: tablet width and light mode on phone for the banner; screen-reader pass on the tabs and chips; chip-to-section scroll in the audit modal was only type-checked, not clicked through.

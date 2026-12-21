@@ -7,7 +7,7 @@ import { useSchool } from "../providers";
 import AdvisorPanel from "@/components/AdvisorPanel";
 import AutoPlan from "@/components/AutoPlan";
 import Detail from "@/components/audit/Detail";
-import Summary from "@/components/audit/Summary";
+import ProgressBanner from "@/components/audit/ProgressBanner";
 import Board, { UnitContext, type Tag } from "@/components/Board";
 import ImportDialog from "@/components/ImportDialog";
 import WhatIf from "@/components/WhatIf";
@@ -36,7 +36,7 @@ export default function PlanPage() {
   const { school, edition } = useSchool();
   const { plan: saved, addCourse, removeCourse, moveCourse, setStatus, setEntry, setShowSummers, replaceCourses, setOverride, reset, cloud, toggleProgram } = usePlan(school?.slug, edition);
   const [picker, setPicker] = useState<{ term: number; suggest?: PoolRequest } | null>(null);
-  const [detail, setDetail] = useState<string | null>(null);
+  const [detail, setDetail] = useState<{ slug: string; section?: string } | null>(null);
   const [importing, setImporting] = useState(false);
   const [advisor, setAdvisor] = useState(false);
   const [whatIf, setWhatIf] = useState(false);
@@ -124,7 +124,7 @@ export default function PlanPage() {
   const pickerSlots = calendar.data.slots.filter((x) => !x.optional || plan.showSummers || plan.courses.some((c) => c.term === x.ordinal) || (picker && x.ordinal === picker.term)).slice(0, Math.max(slots.length, 1));
 
   return (
-    <div className={`mx-auto grid max-w-[1500px] items-start gap-6 ${tracked.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]" : ""}`}>
+    <div className="mx-auto max-w-[1500px]">
       <main className="min-w-0">
         <PlanBar cloud={cloud} />
         <div className="mb-4 print:mb-2">
@@ -166,9 +166,10 @@ export default function PlanPage() {
               <span role="progressbar" aria-label="Planned toward the degree" aria-valuenow={Math.min(100, Math.round((total / (degree || 1)) * 100))} aria-valuemin={0} aria-valuemax={100} className="h-2 w-28 overflow-hidden rounded-sm border-2 border-ink bg-surface sm:w-40"><span className="block h-full bg-accent" style={{ width: `${Math.min(100, (total / (degree || 1)) * 100)}%` }} /></span>
             </div>
             {tracked.length === 0 && plan.courses.length > 0 && <Link href="/programs" className="text-sm font-semibold underline underline-offset-2">Track a major or minor to see what is left</Link>}
-            {audits.length > 0 && <Button variant="soft" size="sm" onClick={() => setDetail(audits[0].slug)} className="lg:hidden">View audit</Button>}
-          </div>
+                      </div>
         </div>
+        <ProgressBanner audits={audits} names={names} tracked={tracked} loading={audit.isFetching} error={audit.error ? "Could not check requirements right now." : null} unit={unit}
+          onOpen={(slug, section) => setDetail({ slug, section })} onFill={(p) => setPicker({ term: nextTerm, suggest: p })} />
         {preview && (
           <div role="region" aria-label="Auto-plan preview" className="mb-4 space-y-2 rounded-xl bg-surface p-4 outline-dashed outline-2 -outline-offset-4 outline-ink/30">
             <p className="font-semibold">Previewing an auto-generated plan <span className="font-normal text-ink-2">· dashed cards are suggestions. Nothing is saved yet.</span></p>
@@ -194,11 +195,7 @@ export default function PlanPage() {
         )}
         <UnitContext.Provider value={unit}><Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} onAddCourse={addCourse} onOverride={setOverride} /></UnitContext.Provider>
       </main>
-      {tracked.length > 0 && <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
-        <Summary audits={audits} names={names} tracked={tracked} loading={audit.isFetching} error={audit.error ? "Could not check requirements right now." : null}
-          onOpen={setDetail} onFill={(p) => setPicker({ term: nextTerm, suggest: p })} />
-      </aside>}
-      {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
+      {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail.slug} section={detail.section} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
       {autoOpen && <AutoPlan unit={unit} lightCap={calendar.data.light_cap ?? 15} maxChoices={calendar.data.max_credit_choices ?? [12, 13, 14, 15, 16, 17]} seasons={seasons} edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
       {whatIf && student && <WhatIf edition={edition} student={student} programs={programs.data ?? []} tracked={tracked} trackedAudits={audit.data?.audits ?? []} names={names} onTrack={toggleProgram} onClose={() => setWhatIf(false)} />}
       {advisor && <AdvisorPanel school={school?.name ?? "their school"} onClose={() => setAdvisor(false)} context={[

@@ -1,6 +1,6 @@
 "use client";
 import { ChevronDown, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { nextSteps, tally, tallyAudit, toConfirm } from "@/lib/audit";
 import type { Audit, PoolRequest, SectionResult } from "@/lib/types";
 import { StatusChip } from "../ui";
@@ -9,11 +9,13 @@ import { Legend, SegBar } from "./SegBar";
 
 const rank = (s: SectionResult) => ({ unsatisfied: 0, partial: 1, unknown: 2, satisfied: 3, not_applicable: 4 })[s.status];
 
-function SectionCard({ s, onFill, defaultOpen }: { s: SectionResult; onFill: (p: PoolRequest) => void; defaultOpen: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
+function SectionCard({ s, onFill, defaultOpen, focus }: { s: SectionResult; onFill: (p: PoolRequest) => void; defaultOpen: boolean; focus?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen || !!focus);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => { if (focus) ref.current?.scrollIntoView({ block: "center" }); }, [focus]);
   const t = tally(s);
   return (
-    <section className="rounded-lg border-2 border-ink bg-surface p-4">
+    <section ref={ref} className={`rounded-lg border-2 border-ink bg-surface p-4 ${focus ? "shadow-pop" : ""}`}>
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
         <span><span className="text-base font-semibold">{s.name}</span>
           {s.credits_stated && <span className="ml-2 whitespace-nowrap text-xs text-ink-2">{s.credits_stated[1] && s.credits_stated[1] !== s.credits_stated[0] ? `${s.credits_stated[0]}–${s.credits_stated[1]}` : s.credits_stated[0]} credits</span>}</span>
@@ -38,8 +40,8 @@ function Tile({ s, onFill }: { s: SectionResult; onFill: (p: PoolRequest) => voi
   );
 }
 
-export default function Detail({ audits, names, kinds, initial, onClose, onFill }: {
-  audits: Audit[]; names: Record<string, string>; kinds: Record<string, string | null>; initial: string; onClose: () => void; onFill: (p: PoolRequest) => void;
+export default function Detail({ audits, names, kinds, initial, section, onClose, onFill }: {
+  audits: Audit[]; names: Record<string, string>; kinds: Record<string, string | null>; initial: string; section?: string; onClose: () => void; onFill: (p: PoolRequest) => void;
 }) {
   const [slug, setSlug] = useState(initial);
   useEffect(() => { const h = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [onClose]);
@@ -84,7 +86,7 @@ export default function Detail({ audits, names, kinds, initial, onClose, onFill 
           )}
 
           <div className={grid ? "grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3" : `grid items-start gap-3 ${sorted.length > 1 ? "lg:grid-cols-2" : ""}`}>
-            {sorted.map((s, i) => grid ? <Tile key={i} s={s} onFill={onFill} /> : <SectionCard key={i} s={s} onFill={onFill} defaultOpen={s.status !== "satisfied"} />)}
+            {sorted.map((s, i) => grid ? <Tile key={i} s={s} onFill={onFill} /> : <SectionCard key={i} s={s} onFill={onFill} defaultOpen={s.status !== "satisfied"} focus={!!section && s.name === section && a.slug === initial} />)}
           </div>
 
           {a.optional_sections.length > 0 && <p className="text-sm text-ink-2">Also in the catalog, not required: {a.optional_sections.map((s) => s.name).join("; ")}.</p>}
