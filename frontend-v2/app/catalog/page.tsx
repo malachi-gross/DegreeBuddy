@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import { useSchool } from "../providers";
 import { Button, PageHeader, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
+import { usePlan } from "@/lib/plan";
 import { Select } from "@/components/controls";
+import { QuickAdd, useQuickAdd } from "@/components/AddToPlan";
 
 const PAGE = 24;
 const LEVELS: [number, string][] = [[1, "100s"], [2, "200s"], [3, "300s"], [4, "400s"], [5, "Graduate (500+)"]];
@@ -20,6 +22,7 @@ export default function Catalog() {
   const [subject, setSubject] = useState("");
   const [level, setLevel] = useState(0);
   const [attr, setAttr] = useState("");
+  const quick = useQuickAdd(usePlan(school?.slug, edition));
   const labelOf = (v: string) => school?.attribute_labels?.[v] ?? v;
   const tagKeys = school?.filter_attributes ?? [];
   useEffect(() => { const t = setTimeout(() => { setQ(text.trim()); setPage(0); }, 250); return () => clearTimeout(t); }, [text]);
@@ -52,21 +55,24 @@ export default function Catalog() {
         {filtered && <button type="button" onClick={() => { setSubject(""); setLevel(0); setAttr(""); setPage(0); }} className="ml-auto inline-flex items-center gap-1 text-sm font-semibold underline"><X size={14} aria-hidden />Clear filters</button>}
       </div>
       {res.error && <p role="alert" className="text-warn-ink">Could not load courses.</p>}
-      {!res.data && <div className="grid gap-3 sm:grid-cols-2">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-24 rounded-3xl" />)}</div>}
+      {!res.data && <div className="grid gap-3 sm:grid-cols-2">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>}
       {res.data && total === 0 && <p className="px-2 py-10 text-center text-ink-2">{q ? <>No courses match “{q}”{filtered ? " with these filters" : ""}.</> : "No courses match these filters."}</p>}
       <ul className="grid gap-3 sm:grid-cols-2">
         {res.data?.items.map((c) => {
           const tags = tagKeys.flatMap((k) => c.attributes[k] ?? []).slice(0, 3);
           return (
-            <li key={c.code}>
-              <Link href={`/catalog/${encodeURIComponent(c.code)}`} className="flex h-full flex-col gap-2 rounded-3xl bg-white p-4 shadow-card transition hover:-translate-y-0.5 hover:shadow-pop">
+            <li key={c.code} className="relative flex h-full flex-col rounded-xl bg-white shadow-card transition hover:-translate-y-0.5 hover:shadow-pop">
+              <Link href={`/catalog/${encodeURIComponent(c.code)}`} className="flex flex-1 flex-col gap-2 p-4 pb-2">
                 <span className="flex items-center justify-between gap-2">
                   <span className="rounded-md bg-prog-1 px-3 py-1 text-sm font-bold">{c.code}</span>
                   <span className="text-sm text-ink-2">{cr(c.credits)} cr</span>
                 </span>
                 <span className="font-medium leading-snug">{c.title}</span>
-                {tags.length > 0 && <span className="mt-auto flex flex-wrap gap-1.5">{tags.map((t) => <span key={t} className="rounded-md bg-gen px-2.5 py-0.5 text-xs font-semibold">{labelOf(t)}</span>)}</span>}
               </Link>
+              <div className="flex items-end justify-between gap-2 px-4 pb-3">
+                <span className="flex flex-wrap gap-1.5">{tags.map((t) => <span key={t} className="rounded-md bg-gen px-2.5 py-0.5 text-xs font-semibold">{labelOf(t)}</span>)}</span>
+                <span className="ml-auto shrink-0"><QuickAdd ctx={quick} code={c.code} title={c.title} credits={c.credits[0]} /></span>
+              </div>
             </li>
           );
         })}

@@ -6,12 +6,15 @@ import { useSchool } from "../../providers";
 import { ArrowLeft, Check, ExternalLink, Plus } from "lucide-react";
 import { Button, Card, Skeleton } from "@/components/ui";
 import { usePlan } from "@/lib/plan";
+import { QuickAdd, useQuickAdd } from "@/components/AddToPlan";
 import { api } from "@/lib/api";
 
 export default function ProgramPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const { school, edition } = useSchool();
-  const { plan, toggleProgram } = usePlan(school?.slug, edition);
+  const planApi = usePlan(school?.slug, edition);
+  const { plan, toggleProgram } = planApi;
+  const quick = useQuickAdd(planApi);
   const summary = useQuery({ queryKey: ["programs", edition], queryFn: () => api.programs(edition!), enabled: edition != null, staleTime: 10 * 60_000 });
   const q = useQuery({ queryKey: ["program", edition, slug], queryFn: () => api.program(edition!, slug), enabled: edition != null, retry: false });
   if (q.error) return <main className="mx-auto max-w-3xl"><Card>Program not found. <Link href="/programs" className="font-semibold underline">Back to programs</Link></Card></main>;
@@ -47,20 +50,42 @@ export default function ProgramPage({ params }: { params: Promise<{ slug: string
           </div>
         )}
       </Card>
-      {p.sample_plan?.length ? <h2 className="px-2 pt-2 text-xl font-bold">Sample plan</h2> : null}
-      <div className="grid items-start gap-4 md:grid-cols-2">
-      {p.sample_plan?.length ? p.sample_plan.map((t) => (
-        <Card key={t.term}>
-          <h2 className="mb-2 text-lg font-semibold">{t.term.replace(/ Hours$/, "")}</h2>
-          <ul className="space-y-1 text-sm">
-            {t.items.filter((r) => r[0] && !r[0].startsWith("Note")).map((r, i) => (
-              <li key={i} className={r[1] === "" && r.length === 2 && !/^\d/.test(r[r.length - 1]) ? "pt-2 font-semibold" : "flex justify-between gap-3"}>
-                <span>{r[0]}{r.length > 2 ? ` · ${r[1]}` : ""}</span><span className="shrink-0 text-ink-2">{r.length > 2 ? r[r.length - 1] : r[1]}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )) : <Card className="md:col-span-2"><p className="text-sm text-ink-2">The catalog does not publish a sample plan for this program.</p></Card>}
+      {p.sample_plan?.length ? (
+        <div className="flex flex-wrap items-end justify-between gap-2 px-1 pt-3">
+          <div><h2 className="text-2xl font-bold">Sample plan</h2><p className="text-sm text-ink-2">The catalog’s suggested order. Use <b>Add</b> to drop a course into your own plan.</p></div>
+          <span className="text-sm font-bold text-ink-2">{p.sample_plan.length} {p.sample_plan.every((x) => /year/i.test(x.term)) ? "years" : "terms"}</span>
+        </div>
+      ) : null}
+      <div className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {p.sample_plan?.length ? p.sample_plan.map((t) => {
+        const rows = t.items.filter((r) => r[0] && !r[0].startsWith("Note"));
+        const total = t.term.match(/(\d+(?:\.\d+)?) Hours$/)?.[1];
+        const nonSummer = p.sample_plan!.filter((x) => !/summer/i.test(x.term));
+        const idx = nonSummer.indexOf(t);
+        const suggest = idx >= 0 && !/year/i.test(t.term) ? quick.slots.filter((s) => !s.optional)[idx]?.ordinal : undefined;
+        return (
+          <section key={t.term} className="overflow-hidden rounded-xl border-2 border-ink bg-white">
+            <h3 className="flex items-baseline justify-between gap-2 border-b-2 border-ink bg-deep px-3.5 py-2 font-display text-lg font-bold text-white">
+              <span>{t.term.replace(/ Hours$/, "").replace(/\s*\d+(\.\d+)?$/, "")}</span>{total && <span className="font-sans text-xs font-bold uppercase tracking-wide opacity-90">{total} cr</span>}
+            </h3>
+            <ul className="divide-y divide-ink/10 text-sm">
+              {rows.map((r, i) => {
+                const isHead = r[1] === "" && r.length === 2 && !/^\d/.test(r[r.length - 1]);
+                if (isHead) return <li key={i} className="bg-tint px-3.5 py-1 text-xs font-bold uppercase tracking-wide text-ink-2">{r[0]}</li>;
+                const m = r[0].match(/^([A-Z]{2,5}) (\d{3}[A-Z]?)$/);
+                const credit = parseFloat(r[r.length - 1]);
+                return (
+                  <li key={i} className="flex items-center justify-between gap-2 px-3.5 py-2">
+                    <span className="min-w-0"><b className="block">{r[0]}</b>{r.length > 2 && <span className="block text-xs text-ink-2">{r[1]}</span>}</span>
+                    <span className="flex shrink-0 items-center gap-2"><span className="text-xs text-ink-2">{r.length > 2 ? r[r.length - 1] : r[1]}</span>
+                      {m && credit > 0 && <QuickAdd ctx={quick} code={r[0]} title={r.length > 2 ? r[1] : r[0]} credits={credit} suggest={suggest} />}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      }) : <Card className="sm:col-span-2 xl:col-span-4"><p className="text-sm text-ink-2">The catalog does not publish a sample plan for this program.</p></Card>}
       </div>
     </main>
   );
