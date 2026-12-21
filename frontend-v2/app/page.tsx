@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BookOpenCheck, CalendarDays, Check, ClipboardCheck, Download, GraduationCap, MessageCircle, Search, Share2, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Search, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useSchool } from "./providers";
@@ -8,74 +8,88 @@ import { useMe } from "@/lib/auth";
 import { api } from "@/lib/api";
 import type { School } from "@/lib/types";
 
-const STEPS = [
-  { icon: GraduationCap, title: "Pick your school", text: "Every catalog is read in full: courses, majors, minors and their requirements." },
-  { icon: BookOpenCheck, title: "Track a major", text: "See each requirement fill in as you add courses, and what is still open." },
-  { icon: CalendarDays, title: "Auto-plan the terms", text: "Get a four-year schedule that respects prerequisites, then drag courses to taste." },
-];
-
 const hasContent = (raw: string | null) => { try { const p = raw && JSON.parse(raw); return !!p && (p.programs?.length > 0 || p.courses?.length > 0); } catch { return false; } };
 
-
-const FEATURES = [
-  { icon: ClipboardCheck, title: "Requirement audit", text: "See what is done, planned and still open, down to each choice and credit count." },
-  { icon: Sparkles, title: "Auto-plan", text: "Set your preferences, like a lighter spring, and get a full schedule in seconds." },
-  { icon: Download, title: "Import courses", text: "Paste a transcript or a list of codes and we match them to the catalog." },
-  { icon: CalendarDays, title: "Calendar export", text: "Download your terms as a calendar file for Google, Apple or Outlook." },
-  { icon: Share2, title: "Share a link", text: "Send a read-only copy to an advisor or parent. Revoke it any time." },
-  { icon: MessageCircle, title: "Ask your buddy", text: "Ask what to take next. Answers come from your own plan and audit." },
+// Sample plans for the hero picture. Kinds: 0 major, 1 math/science, 2 general education, 3 elective.
+type Sample = [code: string, title: string, kind: number][][];
+const UNC: Sample = [
+  [["COMP 110", "Intro to Programming", 0], ["MATH 231", "Calculus I", 1], ["ENGL 105", "English Composition", 2]],
+  [["COMP 210", "Data Structures", 0], ["MATH 232", "Calculus II", 1], ["IDST 101", "College Thriving", 2]],
+  [["COMP 211", "Systems Fundamentals", 0], ["STOR 155", "Intro to Data Analysis", 1], ["PHIL 101", "Intro to Ethics", 2]],
+  [["COMP 301", "Foundations of Programming", 0], ["COMP 283", "Discrete Structures", 0], ["PSYC 101", "General Psychology", 2]],
+  [["COMP 311", "Computer Organization", 0], ["MATH 347", "Discrete Mathematics", 1], ["HIST 128", "American History", 2]],
+  [["COMP 410", "Data Structures II", 0], ["COMP 426", "Modern Web Programming", 0], ["ECON 101", "Intro to Economics", 2]],
+  [["COMP 455", "Models of Languages", 0], ["COMP 520", "Compilers", 0], ["ARTS 105", "Studio Art", 2]],
+  [["COMP 590", "Capstone", 0], ["", "Free elective", 3], ["", "Free elective", 3]],
 ];
-
-const FAQ = [
-  ["Is DegreeBuddy an official degree audit?", "No. It reads the published catalog and shows where your courses stand, but only your advisor and your school’s own audit are official. Anything it cannot check is listed for you to confirm."],
-  ["Do I need an account?", "Not to start. Your plan saves in your browser. Sign in with your school email to keep it across devices, share a link or ask your buddy questions."],
-  ["Does it cost anything?", "No. DegreeBuddy is free for students."],
-  ["Which schools are supported?", "Every school listed above, each read in full from its own catalog. More are on the way."],
+const NCSU: Sample = [
+  [["CSC 116", "Intro Computing: Java", 0], ["MA 141", "Calculus I", 1], ["ENG 101", "Academic Writing", 2]],
+  [["CSC 216", "Software Development", 0], ["MA 241", "Calculus II", 1], ["HES 100", "Health and Exercise", 2]],
+  [["CSC 226", "Discrete Mathematics", 0], ["ST 311", "Intro to Statistics", 1], ["COM 112", "Public Speaking", 2]],
+  [["CSC 316", "Data Structures", 0], ["CSC 230", "C and Software Tools", 0], ["PHY 205", "Physics I", 1]],
+  [["CSC 246", "Systems Concepts", 0], ["CSC 326", "Software Engineering", 0], ["ECO 201", "Microeconomics", 2]],
+  [["CSC 417", "Intro to Data Science", 0], ["CSC 401", "Algorithms", 0], ["HUM", "Humanities elective", 2]],
+  [["CSC 453", "Compilers", 0], ["CSC 462", "Operating Systems", 0], ["", "Free elective", 3]],
+  [["CSC 495", "Senior Design", 0], ["", "Free elective", 3], ["", "Free elective", 3]],
 ];
+const SAMPLES: Record<string, Sample> = { unc: UNC, ncsu: NCSU };
+const TERM_LABELS = ["Fall 1", "Spring 1", "Fall 2", "Spring 2", "Fall 3", "Spring 3", "Fall 4", "Spring 4"];
+const KIND_COLOR = ["var(--color-accent)", "#d9822b", "#7a5fd0", "#9aa3b2"];
+const KIND_NAME = ["Major", "Math and science", "General education", "Elective"];
 
-const SAMPLE_TERMS = [
-  { label: "Fall 1", cr: 10, courses: ["Intro to Programming", "Calculus I", "Academic Writing"] },
-  { label: "Spring 1", cr: 8, courses: ["Data Structures", "Calculus II", "Public Speaking"] },
-  { label: "Fall 2", cr: 6, courses: ["Systems Fundamentals", "Intro to Statistics"] },
-];
-const COURSE_COLORS = ["var(--color-accent)", "#d9822b", "#7a5fd0"];
-
-/** Product picture for the hero: a plan board with a floating audit card, themed by the current school. */
-function HeroVisual({ short }: { short: string }) {
+/** The product itself as the hero: a four-year plan with the degree audit beside it, themed by the chosen school. */
+function HeroApp({ slug, short }: { slug: string | undefined; short: string }) {
+  const terms = SAMPLES[slug ?? ""] ?? UNC;
+  const generic = !SAMPLES[slug ?? ""];
   return (
-    <div aria-hidden className="relative flex flex-col gap-5 lg:block lg:h-[600px]">
-      <div className="absolute inset-x-0 bottom-0 top-5 hidden rounded-[36px] bg-tint lg:block lg:left-6 lg:-right-6" />
-      <div className="relative overflow-hidden rounded-2xl border-2 border-ink bg-surface shadow-pop lg:absolute lg:left-0 lg:top-14 lg:w-[88%]">
-        <div className="flex items-center gap-3 bg-accent px-4 py-3 text-accent-ink">
-          <b className="font-display text-xl">{short}</b>
-          <span className="text-[11px] font-bold uppercase tracking-[0.12em] opacity-85">Degree planner</span>
-          <span className="ml-auto border-b-[3px] border-current text-sm font-bold">My plan</span>
-        </div>
-        <div className="p-4">
-          <b className="font-display text-xl">Your four-year plan</b>
-          <div className="mt-3 grid grid-cols-3 gap-2.5">
-            {SAMPLE_TERMS.map((t) => (
-              <div key={t.label} className="overflow-hidden rounded-lg border-2 border-ink">
-                <div className="flex justify-between bg-[#14213d] px-2.5 py-1.5 font-display text-[13px] font-bold text-white"><span>{t.label}</span><span className="font-body text-[10px] font-normal opacity-90">{t.cr} cr</span></div>
-                {t.courses.map((c, i) => (
-                  <div key={c} className="border-t border-ink/15 bg-surface px-2 py-1.5 text-[11px] font-semibold leading-tight" style={{ borderLeft: `5px solid ${COURSE_COLORS[i % 3]}` }}>{c}</div>
+    <div aria-hidden className="mx-auto w-full max-w-[1080px] overflow-hidden rounded-2xl border-2 border-ink bg-surface text-left shadow-[0_0_0_2px_var(--color-ink),10px_10px_0_var(--color-accent)]">
+      <div className="flex items-center gap-4 bg-accent px-4 py-3 text-accent-ink sm:px-6">
+        <b className="font-display text-xl sm:text-2xl">{short}</b>
+        <span className="hidden text-[11px] font-bold uppercase tracking-[0.14em] opacity-85 sm:inline">Degree planner</span>
+        <span className="ml-auto hidden gap-5 text-sm sm:flex"><b className="border-b-[3px] border-current">My plan</b><span className="opacity-80">Courses</span><span className="opacity-80">Majors &amp; minors</span></span>
+        <span className="ml-auto rounded-full bg-black/15 px-3 py-1 text-xs font-bold sm:ml-4">B.S. Computer Science</span>
+      </div>
+      <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[1fr_300px]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <b className="font-display text-2xl">Your four-year plan</b>
+            <span className="text-sm text-ink-2">120 credits · on track for Spring 2029</span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {terms.map((t, i) => (
+              <div key={i} className={`overflow-hidden rounded-lg border-2 border-ink ${i >= 4 ? "hidden sm:block" : ""}`}>
+                <div className="flex justify-between bg-[#14213d] px-2.5 py-1.5 font-display text-sm font-bold text-white"><span>{TERM_LABELS[i]}</span><span className="font-body text-[10px] font-normal opacity-85">{t.length * 3 + (i % 2)} cr</span></div>
+                {t.map(([code, title, kind], j) => (
+                  <div key={j} className="border-t border-ink/15 bg-surface px-2.5 py-1.5" style={{ borderLeft: `5px solid ${KIND_COLOR[kind]}` }}>
+                    <div className="text-xs font-extrabold leading-tight">{generic || !code ? title : code}</div>
+                    {!generic && code && <div className="truncate text-[11px] leading-tight text-ink-2">{title}</div>}
+                  </div>
                 ))}
               </div>
             ))}
           </div>
-        </div>
-      </div>
-      <div className="relative rounded-2xl border-2 border-ink bg-surface p-4 shadow-[5px_5px_0_var(--color-ink)] lg:absolute lg:right-0 lg:top-[352px] lg:w-[270px]">
-        <div className="flex items-baseline justify-between"><b className="font-display text-lg">Degree progress</b><span className="text-[11px] font-bold text-ink-2">On track</span></div>
-        {[["Major core", 62, "var(--color-ok)"], ["General education", 41, "var(--color-part)"], ["Minor", 18, "var(--color-unk)"]].map(([l, v, c]) => (
-          <div key={l as string} className="mt-3">
-            <div className="flex items-baseline justify-between text-xs font-semibold"><span>{l}</span><b className="text-base">{v}%</b></div>
-            <div className="mt-1 h-2.5 rounded-[3px] border-2 border-ink"><div className="h-full" style={{ width: `${v}%`, background: c as string }} /></div>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2">
+            {KIND_NAME.map((n, k) => <span key={n} className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-sm" style={{ background: KIND_COLOR[k] }} />{n}</span>)}
           </div>
-        ))}
+        </div>
+        <aside className="flex flex-col gap-4 rounded-xl border-2 border-ink p-4">
+          <b className="font-display text-xl">Degree progress</b>
+          <div className="flex items-center gap-4">
+            <svg viewBox="0 0 80 80" className="size-20 shrink-0 -rotate-90"><circle cx="40" cy="40" r="32" fill="none" stroke="var(--color-free)" strokeWidth="10" /><circle cx="40" cy="40" r="32" fill="none" stroke="var(--color-ok)" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${0.62 * 201} 201`} /></svg>
+            <div><b className="font-display text-4xl leading-none">62%</b><div className="mt-1 text-xs text-ink-2">of Computer Science, B.S.</div></div>
+          </div>
+          {[["Major core", 78, "var(--color-ok)"], ["General education", 41, "var(--color-part)"], ["Minor", 18, "var(--color-unk)"]].map(([l, v, c]) => (
+            <div key={l as string}>
+              <div className="flex items-baseline justify-between text-xs font-semibold"><span>{l}</span><b className="text-sm">{v}%</b></div>
+              <div className="mt-1 h-2.5 rounded-[3px] border-2 border-ink"><div className="h-full" style={{ width: `${v}%`, background: c as string }} /></div>
+            </div>
+          ))}
+          <div className="mt-1 flex flex-col gap-1.5 border-t-2 border-ink/15 pt-3 text-xs font-semibold">
+            <span className="flex items-center gap-2"><span className="grid size-5 shrink-0 place-items-center rounded-full bg-ok text-white"><Check size={12} strokeWidth={3} /></span>Prerequisites checked</span>
+            <span className="flex items-center gap-2"><TriangleAlert size={18} className="shrink-0 text-part" />1 course to confirm with your advisor</span>
+          </div>
+        </aside>
       </div>
-      <span className="absolute left-3 top-0 hidden items-center gap-2 rounded-full border-2 border-ink bg-surface py-1.5 pl-2 pr-3.5 text-[13px] font-bold shadow-[3px_3px_0_var(--color-ink)] lg:inline-flex"><span className="grid size-5 place-items-center rounded-full bg-ok text-white"><Check size={12} strokeWidth={3} /></span>Prerequisites checked</span>
-      <span className="absolute bottom-6 left-5 hidden rounded-xl bg-[#14213d] px-4 py-3 text-white shadow-[4px_4px_0_var(--color-accent)] lg:block"><span className="block text-[11px] font-bold uppercase tracking-[0.1em] opacity-75">Auto-plan</span><span className="font-display text-xl font-bold">8 terms in 2 seconds</span></span>
     </div>
   );
 }
@@ -124,33 +138,24 @@ export default function Home() {
   const shown = schools.filter((s) => `${s.name} ${s.theme.short_name ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
   const cols = schools.length <= 2 ? "sm:grid-cols-2" : schools.length <= 6 ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5";
   return (
-    <main className="mx-auto max-w-[1160px] px-1 pb-10">
-      <section className="grid items-center gap-10 py-6 sm:py-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10">
-        <div className="flex flex-col gap-5">
-          <p className="inline-flex self-start rounded-full bg-tint px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-link">Your degree, mapped</p>
-          <h1 className="text-4xl font-bold leading-[1.03] sm:text-6xl">{short ? `Plan your ${short} degree, term by term.` : "Plan your whole degree, term by term."}</h1>
-          <p className="max-w-[46ch] text-lg text-ink-2">DegreeBuddy reads your school’s catalog, checks every requirement for your major and lays out a schedule that actually works. Free, no account needed to start.</p>
-          {schools.length > 1 && (
-            <div className="flex flex-col gap-2.5">
-              <span className="text-xs font-bold uppercase tracking-wider text-ink-2">Choose your school</span>
-              <div className="flex flex-wrap items-center gap-2.5">
-                {schools.slice(0, 2).map((s) => (
-                  <button key={s.slug} onClick={() => chooseSchool(s.slug)} aria-pressed={s.slug === school?.slug}
-                    className={`rounded-full border-2 border-ink px-4 py-2 font-bold transition-colors ${s.slug === school?.slug ? "bg-accent text-accent-ink" : "bg-surface hover:bg-tint"}`}>{s.theme.short_name ?? s.name}</button>
-                ))}
-                {schools.length > 2 && <a href="#pick" className="px-1.5 py-2 font-bold underline-offset-2 hover:underline">+ {schools.length - 2} more ↓</a>}
-              </div>
-            </div>
-          )}
-          <div className="mt-1 flex flex-wrap gap-3.5">
-            {school && <button onClick={() => go(school.slug)} className="inline-flex items-center gap-2 rounded-[10px] border-2 border-ink bg-accent px-6 py-3.5 text-[17px] font-extrabold text-accent-ink shadow-[4px_4px_0_var(--color-ink)] transition-transform hover:-translate-y-0.5">{plans[school.slug] ? "Open my plan" : `Plan at ${short}`}<ArrowRight size={18} aria-hidden /></button>}
-            <a href="#how" className="rounded-[10px] border-2 border-ink px-5 py-3.5 text-[17px] font-bold hover:bg-tint">See how it works</a>
+    <main className="pb-6">
+      <section className="-mx-4 -mt-6 bg-gradient-to-b from-tint to-transparent px-4 pb-14 pt-12 sm:-mx-8 sm:px-8 sm:pt-16">
+        <div className="mx-auto flex max-w-[1160px] flex-col items-center gap-6 text-center">
+          <h1 className="max-w-[18ch] text-4xl font-bold leading-[1.03] sm:text-6xl">{short ? `Plan your ${short} degree, term by term.` : "Plan your whole degree, term by term."}</h1>
+          <p className="max-w-[52ch] text-lg text-ink-2">DegreeBuddy reads your school’s catalog, checks every requirement for your major and builds a schedule that actually works. Free, no account needed.</p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {schools.length > 1 && schools.slice(0, 2).map((s) => (
+              <button key={s.slug} onClick={() => chooseSchool(s.slug)} aria-pressed={s.slug === school?.slug}
+                className={`rounded-full border-2 border-ink px-4 py-2 font-bold transition-colors ${s.slug === school?.slug ? "bg-accent text-accent-ink" : "bg-surface hover:bg-tint"}`}>{s.theme.short_name ?? s.name}</button>
+            ))}
+            {schools.length > 2 && <a href="#pick" className="px-1.5 py-2 font-bold underline-offset-2 hover:underline">+ {schools.length - 2} more ↓</a>}
           </div>
+          {school && <button onClick={() => go(school.slug)} className="inline-flex items-center gap-2 rounded-[10px] border-2 border-ink bg-accent px-7 py-4 text-lg font-extrabold text-accent-ink shadow-[4px_4px_0_var(--color-ink)] transition-transform hover:-translate-y-0.5">{plans[school.slug] ? "Open my plan" : `Plan at ${short}`}<ArrowRight size={18} aria-hidden /></button>}
         </div>
-        <HeroVisual short={short ?? "DegreeBuddy"} />
+        <div className="mt-12"><HeroApp slug={school?.slug} short={short ?? "DegreeBuddy"} /></div>
       </section>
 
-      <section id="pick" aria-labelledby="pick-h" className="mb-14 mt-4 scroll-mt-6">
+      <section id="pick" aria-labelledby="pick-h" className="mx-auto mb-12 mt-6 max-w-[1160px] scroll-mt-6">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-ink-2">Choose your school</span>
@@ -168,53 +173,7 @@ export default function Home() {
         {shown.length === 0 && <p className="mt-4 text-ink-2">No school matches “{q}”.</p>}
       </section>
 
-      <div className="mb-12 flex flex-wrap justify-between gap-x-6 gap-y-2 border-y-2 border-ink py-4 text-[15px] font-bold">
-        <span>Reads the official catalog</span><span>Free for students</span><span>No account to start</span><span>Independent, not an official audit</span>
-      </div>
-
-      <section id="how" aria-labelledby="how-h" className="mb-14 scroll-mt-6">
-        <h2 id="how-h" className="mb-5 text-3xl font-bold sm:text-4xl">How it works</h2>
-        <ol className="grid gap-6 sm:grid-cols-3">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="flex flex-col gap-2 border-t-4 border-ink pt-4">
-              <span className="grid size-9 place-items-center rounded-full bg-accent font-extrabold text-accent-ink">{i + 1}</span>
-              <span className="font-display text-2xl font-bold">{s.title}</span>
-              <span className="text-ink-2">{s.text}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section aria-labelledby="feat-h" className="mb-14">
-        <h2 id="feat-h" className="mb-5 text-3xl font-bold sm:text-4xl">Everything for the four-year plan</h2>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((f) => (
-            <div key={f.title} className="flex flex-col gap-2 rounded-xl border-2 border-ink bg-surface p-5">
-              <span className="grid size-11 place-items-center rounded-[10px] bg-tint text-link"><f.icon size={22} aria-hidden /></span>
-              <b className="font-display text-xl">{f.title}</b>
-              <span className="text-[15px] text-ink-2">{f.text}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="mb-14 flex flex-wrap items-center gap-6 rounded-2xl border-2 border-ink bg-tint p-6 sm:px-9 sm:py-8">
-        <div className="flex min-w-[260px] flex-1 flex-col gap-2">
-          <h2 className="text-2xl font-bold sm:text-3xl">Independent, free and honest about its limits</h2>
-          <p className="max-w-[64ch] text-ink-3">DegreeBuddy is not affiliated with or endorsed by {school?.name ?? "any school"}. It never counts a requirement as done unless it can prove it, and it tells you what to confirm with your advisor.</p>
-        </div>
-        {school && <button onClick={() => go(school.slug)} className="rounded-lg border-2 border-ink bg-accent px-6 py-3 font-extrabold text-accent-ink">Start planning</button>}
-      </section>
-
-      <section aria-labelledby="faq-h" className="mb-6">
-        <h2 id="faq-h" className="mb-3 text-3xl font-bold sm:text-4xl">Questions</h2>
-        {FAQ.map(([q2, a]) => (
-          <details key={q2} className="group border-b-2 border-ink py-4">
-            <summary className="cursor-pointer text-[17px] font-bold">{q2}</summary>
-            <p className="mt-2.5 max-w-[70ch] text-ink-3">{a}</p>
-          </details>
-        ))}
-      </section>
+      <p className="mx-auto max-w-[1160px] border-t-2 border-ink py-4 text-center text-sm font-bold text-ink-2">Free for students · No account to start · Independent, not an official audit</p>
     </main>
   );
 }
