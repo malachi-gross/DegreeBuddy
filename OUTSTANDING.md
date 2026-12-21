@@ -36,15 +36,15 @@ Longer background lives in `STATUS.md`.
 - [x] `.DS_Store` untracked and ignored
 
 ## Auto-planner coverage (sweep of all 200 audited programs, 2027-fall, 8 terms, empty plan)
-Result after fixes: 181 plan OK/with gaps, 19 do not. Fixed this session: `sub` maximums ignored (philosophy-minor), candidate crowding for `sub` minimums and capped slices (economics, history minor), practicum/internship courses named by code treated as unplannable (13 programs).
-Still failing, with causes:
-- [ ] Required course codes missing from the catalog (planner cannot schedule, audit cannot match): applied-sciences-major-bs (APPL 697/698), community-global-public-health-major-bsph (HBEH 571), health-policy-management-major-bsph (HPM 330/350), jewish-studies-minor (JWST 100), pharmaceutical-sciences-minor (CHEM 261L coreq), radiologic-science-major-bs (HSCI 440). Decide: drop such requirements with an explicit "not plannable" note instead of failing the whole plan
-- [ ] Placement-based prerequisites (SPAN 261/267, ARAB 203 etc. reachable only by placement/permission): hispanic-studies-minor, translation-minor, spanish-professions-minor, romance-languages-major-ba (2 concentrations), asian-studies-major-ba (arab, korean, persian)
-- [ ] Repeatable course needed twice (EXSS 593, 3 cr, pool needs 6): exercise-sport-science-major-ba-fitness-professional. Planner takes each course once
-- [ ] music-major-bmus: pool of 3 codes cannot reach its 8-credit minimum (check the parse)
-- [ ] failed_verification (planner and engine disagree): biology-major-bs-quantitative-biology-track, biomedical-engineering-major-bs, best-minor, spanish-professions-minor
+Result: 196 of 200 plan (OK or with gaps). Fixed so far, each with a regression test: `sub` maximums, candidate crowding for `sub` slices, practicums named by code, requirements that cannot be scheduled (now skipped and reported in `PlanResult.skipped`, shown in the auto-plan preview), prerequisite closure depth (language sequences), program-stated credit totals above the school default.
+Still failing:
+- [ ] best-minor: engine rejects the plan, EDUC 532/615/689 not completed before EDUC 7xx (look at ordering/concurrency for graduate courses)
+- [ ] spanish-professions-minor: track exclusivity constraint ("may not use the core courses of another track") is not modeled in the planner
+- [ ] exercise-sport-science-major-ba-fitness-professional: needs EXSS 593 twice (repeatable, 3 cr, pool needs 6); planner takes each course once
+- [ ] music-major-bmus: a pool of 3 codes cannot reach its 8-credit minimum (probably a parse error; check the page)
 - [ ] Slow plans (10-15 s): aerospace-studies-minor, asian-studies-major-ba-general-concentration, hindi-urdu-minor, mathematics-major-bs, neuroscience-major-bs
-- [ ] The sweep script lives in the scratchpad; move it to `backend/pathfinder/tools/` or a test marked slow
+- [ ] The sweep scripts live in the scratchpad; move them to `backend/pathfinder/tools/` or a slow-marked test
+- [ ] Skipped requirements: show a "Not scheduled" marker on the Plan page after Accept (today it appears only in the preview and in the audit)
 
 ## Data gaps found while parsing programs
 - [ ] ~70 course codes appear on program pages but not in the catalog (retired or cross-list variants, e.g. CHEM 102H, ASIA/GEOG/WGST 447, ARTH 267). Programs keep them; audits cannot match them. Decide: add aliases, or drop retired codes.

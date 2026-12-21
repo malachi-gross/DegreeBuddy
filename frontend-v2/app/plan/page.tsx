@@ -143,6 +143,11 @@ export default function PlanPage() {
           <div role="region" aria-label="Auto-plan preview" className="mb-4 space-y-2 rounded-[22px] bg-white p-4 outline-dashed outline-2 -outline-offset-4 outline-ink/30">
             <p className="font-semibold">Previewing an auto-generated plan <span className="font-normal text-ink-2">· dashed cards are suggestions. Nothing is saved yet.</span></p>
             <p className="text-sm text-ink-2">{preview.result.message}</p>
+            {!!preview.result.skipped?.length && (
+              <p role="note" className="rounded-2xl bg-[#fff1e4] px-3.5 py-2 text-sm">
+                <strong>Not scheduled:</strong> {preview.result.skipped.map((s) => `${s.code} (${s.reason})`).join("; ")}. These stay as open items in your degree audit. Check them with your advisor.
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <button onClick={() => { replaceCourses(plan.courses); setPreview(null); }} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Accept plan</button>
               <button onClick={() => setPreview(null)} className="rounded-full bg-canvas px-5 py-2 text-sm font-semibold">Discard</button>

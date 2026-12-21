@@ -138,3 +138,35 @@ def test_required_practicum_named_by_code_is_schedulable():
     res = generate_plan(cat, student(), ["p"])
     assert res.status in ("ok", "verified_with_gaps"), res.message
     assert "AAA 493" in {i.code for i in res.items}
+
+
+def test_unschedulable_requirement_is_skipped_and_reported_not_fatal():
+    """A required course that is not in the catalog (or is permission-only) used to make the whole plan infeasible.
+    Now the rest is planned, the course is listed as skipped, and the real audit still shows it unmet."""
+    cat = CatalogView({"AAA 100": course("AAA 100"), "AAA 200": course("AAA 200")}, {"AAA 200": Requisites.model_validate({"root": {"type": "all_of", "children": [C("AAA 100"), C("GHOST 101")]}})},
+                      {"p": ProgramInfo("p", "p", "major", ProgramRequirements.model_validate({"sections": [sec("Core", {"type": "all_of", "children": [C("AAA 200"), C("GHOST 999")]})]}))}, cfg=EngineConfig())
+    res = generate_plan(cat, student(), ["p"])
+    assert res.status == "verified_with_gaps", (res.status, res.message)
+    assert {s["code"] for s in res.skipped} == {"GHOST 101", "GHOST 999"}
+    codes = {i.code for i in res.items}
+    assert {"AAA 100", "AAA 200"} <= codes                      # the schedulable part is still planned, with its real prerequisite
+    audit = res.audits[0]
+    assert audit["status"] != "satisfied"                       # the missing course is not silently counted as done
+
+
+def test_deep_prerequisite_chain_is_fully_available():
+    """Regression (Arabic / Spanish programs): a 5-course sequence needed the bottom course, which was beyond the 3-level closure."""
+    chain = [f"LNG {n}" for n in (101, 102, 203, 204, 300)]
+    reqs = {chain[i]: {"root": C(chain[i - 1])} for i in range(1, 5)}
+    prog = {"p": {"sections": [sec("Core", C("LNG 300"))]}}
+    res = generate_plan(cat_of(chain, reqs, prog), student(), ["p"])
+    assert res.status in ("ok", "verified_with_gaps"), res.message
+    assert [i.code for i in sorted(res.items, key=lambda i: i.term) if i.code] == chain
+
+
+def test_program_stated_total_raises_the_credit_target():
+    """Regression (Biomedical Engineering B.S.): the program states 124 hours; electives were only filled to the school default of 120."""
+    prog = {"p": {"sections": [sec("Core", C("AAA 100"))], "constraints": [{"kind": "min_total_credits", "value": 33, "text": "The degree requires 33 hours."}]}}
+    res = generate_plan(cat_of(CODES, REQS, prog, degree_credits=30), student(), ["p"])
+    assert res.status in ("ok", "verified_with_gaps"), res.message
+    assert sum(i.credits for i in res.items) >= 33

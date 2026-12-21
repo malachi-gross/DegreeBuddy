@@ -1,9 +1,11 @@
 """Compile requirement trees + requisites into a CP-SAT model, solve, then verify with the rules engine."""
 from __future__ import annotations
+import copy
+import dataclasses
 import re
 from dataclasses import dataclass, field
 from ortools.sat.python import cp_model
-from pathfinder.core.rules import CourseNode, SelectNode, ConditionNode, GroupNode, NOfNode, ProgramRequirements, walk
+from pathfinder.core.rules import Requisites, CourseNode, SelectNode, ConditionNode, GroupNode, NOfNode, ProgramRequirements, walk
 from pathfinder.core.terms import Calendar
 from pathfinder.engine import CatalogView, Enrollment, StudentRecord, StudentProfile, Status, audit_program, validate_plan
 from pathfinder.engine.applicability import evaluate_applicability
@@ -36,12 +38,13 @@ class PlanResult:
     audits: list[dict] = field(default_factory=list)
     issues: list[dict] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
+    skipped: list[dict] = field(default_factory=list)   # requirements left out because no course can be scheduled for them
     message: str = ""
     stats: dict = field(default_factory=dict)
 
     def to_dict(self):
         return {"status": self.status, "message": self.message, "items": [i.to_dict() for i in self.items], "terms_used": self.terms_used,
-                "audits": self.audits, "issues": self.issues, "assumptions": self.assumptions, "stats": self.stats}
+                "audits": self.audits, "issues": self.issues, "assumptions": self.assumptions, "skipped": self.skipped, "stats": self.stats}
 
 
 def _iround(x: float) -> int:
@@ -54,6 +57,7 @@ class _Model:
         self.m = cp_model.CpModel()
         self.true = self.m.NewConstant(1)
         self.assumptions: set[str] = set()
+        self.skipped: dict[str, str] = {}          # course code -> why it cannot be scheduled
         self.flags: dict[str, list[str]] = {}
         cal = Calendar.from_cohort(cat.cfg.terms, student.profile.cohort)
         if cal is None:
@@ -116,7 +120,7 @@ class _Model:
                     cand.update(sorted([c for c in mem if not hit(c)], key=key)[: self.opt.max_candidates_per_pool])
         # prerequisite closure: courses a candidate needs, so the solver may schedule them
         frontier = set(cand)
-        for _ in range(3):
+        for _ in range(8):                      # language sequences run 5+ deep (300 <- 204 <- 203 <- 102 <- 101)
             nxt: set[str] = set()
             for c in frontier:
                 r = cat.requisites_for(c)
@@ -149,6 +153,22 @@ class _Model:
             if match_selector(n.pool, info, cat, ap):
                 seen.add(r); out.append(r)
         return out
+
+    def _unschedulable(self, classes: set[str]) -> str | None:
+        """Why no course in this class can ever be scheduled by the planner, or None. A completed course is never unschedulable."""
+        if any(c in self.fixed_reps for c in classes):
+            return None
+        reasons = set()
+        for c in classes:
+            if self.cat.info(c) is None:
+                reasons.add("is not in this catalog edition")
+                continue
+            r = self.cat.requisites_for(c)
+            if r is not None and r.root is not None and isinstance(r.root, ConditionNode):
+                reasons.add("can only be entered with permission or placement")
+                continue
+            return None
+        return sorted(reasons)[0] if reasons else None
 
     def _plannable(self, c: str, explicit: bool = False) -> bool:
         """Filler picks skip practicums, internships and independent study; a course a requirement names by code is always allowed."""
@@ -219,6 +239,11 @@ class _Model:
         rel = lambda timing: (timing, ctx["term"]) if ctx["term"] is not None else None
         if isinstance(node, CourseNode):
             classes = {cat.rep(c) for c in [node.code, *node.aliases, *node.formerly]}
+            why = self._unschedulable(classes)
+            if why:
+                # nothing can be scheduled for this (not in the catalog, or permission/placement only): leave it out of the model and say so
+                self.skipped.setdefault(node.code, why)
+                return False
             if node.min_grade:
                 self.assumptions.add("Minimum grades in requisites and requirements are assumed to be met.")
             if ctx["strict"] or node.exclusive:
@@ -373,7 +398,10 @@ class _Model:
     def finish(self):
         m, opt, cat = self.m, self.opt, self.cat
         el_cr = _iround(opt.elective_credits)
-        deg = _iround(cat.cfg.degree_credits) if cat.cfg.degree_credits else None
+        # the school default, or more if a tracked program states a higher total (e.g. "the degree program requires 124 hours")
+        stated = max((c.value for r in self.rules.values() for c in r.constraints if c.kind == "min_total_credits" and c.value), default=0)
+        total = max(cat.cfg.degree_credits or 0, stated)
+        deg = _iround(total) if total else None
         self.e = {}
         self.load = {}
         self.used = {}
@@ -460,6 +488,39 @@ class _Model:
         return st
 
 
+def _prune(node, drop: set[str]):
+    """The requirement tree without the courses the planner could not schedule (None if nothing is left)."""
+    if isinstance(node, CourseNode):
+        return None if node.code in drop else node
+    if isinstance(node, (GroupNode, NOfNode)):
+        kids = [k for k in (_prune(c, drop) for c in node.children) if k is not None]
+        if not kids:
+            return None
+        return node.model_copy(update={"children": kids, **({"n": min(node.n, len(kids))} if isinstance(node, NOfNode) else {})})
+    return node
+
+
+def _without_skipped(cat: CatalogView, drop: set[str]) -> CatalogView:
+    """A view of the catalog whose program rules and requisites ignore `drop`, used only to verify the plan."""
+    if not drop:
+        return cat
+    v = copy.copy(cat)
+    progs = {}
+    for slug, p in cat.programs.items():
+        if p.rules is None:
+            progs[slug] = p
+            continue
+        secs = []
+        for sec in p.rules.sections:
+            root = _prune(sec.root, drop)
+            if root is not None:
+                secs.append(sec.model_copy(update={"root": root}))
+        progs[slug] = dataclasses.replace(p, rules=p.rules.model_copy(update={"sections": secs}))
+    v.programs = progs
+    v.requisites = {c: (r.model_copy(update={"root": _prune(r.root, drop)}) if r.root is not None else r) for c, r in cat.requisites.items()}
+    return v
+
+
 def generate_plan(cat: CatalogView, student: StudentRecord, programs: list[str], options: PlanOptions | None = None) -> PlanResult:
     opt = options or PlanOptions()
     missing = [p for p in programs if p not in cat.programs or cat.programs[p].rules is None]
@@ -472,6 +533,9 @@ def generate_plan(cat: CatalogView, student: StudentRecord, programs: list[str],
     st = M.solve()
     stats = {"candidates": len(M.cands), "variables": len(M.x), "solver": M.solver.StatusName(st), "seconds": round(M.solver.WallTime(), 2)}
     res = PlanResult("infeasible", stats=stats, assumptions=sorted(M.assumptions))
+    res.skipped = [{"code": c, "reason": w} for c, w in sorted(M.skipped.items())]
+    if M.skipped:
+        res.assumptions.append("Left out because the planner cannot schedule them: " + "; ".join(f"{c} ({w})" for c, w in sorted(M.skipped.items())) + ". Check these with your advisor.")
     if missing:
         res.assumptions.append(f"No machine-readable requirements yet for: {', '.join(missing)} (left out of the plan).")
     if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
@@ -499,16 +563,19 @@ def generate_plan(cat: CatalogView, student: StudentRecord, programs: list[str],
         if i.code and cat.rep(i.code) not in have:
             rec.enrollments.append(Enrollment(i.code, i.term, "planned"))
     bad: list[str] = []
+    vcat = _without_skipped(cat, set(M.skipped))        # requirements the planner had to leave out must not fail the check
     for slug in M.programs:
-        a = audit_program(cat, StudentRecord(list(rec.enrollments), student.profile, rec.terms, rec.unassigned_credits), slug)
-        res.audits.append(a.to_dict())
+        record = lambda: StudentRecord(list(rec.enrollments), student.profile, rec.terms, rec.unassigned_credits)
+        a = audit_program(vcat, record(), slug)
+        # the audit shown to the student is the real one: requirements that were left out still read as unmet there
+        res.audits.append((audit_program(cat, record(), slug) if vcat is not cat else a).to_dict())
         for c in a.constraints:
             if c["status"] == "unsatisfied":
                 bad.append(f"{slug}: {c['text'][:60]}")
         for s in a.sections:
             if s.result.status in (Status.UNSATISFIED, Status.PARTIAL):
                 bad.append(f"{slug}: {s.name}")
-    issues = validate_plan(cat, rec)
+    issues = validate_plan(vcat, rec)
     res.issues = [i.to_dict() for i in issues if i.severity != "info"]
     errs = [i for i in issues if i.severity == "error"]
     if bad or errs:
