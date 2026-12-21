@@ -112,7 +112,7 @@ Credit units: the planner now takes the free-elective size, light-load cap, "mos
 - [ ] LATER: add single-match aliases for those dangling prerequisite codes (when exactly one catalog course shares the subject and number, e.g. "Mathematics 122" -> MATH 122L). Leave ambiguous ones (MATH 218: 218D or 218L) alone. A guess about which course Duke meant, so mark them as aliases of kind "formerly" and review the list first.
 - [ ] Only 157 of the 316 active undergraduate programs have a requirements page (72 of 122 majors); missing ones are mostly Interdepartmental and Earth & Ocean Sciences. Pratt engineering and other school-specific pages not checked.
 - [ ] Course codes the rules schema still cannot hold: `ENGLISH 313A-1`, `CEE 315-20` (hyphen suffixes) and numeric ranges like `MUSIC 210-3`; the parse agents noted them and worked around them.
-- [ ] Duke logo and permission (same open question as the other schools). Other screens in "units" not checked: audit panel wording, share view, print, ICS, advisor prompt, import (term caps).
+- [ ] Duke logo is in (the Duke D from Wikimedia Commons, marked public domain but trademarked, recolored white like UNC's); permission is the same open question as the other schools. Other screens in "units" not checked: audit panel wording, share view, print, ICS, advisor prompt, import (term caps).
 - [ ] Duke student import: transcripts and degree audits were not tried (only UNC's audit has been tuned).
 
 ## Progress log
