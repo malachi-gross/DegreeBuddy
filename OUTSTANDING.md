@@ -25,9 +25,17 @@ Longer background lives in `STATUS.md`.
 - [ ] ICS (calendar) export of a plan. Share links (`/s/<token>`, read-only snapshots, 90-day expiry, revocable) and print / Save as PDF are done.
 - [ ] Share links: signed-out students cannot create one (needs an account); no cleanup job for expired shares yet
 - [ ] Production mailer for sign-in emails. Decision: use Resend (later; needs an API key and a verified sending domain)
-- [ ] AI advisor chat (needs LLM key)
-- [ ] UNC Summer I/II split
-- [ ] Second school to prove the adapter abstraction
+- [ ] AI advisor chat (needs LLM key). Open design question: how much of the plan and audit the model may see
+- [x] UNC Summer I/II split: not needed. Pathfinder plans by year, not by course section, so summer is one term.
+- [ ] Second school (Duke or NC State) to prove the adapter abstraction. In discussion, see "Second school" below
+
+## Product gaps (not yet scheduled)
+- [ ] Planner has no "what if I switch majors" comparison and no per-term preferences (light spring, no 8am, max credits per term)
+- [ ] No transfer-credit or AP equivalency lookup; students enter those courses by hand
+- [ ] No advisor or admin view of student plans
+- [ ] No publish gate for the draft edition (the UI shows a "Developer preview" banner on draft editions)
+- [ ] No deploy setup (hosting, environments, secrets, CI)
+- [ ] 4 programs still without rules (see Data / product)
 
 ## Hygiene
 - [x] `npm run build` passes (run from a copy in the scratchpad so the dev server's `.next` is untouched; do the same next time)
@@ -49,6 +57,10 @@ Fixed, each with a regression test: `sub` maximums, candidate crowding for `sub`
 - [ ] Gen Ed exclusions ("not used for Global Language requirement") not expressible
 - [ ] Engine/audit does not scope `program_sub_limit` constraints; check English Comparative and Contemporary European Studies
 - [ ] asian-studies-minor parsed at low confidence (course list lives on the major page); rerun with the major page text
+
+## Second school
+- [ ] Decide the school (Duke or NC State) and what catalog access looks like; check robots.txt and terms before crawling
+- [ ] Find out what the UNC adapter hard-codes (course code pattern, gen-ed vocabulary, term calendar, email domains, requisite and program page formats) and move it into school config
 
 ## Progress log
 - Programs: 156 parsed by Sonnet subagents (8 per agent), all schema-valid, loaded as `needs_review`/`auto`; audit sanity check ran on all 201 with no crashes; backup of rules tables taken before load (scratchpad `rules_backup_before_load.sql`).
