@@ -53,7 +53,7 @@ export interface Issue {
 }
 
 export interface Slot { ordinal: number; key: string; label: string; name: string; year: number; kind: string; optional: boolean; credit_min: number; credit_max: number }
-export interface Calendar { slots: Slot[]; terms: { name: string; optional: boolean }[]; degree_credits: number | null }
+export interface Calendar { slots: Slot[]; terms: { name: string; optional: boolean }[]; degree_credits: number | null; light_cap?: number; max_credit_choices?: number[]; unit_label?: string }
 export interface PlanItem { code: string | null; title: string; credits: number; term: number; kind: "course" | "free_elective"; flags: string[] }
 export interface GeneratedPlan {
   status: "ok" | "verified_with_gaps" | "failed_verification" | "infeasible" | "error";
@@ -67,7 +67,7 @@ export interface School {
   filter_attributes?: string[];
   theme: { accent?: string; deep?: string; on_accent?: string; tint?: string; short_name?: string; monogram?: string; logo?: string; logo_kind?: "mark" | "wordmark" };
   email_domains?: string[];
-  calendar?: { terms: { name: string; optional: boolean }[]; degree_credits: number | null };
+  calendar?: { terms: { name: string; optional: boolean }[]; degree_credits: number | null; light_cap?: number; max_credit_choices?: number[]; unit_label?: string };
   published_edition: { id: number; label: string; status?: string } | null;
 }
 

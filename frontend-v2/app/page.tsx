@@ -32,7 +32,19 @@ const NCSU: Sample = [
   [["CSC 453", "Compilers", 0], ["CSC 462", "Operating Systems", 0], ["", "Free elective", 3]],
   [["CSC 495", "Senior Design", 0], ["", "Free elective", 3], ["", "Free elective", 3]],
 ];
-const SAMPLES: Record<string, Sample> = { unc: UNC, ncsu: NCSU };
+const DUKE: Sample = [
+  [["COMPSCI 101L", "Introduction to Computer Science", 0], ["MATH 111L", "Laboratory Calculus I", 1], ["ENGLISH 101", "The Art of Reading", 2], ["PHIL 101", "Introduction to Philosophy", 2]],
+  [["COMPSCI 201", "Data Structures and Algorithms", 0], ["MATH 112L", "Laboratory Calculus II", 1], ["POLSCI 116", "Introduction to American Politics", 2], ["", "Free elective", 3]],
+  [["COMPSCI 210D", "Introduction to Computer Systems", 0], ["MATH 212", "Multivariable Calculus", 1], ["PHYSICS 151L", "Introductory Mechanics", 1], ["", "Free elective", 3]],
+  [["COMPSCI 250D", "Computer Architecture", 0], ["MATH 221", "Linear Algebra", 1], ["STA 230", "Probability", 1], ["CHEM 101DL", "Core Concepts in Chemistry", 1]],
+  [["COMPSCI 330", "Design and Analysis of Algorithms", 0], ["COMPSCI 310", "Introduction to Operating Systems", 0], ["COMPSCI 316", "Introduction to Database Systems", 0], ["", "Free elective", 3]],
+  [["COMPSCI 372", "Introduction to Applied Machine Learning", 0], ["COMPSCI 408", "Delivering Software", 0], ["ECE 230L", "Microelectronic Devices and Circuits", 1], ["", "Free elective", 3]],
+  [["COMPSCI 390", "Topics in Computer Science", 0], ["", "Free elective", 3], ["", "Free elective", 3], ["", "Free elective", 3]],
+  [["", "Free elective", 3], ["", "Free elective", 3], ["", "Free elective", 3], ["", "Free elective", 3]],
+];
+const SAMPLES: Record<string, Sample> = { unc: UNC, ncsu: NCSU, duke: DUKE };
+// how a school counts: Duke plans in course units (a degree is 34, a normal course is 1)
+const COUNT: Record<string, { total: string; unit: string; perCourse: number }> = { duke: { total: "34 units", unit: "units", perCourse: 1 } };
 const TERM_LABELS = ["Fall 1", "Spring 1", "Fall 2", "Spring 2", "Fall 3", "Spring 3", "Fall 4", "Spring 4"];
 const KIND_COLOR = ["var(--color-accent)", "#d9822b", "#7a5fd0", "#9aa3b2"];
 const KIND_NAME = ["Major", "Math and science", "General education", "Elective"];
@@ -41,6 +53,7 @@ const KIND_NAME = ["Major", "Math and science", "General education", "Elective"]
 function HeroApp({ slug, short }: { slug: string | undefined; short: string }) {
   const terms = SAMPLES[slug ?? ""] ?? UNC;
   const generic = !SAMPLES[slug ?? ""];
+  const count = COUNT[slug ?? ""] ?? { total: "120 credits", unit: "cr", perCourse: 3 };
   return (
     <div aria-hidden className="mx-auto w-full max-w-[1080px] overflow-hidden rounded-2xl border-2 border-ink bg-surface text-left shadow-[0_0_0_2px_var(--color-ink),10px_10px_0_var(--color-accent)]">
       <div className="flex items-center gap-4 bg-accent px-4 py-3 text-accent-ink sm:px-6">
@@ -53,12 +66,12 @@ function HeroApp({ slug, short }: { slug: string | undefined; short: string }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4">
             <b className="font-display text-2xl">Your four-year plan</b>
-            <span className="text-sm text-ink-2">120 credits · on track for Spring 2029</span>
+            <span className="text-sm text-ink-2">{count.total} · on track for Spring 2029</span>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {terms.map((t, i) => (
               <div key={i} className={`overflow-hidden rounded-lg border-2 border-ink ${i >= 4 ? "hidden sm:block" : ""}`}>
-                <div className="flex justify-between bg-[#14213d] px-2.5 py-1.5 font-display text-sm font-bold text-white"><span>{TERM_LABELS[i]}</span><span className="font-body text-[10px] font-normal opacity-85">{t.length * 3 + (i % 2)} cr</span></div>
+                <div className="flex justify-between bg-[#14213d] px-2.5 py-1.5 font-display text-sm font-bold text-white"><span>{TERM_LABELS[i]}</span><span className="font-body text-[10px] font-normal opacity-85">{count.perCourse === 1 ? t.length : t.length * 3 + (i % 2)} {count.unit}</span></div>
                 {t.map(([code, title, kind], j) => (
                   <div key={j} className="border-t border-ink/15 bg-surface px-2.5 py-1.5" style={{ borderLeft: `5px solid ${KIND_COLOR[kind]}` }}>
                     <div className="text-xs font-extrabold leading-tight">{generic || !code ? title : code}</div>

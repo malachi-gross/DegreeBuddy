@@ -2,10 +2,14 @@
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { ChevronDown, ChevronRight, CircleCheck, Circle, Clock, GripVertical, Plus, X } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import type { Plan, PlannedCourse } from "@/lib/plan";
 import type { Issue, Slot } from "@/lib/types";
 import { Select } from "@/components/controls";
+
+/** What this school calls credits ("credits" or "units"); the board writes the short form next to every number. */
+export const UnitContext = createContext<string>("credits");
+const short = (u: string) => (u === "credits" ? "cr" : u);
 
 export interface Tag { label: string; color: string }     // color: a solid CSS color that marks the program (or Gen Ed / elective) a course counts toward
 interface Props {
@@ -35,7 +39,7 @@ function CourseRow({ c, tag, warnings, onRemove, onStatus, overlay, suggested }:
           <button {...listeners} {...attributes} aria-label={`Move ${name}. Press space to pick up, arrow keys to move, space to drop.`}
             className="flex min-w-0 cursor-grab touch-none items-center gap-0.5 overflow-hidden whitespace-nowrap text-left text-[14px] font-extrabold active:cursor-grabbing"><GripVertical size={13} className="-ml-1.5 shrink-0 opacity-30 group-hover:opacity-80" aria-hidden />{name}</button>
         )}
-        <span className="ml-auto shrink-0 whitespace-nowrap text-xs font-bold tabular-nums text-ink-2">{c.credits} cr</span>
+        <span className="ml-auto shrink-0 whitespace-nowrap text-xs font-bold tabular-nums text-ink-2">{c.credits} {short(useContext(UnitContext))}</span>
         {c.term >= 0 && onStatus && !suggested && !c.placeholder && (
           <Select label={`Status of ${c.code}`} value={c.status} onChange={onStatus} icon={STATUS_ICON[c.status]} className={`!p-1 ${c.status === "planned" ? "text-ink-2" : c.status === "completed" ? "!text-ok" : "!text-part"}`}
             options={[{ value: "planned", label: "Planned" }, { value: "in_progress", label: "In progress" }, { value: "completed", label: "Done" }]} />
@@ -87,6 +91,7 @@ function requisiteHint(w: Issue): string {
 }
 
 function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, locked, empty }: { term: number; label: string; credits: number; children: React.ReactNode; onAdd: () => void; wide?: boolean; cap?: number; extra?: boolean; locked?: boolean; empty?: boolean }) {
+  const unit = short(useContext(UnitContext));
   const { setNodeRef, isOver } = useDroppable({ id: `t:${term}`, disabled: locked });
   const heavy = term >= 0 && cap !== undefined && credits > cap;
   const pct = cap ? Math.min(100, Math.round((credits / cap) * 100)) : 0;
@@ -103,7 +108,7 @@ function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, l
       <header className={`px-3 pb-2 pt-2 text-white ${extra ? "bg-[#4a505c]" : "bg-deep"}`}>
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="min-w-0 font-display text-lg font-bold leading-snug">{label}</h2>
-          <span className={`shrink-0 text-xs font-bold uppercase tracking-wide tabular-nums ${heavy ? "text-[#ffc9bd]" : "opacity-85"}`}>{credits}{cap ? ` / ${cap}` : ""} cr{heavy ? " · heavy" : ""}</span>
+          <span className={`shrink-0 text-xs font-bold uppercase tracking-wide tabular-nums ${heavy ? "text-[#ffc9bd]" : "opacity-85"}`}>{credits}{cap ? ` / ${cap}` : ""} {unit}{heavy ? " · heavy" : ""}</span>
         </div>
         {cap !== undefined && <div aria-hidden className="mt-1.5 h-1.5 rounded-sm bg-surface/25"><div className={`h-full rounded-sm ${heavy ? "bg-[#ff8a75]" : "bg-accent"}`} style={{ width: `${pct}%` }} /></div>}
       </header>

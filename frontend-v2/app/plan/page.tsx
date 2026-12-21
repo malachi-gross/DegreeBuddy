@@ -7,7 +7,7 @@ import AdvisorPanel from "@/components/AdvisorPanel";
 import AutoPlan from "@/components/AutoPlan";
 import Detail from "@/components/audit/Detail";
 import Summary from "@/components/audit/Summary";
-import Board, { type Tag } from "@/components/Board";
+import Board, { UnitContext, type Tag } from "@/components/Board";
 import ImportDialog from "@/components/ImportDialog";
 import WhatIf from "@/components/WhatIf";
 import Onboarding from "@/components/Onboarding";
@@ -110,6 +110,7 @@ export default function PlanPage() {
   }
   const seasons = (school?.calendar?.terms ?? [{ name: "fall", optional: false }, { name: "spring", optional: false }]).map((t) => t.name);
   const degree = calendar.data.degree_credits ?? 120;
+  const unit = calendar.data.unit_label ?? "credits";
 
   // default landing term for "find courses": the first regular term that is not yet a full load
   const load = (t: number) => plan.courses.filter((c) => c.term === t).reduce((x, c) => x + c.credits, 0);
@@ -139,7 +140,7 @@ export default function PlanPage() {
             <Select label="Entry term" prefix="Start" value={plan.entry.season} onChange={(season) => setEntry({ ...plan.entry, season })} options={seasons.map((n) => ({ value: n, label: n[0].toUpperCase() + n.slice(1) }))} />
             <Select label="Entry year" value={plan.entry.year} onChange={(year) => setEntry({ ...plan.entry, year })} options={Array.from({ length: 8 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => ({ value: y, label: String(y) }))} />
             <Checkbox checked={plan.showSummers} onChange={setShowSummers}>Show summers</Checkbox>
-            <span className="px-2 text-sm font-bold tabular-nums text-ink-2">{total} / {degree} credits</span>
+            <span className="px-2 text-sm font-bold tabular-nums text-ink-2">{total} / {degree} {unit}</span>
             {audits.length > 0 && <Button variant="soft" size="md" onClick={() => setDetail(audits[0].slug)} className="lg:hidden">View audit</Button>}
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -176,14 +177,14 @@ export default function PlanPage() {
             <button onClick={() => setLeftOut([])} aria-label="Dismiss" className="rounded-md p-0.5 hover:bg-surface/70"><X size={16} /></button>
           </div>
         )}
-        <Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} />
+        <UnitContext.Provider value={unit}><Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} /></UnitContext.Provider>
       </main>
       <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
         <Summary audits={audits} names={names} tracked={tracked} loading={audit.isFetching} error={audit.error ? "Could not check requirements right now." : null}
           onOpen={setDetail} onFill={(p) => setPicker({ term: nextTerm, suggest: p })} />
       </aside>
       {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
-      {autoOpen && <AutoPlan seasons={seasons} edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
+      {autoOpen && <AutoPlan unit={unit} lightCap={calendar.data.light_cap ?? 15} maxChoices={calendar.data.max_credit_choices ?? [12, 13, 14, 15, 16, 17]} seasons={seasons} edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
       {whatIf && student && <WhatIf edition={edition} student={student} programs={programs.data ?? []} tracked={tracked} trackedAudits={audit.data?.audits ?? []} names={names} onTrack={toggleProgram} onClose={() => setWhatIf(false)} />}
       {advisor && <AdvisorPanel school={school?.name ?? "their school"} onClose={() => setAdvisor(false)} context={[
         `School: ${school?.name}. Entry term: ${plan.entry.season} ${plan.entry.year}. Credits planned: ${total} of ${degree}.`,

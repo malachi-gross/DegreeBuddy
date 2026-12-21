@@ -22,8 +22,8 @@ function Choice<T extends string>({ name, value, onChange, options }: { name: st
   );
 }
 
-export default function AutoPlan({ edition, plan, programs, names, seasons, onPreview, onClose }: {
-  edition: number; seasons: string[]; plan: Plan; programs: string[]; names: Record<string, string>; onPreview: (r: GeneratedPlan, o: PlanOptions) => void; onClose: () => void;
+export default function AutoPlan({ edition, plan, programs, names, seasons, unit, lightCap, maxChoices, onPreview, onClose }: {
+  edition: number; seasons: string[]; unit: string; lightCap: number; maxChoices: number[]; plan: Plan; programs: string[]; names: Record<string, string>; onPreview: (r: GeneratedPlan, o: PlanOptions) => void; onClose: () => void;
 }) {
   const [opt, setOpt] = useState<PlanOptions>(DEFAULTS);
   useEffect(() => { const h = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [onClose]);
@@ -55,18 +55,18 @@ export default function AutoPlan({ edition, plan, programs, names, seasons, onPr
               { v: "use", label: "Use summers", hint: "Spread courses over summers too." }]} />
             <Choice name="Course load" value={opt.load} onChange={(v) => setOpt({ ...opt, load: v })} options={[
               { v: "balanced", label: "Balanced", hint: "Even loads across the terms you have." },
-              { v: "light", label: "Lighter", hint: "No more than 15 credits in a regular term." },
+              { v: "light", label: "Lighter", hint: `No more than ${lightCap} ${unit} in a regular term.` },
               { v: "fast", label: "Fastest", hint: "Fewest terms, heavier loads up front." }]} />
             <fieldset className="space-y-2 rounded-lg border-2 border-ink/15 p-3.5">
               <legend className="px-1 text-sm font-semibold">Your preferences <span className="font-normal text-ink-2">(optional)</span></legend>
-              <div className="flex items-center justify-between gap-3 text-sm font-semibold">Most credits in any term
-                <Select label="Most credits in any term" value={opt.max_credits ?? 0} onChange={(n) => setOpt({ ...opt, max_credits: n || null })}
-                  options={[{ value: 0, label: "No limit set" }, ...[12, 13, 14, 15, 16, 17].map((n) => ({ value: n, label: `${n} credits` }))]} />
+              <div className="flex items-center justify-between gap-3 text-sm font-semibold">Most {unit} in any term
+                <Select label={`Most ${unit} in any term`} value={opt.max_credits ?? 0} onChange={(n) => setOpt({ ...opt, max_credits: n || null })}
+                  options={[{ value: 0, label: "No limit set" }, ...maxChoices.map((n) => ({ value: n, label: `${n} ${unit}` }))]} />
               </div>
               {seasons.filter((s) => s !== "summer").map((s) => (
                 <Checkbox key={s} checked={opt.light_seasons?.includes(s as "fall") ?? false}
                   onChange={(v) => setOpt({ ...opt, light_seasons: v ? [...(opt.light_seasons ?? []), s as "fall"] : (opt.light_seasons ?? []).filter((x) => x !== s) })}>
-                  Keep {s} terms light <span className="text-xs text-ink-2">(15 credits or fewer)</span>
+                  Keep {s} terms light <span className="text-xs text-ink-2">({lightCap} {unit} or fewer)</span>
                 </Checkbox>
               ))}
             </fieldset>
