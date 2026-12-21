@@ -16,7 +16,7 @@ Identity direction chosen: school-first (the school's color, name and monogram c
 - [ ] Phase 4, page rework. DONE: plan board (compact rows, folded free electives, icon status menu, legend, consistent dialogs). DONE: catalog filters (level, requirement it counts toward) with plain-language Gen Ed labels from school config. DONE: programs grouped by degree with concentrations, program detail header and requirement list. TODO: quick add-to-plan from catalog cards (course page already has it), sample plan as a term grid, audit modal and share dialog polish (home page with school choice and sign-in refresh are done)
 - [x] Program color palette on the board: school accent, then fixed colors; legend shows them
 - [ ] Name: "Pathfinder" not checked for existing products or trademarks
-- [ ] School logos (Wikimedia Commons SVGs: UNC lockup, NC State block S) are in use; you are handling permission. Revisit before any public launch
+- [ ] School logos (Wikimedia Commons SVGs: UNC interlocking NC (recolored white), NC State block S) are in use; you are handling permission. Revisit before any public launch
 - [ ] Mockups never covered phone layouts for the home page or dark mode
 - [x] Tag legend on the plan board
 - [ ] Header polish: accent gradient, avatar chip for the signed-in user
