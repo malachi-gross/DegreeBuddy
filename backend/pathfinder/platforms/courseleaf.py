@@ -19,7 +19,7 @@ def expand_codes(code: str) -> list[str]:
     """Expand CourseLeaf cross-list notation: 'AMST/ENGL/POLI 248/WGST 249' -> 4 codes."""
     out, pending = [], []
     for tok in (t.strip() for t in code.split("/")):
-        m = re.fullmatch(r"([A-Z]{2,5})(?:\s+(\d{2,3}[A-Z]{0,2}))?", tok)
+        m = re.fullmatch(r"([A-Z]{1,5})(?:\s+(\d{2,3}[A-Z]{0,2}))?", tok)
         if not m:
             return [code]  # unrecognised shape: leave untouched, never guess
         if m.group(2):
@@ -35,6 +35,9 @@ def parse_credits(text: str) -> tuple[float, float]:
     if not nums:
         return (0.0, 0.0)
     return (min(nums), max(nums))
+
+
+_REQ_PARA = re.compile(r"^(pre-?requisites?|co-?requisites?|restrictions?)\b", re.I)
 
 
 def _field(block: Tag, name: str) -> Tag | None:
@@ -68,12 +71,20 @@ def parse_courseblocks(html: str) -> list[dict]:
     soup = BeautifulSoup(html, "lxml")
     out = []
     for b in soup.select("div.courseblock"):
-        code_el, title_el, hours_el = _field(b, "code"), _field(b, "title"), _field(b, "hours")
+        # field names differ between CourseLeaf sites (UNC: detail-code / detail-hours; NC State: detail-coursecode / detail-hours_html)
+        code_el = _field(b, "code") or _field(b, "coursecode")
+        title_el, hours_el = _field(b, "title"), _field(b, "hours") or _field(b, "hours_html")
         if not code_el:
             continue
         desc = b.select_one("p.courseblockextra")
         req_el = _field(b, "requisites")
-        known = {"code", "title", "hours", "requisites", "grading_status", "repeat_rules", "same_as", "rules___requirements"}
+        paras = [(p, clean(p.get_text(" "))) for p in b.select("p.courseblockextra")]
+        req_text, req_codes = _field_text(b, "requisites") or "", _linked_codes(req_el)
+        if req_el is None:   # sites that print requisites as plain paragraphs ("Prerequisite: ...", "Co-requisite: ...", "Restriction: ...")
+            reqs = [(p, t) for p, t in paras if _REQ_PARA.match(t)]
+            req_text = " ".join(t for _, t in reqs)
+            req_codes = list(dict.fromkeys(c for p, _ in reqs for c in _linked_codes(p)))
+        known = {"code", "coursecode", "hours_html", "title", "hours", "requisites", "grading_status", "repeat_rules", "same_as", "rules___requirements"}
         extras = {}
         for span in b.select("span.text"):
             for c in span.get("class", []):
@@ -86,8 +97,10 @@ def parse_courseblocks(html: str) -> list[dict]:
             "title": clean(title_el.get_text()).rstrip(".") if title_el else "",
             "hours": clean(hours_el.get_text()) if hours_el else "",
             "description": clean(desc.get_text(" ")) if desc else "",
-            "requisites_text": _field_text(b, "requisites") or "",
-            "requisites_codes": _linked_codes(req_el),
+            "requisites_text": req_text,
+            "requisites_codes": req_codes,
+            "paragraphs": [t for _, t in paras],
+            "emphasis": [clean(e.get_text(" ")) for e in b.select("p.courseblockextra em")],
             "grading": _field_text(b, "grading_status"),
             "repeat_rules": _field_text(b, "repeat_rules"),
             "same_as": _linked_codes(_field(b, "same_as")) or ([_field_text(b, "same_as")] if _field_text(b, "same_as") else []),
@@ -145,7 +158,7 @@ def parse_courselist(html: str) -> dict:
     return {"name": clean(name_el.get_text()) if name_el else "", "rows": rows, "footnotes": notes, "sample_plan": plan, "intro_text": intro_text}
 
 
-def _table_rows(table: Tag) -> list[dict]:
+def table_rows(table: Tag) -> list[dict]:
     rows = []
     for tr in table.select("tbody tr"):
         cls = tr.get("class", [])
@@ -191,7 +204,7 @@ def parse_requirement_blocks(html: str, container: str = "#requirementstextconta
             if ch.name in ("h1", "h2", "h3", "h4", "h5"):
                 blocks.append({"kind": "heading", "level": int(ch.name[1]), "text": clean(ch.get_text(" "))})
             elif ch.name == "table" and "sc_courselist" in cls:
-                blocks.append({"kind": "table", "rows": _table_rows(ch)})
+                blocks.append({"kind": "table", "rows": table_rows(ch)})
             elif "sc_footnotes" in cls:
                 if ch.name == "dl":
                     items = [clean(x.get_text(" ")) for x in ch.find_all(["dt", "dd"])]

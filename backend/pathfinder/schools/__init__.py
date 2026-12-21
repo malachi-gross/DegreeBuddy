@@ -4,7 +4,8 @@ from pathfinder.schools.base import SchoolConfig
 
 def _load() -> dict[str, SchoolConfig]:
     from pathfinder.schools.unc.config import UNC
-    return {c.slug: c for c in (UNC,)}
+    from pathfinder.schools.ncsu.config import NCSU
+    return {c.slug: c for c in (UNC, NCSU)}
 
 
 def get_school(slug: str) -> SchoolConfig:

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useSchool } from "@/app/providers";
+import { useMe } from "@/lib/auth";
 import AccountMenu from "./AccountMenu";
 
 const NAV = [
@@ -14,7 +15,9 @@ const NAV = [
 
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const { school, error, loading } = useSchool();
+  const { school, schools, chooseSchool, error, loading } = useSchool();
+  const me = useMe();
+  const canSwitch = schools.length > 1 && !me.data;
   const [dismissed, setDismissed] = useState(false);
   const draft = school?.published_edition?.status === "draft" && !dismissed;
   const isOn = (href: string) => path === href || path.startsWith(href + "/");
@@ -37,7 +40,13 @@ export default function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="ml-auto flex min-w-0 items-center gap-2">
-          <div className="hidden whitespace-nowrap rounded-full bg-white px-4 py-2.5 text-sm font-semibold lg:block">{school?.name ?? (loading ? "Loading…" : "No school")}</div>
+          {canSwitch && school ? (
+            <select aria-label="School" value={school.slug} onChange={(e) => chooseSchool(e.target.value)} className="max-w-[10rem] truncate rounded-full bg-white px-3 py-2.5 text-sm font-semibold sm:max-w-none">
+              {schools.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
+            </select>
+          ) : (
+            <div className="hidden whitespace-nowrap rounded-full bg-white px-4 py-2.5 text-sm font-semibold lg:block">{school?.name ?? (loading ? "Loading…" : "No school")}</div>
+          )}
           <AccountMenu />
         </div>
       </header>

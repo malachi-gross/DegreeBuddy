@@ -16,7 +16,7 @@ from pathfinder.engine.pool import match_selector
 from pathfinder.engine import (CatalogView, EngineConfig, Enrollment, StudentProfile, StudentRecord, audit_program, check_requisites, validate_plan)
 from pathfinder.engine.student import TermInfo
 
-CODE = re.compile(r"^[A-Z]{2,6} \d{2,4}[A-Z]{0,2}$")
+CODE = re.compile(r"^[A-Z]{1,6} \d{2,4}[A-Z]{0,2}$")
 
 
 class EnrollmentIn(BaseModel):

@@ -33,7 +33,7 @@ import re
 from typing import Annotated, Literal, Union
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-CODE_RE = re.compile(r"^[A-Z]{2,6} \d{2,4}[A-Z]{0,2}$")
+CODE_RE = re.compile(r"^[A-Z]{1,6} \d{2,4}[A-Z]{0,2}$")
 ATTR_RE = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*:(\*|[A-Za-z0-9_\-./ ]+)$")
 Timing = Literal["before", "concurrent_ok", "concurrent_only"]
 Confidence = Literal["high", "medium", "low"]

@@ -1,0 +1,19 @@
+from pathfinder.schools.base import SchoolConfig
+from pathfinder.schools.ncsu.adapter import NCSUAdapter
+
+NCSU = SchoolConfig(
+    slug="ncsu",
+    name="NC State University",
+    catalog_year="2026-27",
+    sitemap_url="https://catalog.ncsu.edu/sitemap.xml",
+    make_adapter=lambda sitemap: NCSUAdapter(sitemap),
+    attribute_namespaces={"ncsu.gep": "General Education Program (GEP) category tags", "ncsu.offered": "Typical terms a course is offered"},
+    program_kinds=("major", "minor", "certificate", "concentration", "gen_ed", "other"),
+    evaluable_condition_kinds=("gpa", "residency"),
+    theme={"accent": "#CC0000"},
+    email_domains=("ncsu.edu",),
+    engine={"term_credit_limits": [12, 18], "degree_credits": 120,
+            "terms": [{"name": "fall", "offset": 0, "credit_min": 12, "credit_max": 18},
+                      {"name": "spring", "offset": 1, "credit_min": 12, "credit_max": 18},
+                      {"name": "summer", "offset": 1, "optional": True, "credit_min": 0, "credit_max": 9, "kind": "summer"}]},
+)
