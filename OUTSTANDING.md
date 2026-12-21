@@ -3,6 +3,13 @@
 Add items as we find them; delete or move to "Done" when finished. Quick, related fixes are done in place and not listed.
 Longer background lives in `STATUS.md`.
 
+## Next session (start here)
+Estimated 1 hour for all three, in this order:
+1. Audit modal polish (`components/audit/`): restyle requirement rows, status chips and progress bars to match the board; check at 390 px. About 20 min.
+2. Share dialog polish (`components/ShareDialog.tsx`): layout, copy-link button, on/off states. About 10 min.
+3. Quick add-to-plan from catalog cards (compact term picker inside a card, reusing `components/AddToPlan.tsx` logic), and add-to-plan from program sample-plan rows. About 15 min.
+Then: sample plan as a term grid on program detail, 768 px check, dark mode. After each change re-check every page at 390 / 768 / 1440 with real device emulation, run `tsc`, `eslint`, the production build and `pytest`, and commit.
+
 ## UI
 Identity direction chosen: school-first (the school's color, name and monogram carry the page; "by Pathfinder" is a small credit). See `UI_REVIEW.md` for the review and the mockups' rationale.
 - [x] Phase 1-3 done: school theme as config data (accent, deep, on_accent, tint, short_name, monogram; contrast-tested), Zilla Slab + Public Sans, custom Select/Checkbox/Radio (Radix Select), new button hierarchy, flat 2px-ink look, school-colored header, one dismissible preview strip, independence disclaimer footer, phone header fixed
@@ -15,9 +22,9 @@ Identity direction chosen: school-first (the school's color, name and monogram c
 - [ ] Header polish: accent gradient, avatar chip for the signed-in user
 - [ ] Dark mode (CSS tokens)
 - [x] Catalog department filter (new `/editions/{id}/subjects`)
-- [ ] Catalog filters still missing: credits, level, gen-ed attribute
+- [x] Catalog filters: level and requirement-it-counts-toward (done); credit-count filter still missing
 - [x] Pill buttons converted to `Button` (icon-only close buttons, tabs and toggle tiles intentionally left)
-- [ ] Add-to-plan from Program sample-plan rows and catalog cards
+- [ ] Add-to-plan from program sample-plan rows and catalog cards (course page already has it)
 - [ ] Re-check every page at 390 / 768 / 1440 after each UI change (use real device emulation, not plain `--window-size`)
 
 ## Data / product
