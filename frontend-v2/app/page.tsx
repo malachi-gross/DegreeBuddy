@@ -81,12 +81,14 @@ function HeroApp({ slug, school }: { slug: string | undefined; school: School | 
             {terms.map((t, i) => (
               <div key={i} className={`overflow-hidden rounded-lg border-2 border-ink ${i >= 4 ? "hidden @xl:block" : ""}`}>
                 <div className="flex justify-between bg-[#14213d] px-2.5 py-1.5 font-display text-sm font-bold text-white"><span>{TERM_LABELS[i]}</span><span className="font-body text-[10px] font-normal opacity-85">{count.perCourse === 1 ? t.length : t.length * 3 + (i % 2)} {count.unit}</span></div>
+                <div style={{ minHeight: 168 }}>
                 {t.map(([code, title, kind], j) => (
                   <div key={j} className="border-t border-ink/15 bg-surface px-2.5 py-1.5" style={{ borderLeft: `5px solid ${KIND_COLOR[kind]}` }}>
                     <div className="text-xs font-extrabold leading-tight">{generic || !code ? title : code}</div>
                     {!generic && code && <div className="truncate text-[11px] leading-tight text-ink-2">{title}</div>}
                   </div>
                 ))}
+                </div>
               </div>
             ))}
           </div>
@@ -205,15 +207,20 @@ export default function Home() {
   const active = schools.find((s) => s.slug === activeSlug) ?? school ?? null;
   const short = active?.theme.short_name ?? active?.name ?? null;
   const heroVars = useMemo(() => active ? ({ "--h-accent": active.theme.accent, "--h-ink": active.theme.on_accent ?? "#ffffff", "--h-deep": active.theme.deep ?? "#13294b", "--h-tint": active.theme.tint ?? "#e9eff6" }) as React.CSSProperties : undefined, [active]);
+  // the strip under the header (Shell) follows the school shown in the hero
+  useEffect(() => {
+    if (active?.theme.accent) document.documentElement.style.setProperty("--landing-accent", active.theme.accent);
+  }, [active?.theme.accent]);
+  useEffect(() => () => { document.documentElement.style.removeProperty("--landing-accent"); }, []);
   const shown = schools.filter((s) => `${s.name} ${s.theme.short_name ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
   const cols = schools.length <= 2 ? "sm:grid-cols-2" : schools.length <= 6 ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5";
   return (
     <main className="pb-6">
       <section className="hero-theme -mx-4 -mt-6 bg-gradient-to-b from-tint to-transparent px-4 pb-14 pt-10 transition-colors duration-500 sm:-mx-8 sm:px-8 sm:pt-14" style={heroVars}>
-        <div className="mx-auto grid max-w-[1240px] items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-12">
+        <div className="mx-auto grid max-w-[1240px] items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-12">
           <div className="flex flex-col items-start gap-6 text-left">
-            <h1 className="text-4xl font-bold leading-[1.03] sm:text-5xl xl:text-6xl">{short ? `Plan your ${short} degree, term by term.` : "Plan your whole degree, term by term."}</h1>
-            {active?.theme.nickname && <p className="-mt-3 font-display text-xl font-bold text-ink-2">Go {active.theme.nickname}.</p>}
+            <h1 className="text-4xl font-bold leading-[1.03] sm:text-5xl lg:min-h-[3.09em] xl:text-6xl">{short ? `Plan your ${short} degree, term by term.` : "Plan your whole degree, term by term."}</h1>
+            <p className="-mt-3 min-h-7 font-display text-xl font-bold text-ink-2">{active?.theme.nickname ? `Go ${active.theme.nickname}.` : ""}</p>
             <p className="max-w-[52ch] text-lg text-ink-2">DegreeBuddy reads your school’s catalog, checks every requirement for your major and builds a schedule that actually works. Free, no account needed.</p>
             {schools.length > 1 && (
               <div className="w-full">

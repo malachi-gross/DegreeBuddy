@@ -40,7 +40,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             <Link href="/" aria-label="DegreeBuddy home"><Wordmark size={44} light className="[&>b]:text-[28px] sm:[&>b]:text-[34px]" /></Link>
             <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3"><ThemeToggle /><AccountMenu /></div>
           </div>
-          <div aria-hidden className="flex h-1.5">{schools.map((s) => <i key={s.slug} className="h-full flex-1" style={{ background: s.theme.accent }} />)}</div>
+          <div aria-hidden className="h-1.5 transition-colors duration-500" style={{ background: "var(--landing-accent, #4b9cd3)" }} />
         </header>
       ) : (
       <header className="bg-gradient-to-r from-accent to-[color-mix(in_srgb,var(--color-accent)_78%,black)] text-accent-ink print:hidden">
