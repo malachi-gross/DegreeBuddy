@@ -1,17 +1,17 @@
 "use client";
 import { Check, FileUp, FileText, Loader2, TriangleAlert, Upload, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import type { ImportFileNote, ImportResult, ImportRow, Slot } from "@/lib/types";
 import type { PlannedCourse } from "@/lib/plan";
 import { Button } from "./ui";
 
 type Status = "completed" | "in_progress" | "planned";
-interface Item { row: ImportRow; on: boolean; term: number; status: Status; code: string; title: string; credits: number; flags: string[]; matched: boolean }
+interface Item { row: ImportRow; edited: boolean; on: boolean; term: number; status: Status; code: string; title: string; credits: number; flags: string[]; matched: boolean }
 
 const ACCEPT = ".xlsx,.csv,.tsv,.pdf,.docx,.txt,.md";
 const FLAG_TEXT: Record<string, string> = {
-  not_in_catalog: "Not in this catalog",
+  not_in_catalog: "Not in this catalog", requirement_heading: "Mentioned in a requirement, not a course you took",
   still_needed: "Listed as still needed",
   one_of_several: "One of several options",
   no_grade_or_term: "No grade or term, may just be a requirement",
@@ -26,6 +26,7 @@ const termKey = (season: string, year: number) => year * 10 + (SEASON_ORDER[seas
 
 /** Place an imported row on the plan: its term if the plan has that term, else before college (if it came before the plan starts) or the default. */
 function place(row: ImportRow, slots: Slot[], dflt: number): { term: number; flags: string[] } {
+  if (row.credit_source) return { term: -1, flags: [] };      // transfer, AP and credit by exam always sit in the before-college band
   if (!row.term) return { term: dflt, flags: [] };
   const slot = slots.find((s) => s.label === row.term!.label);
   if (slot) return { term: slot.ordinal, flags: [] };
@@ -35,8 +36,9 @@ function place(row: ImportRow, slots: Slot[], dflt: number): { term: number; fla
 }
 
 /** Drop spreadsheets, degree audits, transcripts or text; review what we found; add the courses you want to the plan. */
-export default function ImportDialog({ edition, slots, have, onImport, onClose }: {
-  edition: number; slots: Slot[]; have: Set<string>; onImport: (cs: PlannedCourse[]) => void; onClose: () => void;
+export default function ImportDialog({ edition, slots, have, entry, startSeasons, canMoveStart, onMoveStart, onImport, onClose }: {
+  edition: number; slots: Slot[]; have: Set<string>; entry: { year: number; season: string }; startSeasons: string[]; canMoveStart: boolean;
+  onMoveStart: (e: { year: number; season: string }) => void; onImport: (cs: PlannedCourse[]) => void; onClose: () => void;
 }) {
   const [items, setItems] = useState<Item[] | null>(null);
   const [notes, setNotes] = useState<ImportFileNote[]>([]);
@@ -53,8 +55,25 @@ export default function ImportDialog({ edition, slots, have, onImport, onClose }
     const dup = row.match != null && have.has(row.match.code);
     if (dup) flags.push("duplicate");
     const status: Status = row.status === "completed" || row.status === "in_progress" || row.status === "planned" ? row.status : p.term < 0 ? "completed" : "planned";
-    return { row, on: row.include && !dup, term: p.term, status: p.term < 0 ? "completed" : status, code: row.code, title: row.match?.title ?? row.title ?? "", credits: row.match?.credits ?? row.credits ?? 3, flags, matched: row.match != null };
+    return { row, edited: false, on: row.include && !dup, term: p.term, status: p.term < 0 ? "completed" : status, code: row.code, title: row.match?.title ?? row.title ?? "", credits: row.match?.credits ?? row.credits ?? 3, flags, matched: row.match != null };
   });
+
+  // when the plan's start term changes (see the banner below), put every course we placed ourselves where its term now is
+  const slotKey = slots.map((x) => x.label).join("|");
+  useEffect(() => {
+    setItems((cur) => cur && cur.map((i) => {
+      if (i.edited) return i;
+      const p = place(i.row, slots, dflt);
+      const flags = [...i.row.flags, ...p.flags, ...(i.flags.includes("duplicate") ? ["duplicate"] : [])];
+      return { ...i, term: p.term, flags, status: p.term < 0 ? "completed" : i.row.status === "completed" || i.row.status === "in_progress" || i.row.status === "planned" ? i.row.status : "planned" };
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slotKey]);
+
+  // courses that sit before the plan's first term: offer to start the plan where the student's record starts
+  const earliest = items?.filter((i) => i.row.term && !i.row.credit_source && i.on).map((i) => i.row.term!).sort((a, b) => termKey(a.season, a.year) - termKey(b.season, b.year))[0];
+  const first = slots[0]?.label.split(" ");
+  const suggestStart = canMoveStart && earliest && first && startSeasons.includes(earliest.season) && termKey(earliest.season, earliest.year) < termKey(first[0], +first[1]) ? earliest : null;
 
   const run = async (files: File[]) => {
     if (!files.length) return;
@@ -137,6 +156,12 @@ export default function ImportDialog({ edition, slots, have, onImport, onClose }
                     <span className="flex items-center gap-1.5 text-ink-2"><Check size={14} aria-hidden />{chosen.length} selected</span>
                     <span className="ml-auto flex gap-3"><button className="font-semibold underline underline-offset-2" onClick={() => setAll(true)}>Select all</button><button className="font-semibold underline underline-offset-2" onClick={() => setAll(false)}>Select none</button></span>
                   </div>
+                  {suggestStart && (
+                    <div className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-ink bg-tint px-4 py-3 text-sm">
+                      <span className="min-w-0 flex-1">These courses go back to <b>{suggestStart.label}</b>, but your plan starts in <b>{entry.season[0].toUpperCase() + entry.season.slice(1)} {entry.year}</b>. Start your plan in {suggestStart.label} to keep each course in the term you took it.</span>
+                      <Button variant="primary" onClick={() => onMoveStart({ year: suggestStart.year, season: suggestStart.season })}>Start my plan in {suggestStart.label}</Button>
+                    </div>
+                  )}
                   <label className="flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">Courses with no term go to</span>
                     <select className={sel} value={dflt} onChange={(e) => { const d = +e.target.value; setItems((cur) => cur && cur.map((i) => i.row.term && !i.flags.includes("outside_plan") ? i : { ...i, term: d, status: d < 0 ? "completed" : i.status })); setDflt(d); }}>
                       <option value={-1}>Before college (done)</option>{slots.map((s) => <option key={s.ordinal} value={s.ordinal}>{s.label}</option>)}
@@ -154,7 +179,7 @@ export default function ImportDialog({ edition, slots, have, onImport, onClose }
                             {i.flags.length > 0 && <div className="mt-1 flex flex-wrap gap-1.5">{i.flags.filter((f) => FLAG_TEXT[f]).map((f) => <span key={f} className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${f === "not_in_catalog" || f === "failed" || f === "withdrawn" ? "bg-warn-bg text-warn-ink" : "bg-tint text-ink-2"}`}>{FLAG_TEXT[f]}</span>)}</div>}
                           </div>
                           <div className="col-span-2 grid grid-cols-2 gap-2 sm:contents">
-                          <select aria-label={`Term for ${i.code}`} className={sel} value={i.term} onChange={(e) => { const t = +e.target.value; patch(i.row.id, { term: t, status: t < 0 ? "completed" : i.status === "completed" && i.term < 0 ? "planned" : i.status }); }}>
+                          <select aria-label={`Term for ${i.code}`} className={sel} value={i.term} onChange={(e) => { const t = +e.target.value; patch(i.row.id, { edited: true, term: t, status: t < 0 ? "completed" : i.status === "completed" && i.term < 0 ? "planned" : i.status }); }}>
                             <option value={-1}>Before college</option>{slots.map((s) => <option key={s.ordinal} value={s.ordinal}>{s.label}</option>)}
                           </select>
                           <select aria-label={`Status for ${i.code}`} className={sel} value={i.status} disabled={i.term < 0} onChange={(e) => patch(i.row.id, { status: e.target.value as Status })}>

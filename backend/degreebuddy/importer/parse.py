@@ -11,7 +11,7 @@ from degreebuddy.importer.extract import Extracted, Sheet
 MAX_ROWS = 800
 SEASONS = {"fall": "fall", "fa": "fall", "fl": "fall", "autumn": "fall", "spring": "spring", "sp": "spring", "spr": "spring",
            "summer": "summer", "su": "summer", "sm": "summer", "sum": "summer", "winter": "winter", "wi": "winter", "win": "winter"}
-_SEASON_WORD = r"(Fall|Spring|Summer|Winter|Autumn)"
+_SEASON_WORD = r"(Fall|Spring|Spr|Summer|Sum|Winter|Win|Autumn)"
 _TERM_PATTERNS = [
     re.compile(rf"\b{_SEASON_WORD}(?:\s+(?:Semester|Term|Session|Quarter))?(?:\s+(?:I{{1,2}}|1|2))?\s*,?\s*(?:of\s+)?(20\d\d)\b", re.I),
     re.compile(rf"\b(20\d\d)\s*[-/]?\s*{_SEASON_WORD}\b", re.I),
@@ -27,7 +27,7 @@ STOP_SUBJECTS = {"PAGE", "PAGES", "TOTAL", "ROOM", "BLDG", "SECTION", "SEC", "CR
 CODE_TEXT = re.compile(r"(?<![A-Za-z0-9])([A-Z]{1,6})[ \t]?[-.]?[ \t]?(\d{3,4}[A-Z]?)(?![A-Za-z0-9])")
 CODE_CELL = re.compile(r"^\s*([A-Za-z]{1,6})[ \t]?[-.]?[ \t]?(\d{3,4}[A-Za-z]?)\s*$")
 
-PASS_G = r"(?:[ABCD][+-]?|P|S|CR|TR|TC|PASS|TRN)"
+PASS_G = r"(?:[ABCD][+-]?|P|S|PS|CR|TR|TC|PASS|TRN|BE|PL|EX|CE)"
 FAIL_G = r"(?:F|U|NC|NP|WF|FAIL)"
 WITHDRAW_G = r"(?:W|WD|WP|WN|WU|WITHDRAWN)"
 PROGRESS_G = r"(?:IP|IN PROGRESS|CURRENT|REG|REGISTERED|ENROLLED)"
@@ -39,6 +39,7 @@ RE_GRADE_CR = re.compile(rf"(?<![\w])({GRADE_ANY})\s+{NUM}(?![\w.])")
 RE_GRADE_LABEL = re.compile(rf"\bGrade\s*[:=]?\s*({GRADE_ANY})(?![\w+-])", re.I)
 RE_GRADE_TRAIL = re.compile(rf"(?:^|\s)({GRADE_ANY})\s*$")
 RE_CREDITS = re.compile(r"(?<![\w.])(\d{1,2}\.\d{1,2})(?![\w.])")
+RE_HEADING = re.compile(r"^\W*(?:Overall Requirement\s+)?(?:Not\s+)?Satisfied\b|^\W*Requirement\s*:", re.I)   # "∆ Satisfied: COMP 210 (C or Higher)": codes here describe a requirement
 RE_NEEDS = re.compile(r"still needed|needs?:|remaining|not satisfied|unmet|outstanding|not met|requirements? (?:not|yet)|incomplete requirement|to be completed|select from|choose from", re.I)
 RE_DONE = re.compile(r"satisfied|completed courses|courses taken|transfer (?:work|credit|courses)|academic history|course history|work completed|in progress|currently enrolled|registered", re.I)
 RE_ALT = re.compile(r"\b(?:or|and/or|either)\b|\bone of\b|\bchoose\b|\bselect\b", re.I)
@@ -106,11 +107,18 @@ def grade_kind(g: str) -> str:
     return "pass"
 
 
+_HEADER_FILLER = {"term", "semester", "session", "quarter", "of", "the", "for", "in", "academic", "year", "courses", "classes", "taken", "plan", "schedule"}
+
+
 def _is_term_only(line: str) -> bool:
-    t = parse_term(line)
-    if not t:
+    """A heading that is just a term ("Fall 2026", "Term: Fall 2026 Semester"), not a table row that happens to mention one."""
+    if not parse_term(line):
         return False
-    return not CODE_TEXT.search(_strip_terms(line)) and len(line) < 80
+    rest = _strip_terms(line)
+    if CODE_TEXT.search(rest) or re.search(r"\d", rest):
+        return False
+    words = [w for w in re.findall(r"[A-Za-z]+", rest) if w.lower() not in _HEADER_FILLER]
+    return len(words) <= 1
 
 
 def _strip_terms(line: str) -> str:
@@ -157,6 +165,8 @@ def _finish(r: Row, today: date) -> Row:
             r.flags.append("incomplete")
         if r.grade.upper() in ("TR", "TC", "TRN") and not r.credit_source:
             r.credit_source = "transfer"
+        elif r.grade.upper() in ("BE", "PL", "EX", "CE"):
+            r.credit_source = "by_exam"
     elif r.status is None and r.season and r.year:
         start, end = _term_span(r.season, r.year)
         r.status = "completed" if today > end else "in_progress" if today >= start else "planned"
@@ -169,7 +179,9 @@ def _line_rows(line: str, ctx: _Ctx, source: str, today: date, strict: bool = Tr
     ms = [m for m in CODE_TEXT.finditer(work) if _valid_code(m.group(1), m.group(2), strict)]
     if not ms:
         return []
-    t = parse_term(line) or ctx.term
+    own = parse_term(line)
+    t = own or ctx.term
+    heading = bool(RE_HEADING.search(line))
     out: list[Row] = []
     multi = len(ms) > 1
     for i, m in enumerate(ms):
@@ -191,7 +203,7 @@ def _line_rows(line: str, ctx: _Ctx, source: str, today: date, strict: bool = Tr
                 c = RE_CREDITS.search(rest)
                 if c and 0 < float(c.group(1)) <= 12:
                     r.credits = float(c.group(1))
-            ttl = re.split(rf"\s{{2,}}|\s+\d{{1,2}}(?:\.\d+)?\s|\s+(?:{GRADE_ANY})\s*$|\s*[|;]\s*", rest.strip(" -:|\t"))[0].strip(" -:|\t,")
+            ttl = re.split(rf"\s{{2,}}|\s+\d{{1,2}}(?:\.\d+)?(?:\s|$)|\s+(?:{GRADE_ANY})\s*$|\s*[|;(]\s*", rest.strip(" -:|\t"))[0].strip(" -:|\t,")
             if len(ttl) >= 3 and re.search(r"[A-Za-z]{3}", ttl) and not RE_CREDITS.fullmatch(ttl):
                 r.title = ttl[:80]
         else:
@@ -200,10 +212,15 @@ def _line_rows(line: str, ctx: _Ctx, source: str, today: date, strict: bool = Tr
             r.credit_source = "transfer"
         elif RE_AP.search(line):
             r.credit_source = "ap"
-        r.evidence = 2 if (r.grade or r.term_label or t) else 1 if r.credits else 0
-        if ctx.needs and not r.grade:
+        own_term = own is not None                    # a line that names its own term is a course row, not a requirement being described
+        r.evidence = 2 if (r.grade or own_term) else 1 if (r.credits or t) else 0
+        if heading and not r.grade and not own_term:
+            r.evidence = 0
+            r.season = r.year = None                  # the term was inherited from somewhere else; this mention says nothing about when
+            r.flags.append("requirement_heading")
+        if ctx.needs and not r.grade and not own_term:
             r.flags.append("still_needed")
-        if RE_ALT.search(line) and not r.grade:
+        if RE_ALT.search(line) and not r.grade and not own_term:
             r.flags.append("one_of_several")
         out.append(_finish(r, today))
     return out
@@ -216,9 +233,9 @@ def _parse_lines(lines: list[str], source: str, today: date) -> list[Row]:
             ctx.term, ctx.needs = parse_term(line), False
             continue
         if RE_NEEDS.search(line) and not CODE_TEXT.search(line):
-            ctx.needs = True
+            ctx.needs, ctx.term = True, None
         elif RE_DONE.search(line) and not CODE_TEXT.search(line):
-            ctx.needs = False
+            ctx.needs, ctx.term = False, None
         rows.extend(_line_rows(line, ctx, source, today))
     return rows
 
@@ -384,10 +401,10 @@ def parse(files: list[Extracted], today: date | None = None) -> list[Row]:
         # a file that shows grades or terms is an audit/transcript: bare code mentions in it are requirements, not courses taken
         if any(r.evidence == 2 for r in rows):
             for r in rows:
-                if r.evidence == 0 and "still_needed" not in r.flags:
+                if r.evidence == 0 and "still_needed" not in r.flags and "requirement_heading" not in r.flags:
                     r.flags.append("no_grade_or_term")
         for r in rows:
-            if {"still_needed", "one_of_several", "no_grade_or_term"} & set(r.flags):
+            if {"still_needed", "one_of_several", "no_grade_or_term", "requirement_heading"} & set(r.flags):
                 r.include = False
         all_rows.extend(rows)
     merged = _merge(all_rows)

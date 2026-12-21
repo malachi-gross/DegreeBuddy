@@ -1,2 +1,5 @@
 .env
 .DS_Store
+
+# real student documents used to tune course import (never commit)
+samples/

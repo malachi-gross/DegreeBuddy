@@ -185,3 +185,46 @@ def test_import_endpoint_limits(client_and_ids):
     assert client.post("/editions/9999/import", files=[("files", ("a.txt", b"COMP 110", "text/plain"))]).status_code == 404
     many = [("files", (f"{i}.txt", b"COMP 110", "text/plain")) for i in range(6)]
     assert client.post(f"/editions/{eid}/import", files=many).status_code == 422
+
+
+# ---- a UNC-style audit: two columns, "YYYY Spr" terms, exam/placement grades, requirement headings that mention courses
+TRACKER_LEFT = ["Satisfied: First-Year Foundations", "∆ Satisfied: ENGL 105 or ENGL 105i", "· Courses: 1 required, 1 taken, 0 needed",
+                "ENGL 105 ENG COMP & RHETORIC 3.00 2025 Spr A", "∆ Satisfied: COMP 210 (C or Higher)", "COMP 210 ANALYSIS OF DATA 3.00 2025 Spr A",
+                "STRUCTURE", "∆ Not Satisfied: ASTR 102/100L (C or Higher)", "· Courses: 2 required, 0 taken, 2 needed",
+                "∆ Satisfied: COMP 283, MATH 381, or STOR 315 (C or Higher)", "COMP 283 DISCRETE STRUCTURES 3.00 2024 Fall A",
+                "Not Satisfied: In-Progress Courses", "COMP 455 MODELS: LANGS/COMPN 3.00 2027 Spr", "YAP 306 STDY IN ENGLAND 12.00 2026 Fall"]
+TRACKER_RIGHT = ["∆ Satisfied: Quantitative Reasoning", "MATH 231 CALC FUNC ONE VAR I 4.00 2024 Fall BE", "HEBR 203 INTERMEDIATE MODERN 0.00 2024 Fall PL",
+                 "IDST 101 COLLEGE THRIVING 1.00 2024 Fall PS", "MATH 233 MULTI VARI CALC I 2.00 2024 Fall TR", "Electives",
+                 "MATH ---- MATH GENERAL ELECTIVE 1.00 2024 Fall TR", "∆ Satisfied: Campus Life", "Resume BLITZ! - Week 1 0.00 2025-01-15"]
+
+
+def _two_column_pdf() -> bytes:
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+    buf = io.BytesIO(); c = canvas.Canvas(buf, pagesize=letter); c.setFont("Helvetica", 8)
+    for col, lines in ((40, TRACKER_LEFT * 3), (330, TRACKER_RIGHT * 3)):      # repeated so the page has enough text to look like a report
+        y = 740
+        for ln in lines:
+            c.drawString(col, y, ln.replace("∆", ">").replace("·", "-")); y -= 12
+    c.save()
+    return buf.getvalue()
+
+
+def test_two_column_audit_pdf_is_read_column_by_column():
+    r = rows("tracker.pdf", _two_column_pdf())
+    taken = {k for k, v in r.items() if v.include}
+    assert taken == {"ENGL 105", "COMP 210", "COMP 283", "COMP 455", "YAP 306", "MATH 231", "HEBR 203", "IDST 101", "MATH 233"}
+    assert (r["COMP 210"].season, r["COMP 210"].year, r["COMP 210"].grade, r["COMP 210"].credits) == ("spring", 2025, "A", 3.0)
+    assert r["COMP 210"].title == "ANALYSIS OF DATA"
+    assert r["MATH 231"].credit_source == "by_exam" and r["HEBR 203"].credit_source == "by_exam" and r["MATH 233"].credit_source == "transfer"
+    assert r["IDST 101"].status == "completed" and r["COMP 455"].status == "planned" and r["YAP 306"].status == "in_progress"
+    for ref in ("ASTR 102", "MATH 381", "STOR 315"):
+        assert ref in r and not r[ref].include and "requirement_heading" in r[ref].flags
+    assert "MATH ----" not in r
+
+
+def test_summary_table_terms_do_not_leak_into_other_rows():
+    text = b"Undergraduate Career 2024 Fall Minimum 45 Hours\n2024 Fall\nSatisfied: COMP 455\nCOMP 301 DATA 3.00 2025 Fall A\n"
+    r = rows("a.txt", text)
+    assert not r["COMP 455"].include and r["COMP 455"].term_label is None
+    assert r["COMP 301"].include

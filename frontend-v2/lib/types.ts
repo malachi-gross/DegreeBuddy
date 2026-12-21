@@ -100,7 +100,7 @@ export interface SharedPlanOut { name: string; data: PlanData; edition_id: numbe
 export interface ImportRow {
   id: number; code: string; as_written: string; match: { code: string; title: string; credits: number } | null; title: string | null;
   term: { season: string; year: number; label: string } | null; grade: string | null; credits: number | null;
-  status: "completed" | "in_progress" | "planned" | "failed" | "withdrawn" | null; credit_source: "transfer" | "ap" | null;
+  status: "completed" | "in_progress" | "planned" | "failed" | "withdrawn" | null; credit_source: "transfer" | "ap" | "by_exam" | null;
   include: boolean; flags: string[]; source: string; line: string;
 }
 export interface ImportFileNote { name: string; ok: boolean; message: string | null; code?: string; rows: number }

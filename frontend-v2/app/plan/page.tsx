@@ -192,7 +192,7 @@ export default function PlanPage() {
         plan.courses.some((c) => c.term < 0) ? `Credit before college: ${plan.courses.filter((c) => c.term < 0).map((c) => c.code).join(", ")}` : "",
         ...(audit.data?.audits ?? []).map((a: Audit) => { const t = tallyAudit(a); return `Audit ${names[a.slug] ?? a.slug}: ${a.status}; done ${t.done}, in progress ${t.inprog}, planned ${t.planned}, to do ${t.missing}. Next steps: ${nextSteps(a, 6).map((x) => x.text).join("; ") || "none"}`; }),
       ].filter(Boolean).join("\n").slice(0, 8800)} />}
-      {importing && edition != null && <ImportDialog edition={edition} slots={pickerSlots} have={new Set(plan.courses.map((c) => c.code))} onImport={(cs) => cs.forEach(addCourse)} onClose={() => setImporting(false)} />}
+      {importing && edition != null && <ImportDialog edition={edition} slots={pickerSlots} have={new Set(plan.courses.map((c) => c.code))} entry={plan.entry} startSeasons={seasons} canMoveStart={!plan.courses.some((c) => c.term >= 0)} onMoveStart={setEntry} onImport={(cs) => cs.forEach(addCourse)} onClose={() => setImporting(false)} />}
       {picker !== null && <CoursePicker key={JSON.stringify(picker)} edition={edition} term={picker.term} suggest={picker.suggest} slots={pickerSlots} have={new Set(plan.courses.map((c) => c.code))} onPick={addCourse} onClose={() => setPicker(null)} />}
     </div>
   );

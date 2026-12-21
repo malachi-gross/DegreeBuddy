@@ -109,6 +109,46 @@ def _docx(name: str, data: bytes) -> Extracted:
     return Extracted(name, "docx", lines=lines, sheets=sheets)
 
 
+def _gutter(page) -> float | None:
+    """x of an empty vertical strip near the middle of the page, if the page is laid out in two columns (audits often are)."""
+    words = page.extract_words(x_tolerance=2, y_tolerance=3)
+    if len(words) < 80:
+        return None
+    w = int(page.width)
+    cov = [0] * (w + 2)
+    for wd in words:
+        for x in range(max(0, int(wd["x0"])), min(w, int(wd["x1"])) + 1):
+            cov[x] += 1
+    thr = max(3, int(len(words) * 0.02))
+    lo, hi = int(w * 0.35), int(w * 0.65)
+    best, run = None, None
+    for x in range(lo, hi + 1):
+        if cov[x] <= thr:
+            run = (run[0], x) if run else (x, x)
+        else:
+            if run and run[1] - run[0] >= 8 and (best is None or run[1] - run[0] > best[1] - best[0]):
+                best = run
+            run = None
+    if run and run[1] - run[0] >= 8 and (best is None or run[1] - run[0] > best[1] - best[0]):
+        best = run
+    if best is None:
+        return None
+    mid = (best[0] + best[1]) / 2
+    left = sum(1 for wd in words if wd["x1"] <= mid)
+    right = sum(1 for wd in words if wd["x0"] >= mid)
+    return mid if left >= 25 and right >= 25 else None
+
+
+def _page_lines(page) -> list[str]:
+    mid = _gutter(page)
+    parts = [page] if mid is None else [page.within_bbox((0, 0, mid, page.height)), page.within_bbox((mid, 0, page.width, page.height))]
+    out: list[str] = []
+    for part in parts:
+        text = part.extract_text(x_tolerance=2, y_tolerance=3) or ""
+        out.extend(ln.strip() for ln in text.splitlines() if ln.strip())
+    return out
+
+
 def _pdf(name: str, data: bytes) -> Extracted:
     import pdfplumber
     lines: list[str] = []
@@ -117,8 +157,7 @@ def _pdf(name: str, data: bytes) -> Extracted:
             if len(pdf.pages) > MAX_PDF_PAGES:
                 raise ImportProblem("too_big", f"That PDF has {len(pdf.pages)} pages; the limit is {MAX_PDF_PAGES}.")
             for page in pdf.pages:
-                text = page.extract_text(x_tolerance=2, y_tolerance=3) or ""
-                lines.extend(ln.strip() for ln in text.splitlines() if ln.strip())
+                lines.extend(_page_lines(page))
     except ImportProblem:
         raise
     except Exception as e:
