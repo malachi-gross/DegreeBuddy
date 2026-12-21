@@ -231,3 +231,53 @@ def test_explain_alternatives_and_uncheckable_conditions():
     assert i.detail["unchecked"] == [{"kind": "condition", "ckind": "permission", "text": "Permission of instructor"}]
     only = _issue(cat, S(("AAA 100", 0, "completed", "A"), ("AAA 300", 1, "planned")), "AAA 300")
     assert only.kind == "requisite_unknown" and only.detail["missing"] == [] and "Permission of instructor" in only.message
+
+
+# ------------------------------------------------ student overrides
+from degreebuddy.engine.student import Override
+
+
+def test_override_substitute_course_stands_in():
+    cat = cat_with({"AAA 200": req(course("AAA 100"))})
+    e = Enrollment("AAA 200", 1, "planned", override=Override(substitutes=(("AAA 100", "BBB 100"),)))
+    st = StudentRecord([e, Enrollment("BBB 100", 0, "completed", "B")], StudentProfile())
+    issues = [i for i in validate_plan(cat, st) if i.code == "AAA 200"]
+    assert [(i.severity, i.kind) for i in issues] == [("info", "requisite_overridden")]
+    assert issues[0].detail["how"] == "covered" and issues[0].detail["override"]["substitutes"] == [{"need": "AAA 100", "taken": "BBB 100"}]
+
+
+def test_override_substitute_must_still_come_earlier():
+    cat = cat_with({"AAA 200": req(course("AAA 100"))})
+    e = Enrollment("AAA 200", 1, "planned", override=Override(substitutes=(("AAA 100", "BBB 100"),)))
+    st = StudentRecord([e, Enrollment("BBB 100", 2, "planned")], StudentProfile())     # the stand-in is planned too late
+    assert [i.kind for i in validate_plan(cat, st) if i.code == "AAA 200"] == ["requisite"]
+
+
+def test_override_accepted_without_a_course_in_the_plan():
+    cat = cat_with({"AAA 200": req(course("AAA 100"))})
+    e = Enrollment("AAA 200", 1, "planned", override=Override(substitutes=(("AAA 100", None),)))
+    assert [i.kind for i in validate_plan(cat, StudentRecord([e], StudentProfile())) if i.code == "AAA 200"] == ["requisite_overridden"]
+
+
+def test_override_confirms_a_permission_condition_but_not_the_missing_course():
+    cond = {"type": "condition", "kind": "permission", "text": "Permission of instructor"}
+    cat = cat_with({"AAA 300": req({"type": "all_of", "children": [course("AAA 100"), cond]})})
+    e = Enrollment("AAA 300", 1, "planned", override=Override(confirmed=("Permission of instructor",)))
+    issues = [i for i in validate_plan(cat, StudentRecord([e], StudentProfile())) if i.code == "AAA 300"]
+    assert [i.kind for i in issues] == ["requisite"] and issues[0].detail["unchecked"] == []      # AAA 100 is still missing
+    ok = [i for i in validate_plan(cat, StudentRecord([e, Enrollment("AAA 100", 0, "completed", "A")], StudentProfile())) if i.code == "AAA 300"]
+    assert [i.kind for i in ok] == ["requisite_overridden"]
+    plain = Enrollment("AAA 300", 1, "planned")
+    assert [i.kind for i in validate_plan(cat, StudentRecord([plain, Enrollment("AAA 100", 0, "completed", "A")], StudentProfile())) if i.code == "AAA 300"] == ["requisite_unknown"]
+
+
+def test_override_dismiss_hides_the_error_but_keeps_a_note():
+    cat = cat_with({"AAA 200": req(course("AAA 100"))})
+    e = Enrollment("AAA 200", 1, "planned", override=Override(dismissed=True, note="advisor said fine"))
+    issues = validate_plan(cat, StudentRecord([e], StudentProfile()))
+    assert not [i for i in issues if i.severity == "error"]
+    o = next(i for i in issues if i.kind == "requisite_overridden")
+    assert o.severity == "info" and o.detail["how"] == "dismissed" and o.detail["override"]["note"] == "advisor said fine"
+    clean = cat_with({"AAA 200": req(course("AAA 100"))})
+    fine = Enrollment("AAA 200", 1, "planned", override=Override(dismissed=True))
+    assert not [i for i in validate_plan(clean, StudentRecord([fine, Enrollment("AAA 100", 0, "completed", "A")], StudentProfile())) if i.kind.startswith("requisite")]     # nothing to override: no note

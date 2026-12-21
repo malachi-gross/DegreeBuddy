@@ -5,7 +5,8 @@ from degreebuddy.engine.catalog import CatalogView
 from degreebuddy.engine.evaluate import enrollment_credits
 from degreebuddy.engine.explain import explain_requisites
 from degreebuddy.engine.requisites import check_requisites
-from degreebuddy.engine.student import StudentRecord
+import dataclasses
+from degreebuddy.engine.student import Enrollment, StudentRecord
 from degreebuddy.engine.types import Status
 
 
@@ -53,6 +54,41 @@ def _unknown_message(code: str, r, why: dict) -> str:
     return f"{code}: requisites cannot be fully checked ({'; '.join(r.notes) or r.text})"
 
 
+_BAD = (Status.UNSATISFIED, Status.PARTIAL, Status.UNKNOWN)
+
+
+def _with_override(cat: CatalogView, student: StudentRecord, e: Enrollment) -> StudentRecord:
+    """The record as the student says it is: confirmed conditions count, and a substitute course stands in for the one the rule names."""
+    ov = e.override
+    extra = []
+    for need, taken in ov.substitutes:
+        used = next((x for x in student.enrollments if taken and cat.rep(x.code) == cat.rep(taken) and x is not e), None)
+        extra.append(Enrollment(need, used.term if used else -1, used.status if used else "completed", used.grade if used else None, None,
+                                used.source if used else "by_exam"))
+    prof = dataclasses.replace(student.profile, waivers=student.profile.waivers | {t.lower() for t in ov.confirmed})
+    return dataclasses.replace(student, enrollments=[*student.enrollments, *extra], profile=prof)
+
+
+def _requisite_issues(cat: CatalogView, student: StudentRecord, e: Enrollment, issues: list[Issue]) -> None:
+    r0 = check_requisites(cat, student, e.code, e.term)
+    if r0.status not in _BAD:
+        return
+    ov = e.override if e.override and e.override.is_set() else None
+    s2 = _with_override(cat, student, e) if ov else student
+    r = check_requisites(cat, s2, e.code, e.term) if ov else r0
+    if ov and (ov.dismissed or r.status == Status.SATISFIED):
+        why = explain_requisites(cat, student, e.code, e.term, r0)
+        how = "dismissed" if ov.dismissed and r.status != Status.SATISFIED else "covered"
+        issues.append(Issue("info", "requisite_overridden", e.term, e.code, f"{e.code}: requisite warning overridden by you", {"requisites": r0.to_dict(), **why, "override": ov.to_dict(), "how": how}))
+        return
+    why = explain_requisites(cat, s2, e.code, e.term, r)
+    extra = {"override": ov.to_dict()} if ov else {}
+    if r.status in (Status.UNSATISFIED, Status.PARTIAL):
+        issues.append(Issue("error", "requisite", e.term, e.code, _requisite_message(e.code, why), {"requisites": r.to_dict(), **why, **extra}))
+    else:
+        issues.append(Issue("warning", "requisite_unknown", e.term, e.code, _unknown_message(e.code, r, why), {"requisites": r.to_dict(), **why, **extra}))
+
+
 def validate_plan(cat: CatalogView, student: StudentRecord, *, include_completed: bool = False) -> list[Issue]:
     issues: list[Issue] = []
     seen: dict[str, int] = {}
@@ -65,13 +101,7 @@ def validate_plan(cat: CatalogView, student: StudentRecord, *, include_completed
             if info is None:
                 issues.append(Issue("warning", "unknown_course", e.term, e.code, f"{e.code} is not in the catalog"))
             else:
-                r = check_requisites(cat, student, e.code, e.term)
-                if r.status in (Status.UNSATISFIED, Status.PARTIAL):
-                    why = explain_requisites(cat, student, e.code, e.term, r)
-                    issues.append(Issue("error", "requisite", e.term, e.code, _requisite_message(e.code, why), {"requisites": r.to_dict(), **why}))
-                elif r.status == Status.UNKNOWN:
-                    why = explain_requisites(cat, student, e.code, e.term, r)
-                    issues.append(Issue("warning", "requisite_unknown", e.term, e.code, _unknown_message(e.code, r, why), {"requisites": r.to_dict(), **why}))
+                _requisite_issues(cat, student, e, issues)
         rep = cat.rep(e.code)
         info = cat.info(e.code)
         if rep in seen and not (info and info.repeatable):

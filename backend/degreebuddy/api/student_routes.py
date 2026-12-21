@@ -15,9 +15,44 @@ from degreebuddy.core.terms import Calendar
 from degreebuddy.db.models import CatalogEdition
 from degreebuddy.engine.pool import match_selector
 from degreebuddy.engine import (CatalogView, EngineConfig, Enrollment, StudentProfile, StudentRecord, audit_program, check_requisites, validate_plan)
-from degreebuddy.engine.student import TermInfo
+from degreebuddy.engine.student import Override, TermInfo
 
 CODE = re.compile(r"^[A-Z&]{1,10} \d{2,4}[A-Z]{0,3}$")
+
+
+class SubstituteIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    need: str                      # the course the rule names
+    taken: str | None = None       # the course the student took instead (None: the department accepted something else)
+
+    @field_validator("need", "taken")
+    @classmethod
+    def _code(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = re.sub(r"\s+", " ", v.strip().upper())
+        if not CODE.match(v):
+            raise ValueError(f"bad course code {v!r}")
+        return v
+
+
+class OverrideIn(BaseModel):
+    """What the student says about this course's requisites (their own claim, not verified)."""
+    model_config = {"extra": "forbid"}
+    confirmed: list[str] = Field(default_factory=list, max_length=10)
+    substitutes: list[SubstituteIn] = Field(default_factory=list, max_length=10)
+    dismissed: bool = False
+    note: str | None = Field(default=None, max_length=300)
+
+    @field_validator("confirmed")
+    @classmethod
+    def _conf(cls, v: list[str]) -> list[str]:
+        if any(len(x) > 300 for x in v):
+            raise ValueError("confirmed text too long")
+        return v
+
+    def to_engine(self) -> Override:
+        return Override(tuple(self.confirmed), tuple((x.need, x.taken) for x in self.substitutes), self.dismissed, self.note)
 
 
 class EnrollmentIn(BaseModel):
@@ -28,6 +63,7 @@ class EnrollmentIn(BaseModel):
     grade: str | None = Field(default=None, max_length=3)
     credits: float | None = Field(default=None, ge=0, le=30)
     source: Literal["resident", "transfer", "ap", "by_exam", "other"] = "resident"
+    override: OverrideIn | None = None
 
     @field_validator("code")
     @classmethod
@@ -66,7 +102,7 @@ class StudentIn(BaseModel):
             for i in range(41):
                 sl = cal.slot(i)
                 terms[i] = TermInfo(sl.label, sl.spec.kind, sl.spec.credit_min, sl.spec.credit_max)
-        return StudentRecord([Enrollment(e.code, e.term, e.status, e.grade, e.credits, e.source) for e in self.enrollments], prof, terms, self.unassigned_credits)
+        return StudentRecord([Enrollment(e.code, e.term, e.status, e.grade, e.credits, e.source, e.override.to_engine() if e.override else None) for e in self.enrollments], prof, terms, self.unassigned_credits)
 
 
 class AuditIn(BaseModel):

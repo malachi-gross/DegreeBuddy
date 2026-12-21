@@ -24,6 +24,21 @@ CODE_OK = __import__("re").compile(r"^[A-Za-z0-9 \-]{2,24}$")
 
 
 # ------------------------------------------------------------- plan payload
+class SubData(BaseModel):
+    model_config = {"extra": "forbid"}
+    need: str = Field(max_length=24)
+    taken: str | None = Field(default=None, max_length=24)
+
+
+class OverrideData(BaseModel):
+    """The student's own override of a course's requisite warnings (stored with the plan; never shared)."""
+    model_config = {"extra": "forbid"}
+    confirmed: list[str] = Field(default_factory=list, max_length=10)
+    substitutes: list[SubData] = Field(default_factory=list, max_length=10)
+    dismissed: bool = False
+    note: str | None = Field(default=None, max_length=300)
+
+
 class CourseData(BaseModel):
     model_config = {"extra": "forbid"}
     code: str = Field(max_length=24)
@@ -33,6 +48,7 @@ class CourseData(BaseModel):
     status: Literal["completed", "in_progress", "planned"]
     source: Literal["resident", "by_exam", "transfer", "ap"]
     placeholder: bool = False
+    override: OverrideData | None = None
 
     @field_validator("code")
     @classmethod

@@ -4,6 +4,21 @@ from dataclasses import dataclass, field
 
 
 @dataclass
+class Override:
+    """The student's own claim about one planned course's requisites. DegreeBuddy does not verify it."""
+    confirmed: tuple[str, ...] = ()                          # texts of conditions the student confirms (e.g. "Permission of instructor")
+    substitutes: tuple[tuple[str, str | None], ...] = ()     # (required course, course taken instead; None = the department accepted something else)
+    dismissed: bool = False                                  # hide every requisite warning for this course
+    note: str | None = None
+
+    def is_set(self) -> bool:
+        return bool(self.confirmed or self.substitutes or self.dismissed)
+
+    def to_dict(self) -> dict:
+        return {"confirmed": list(self.confirmed), "substitutes": [{"need": a, "taken": b} for a, b in self.substitutes], "dismissed": self.dismissed, "note": self.note}
+
+
+@dataclass
 class Enrollment:
     code: str
     term: int                      # ordinal: -1 = before college (transfer/AP), 0 = first term, 1 = second, ...
@@ -11,6 +26,7 @@ class Enrollment:
     grade: str | None = None
     credits: float | None = None   # actual credits if different from the catalog default (variable-credit courses)
     source: str = "resident"       # resident | transfer | ap | by_exam | other
+    override: Override | None = None
 
 
 @dataclass
