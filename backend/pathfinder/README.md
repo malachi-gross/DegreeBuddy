@@ -13,6 +13,7 @@ The legacy `backend/backend.py` is untouched until this replaces it.
 
 `tests/test_separation.py` enforces this (no school imports, no school vocabulary in shared code).
 **Adding a school** = a `SchoolConfig` + a small `SchoolAdapter` (see `tests/demo_school.py`, ~25 lines on CourseLeaf) + register it in `schools/__init__.py`.
+Real example: `schools/ncsu/` (NC State; same CourseLeaf platform, different page layout, one-letter subjects, GEP gen-ed). Steps: `ingest.cli crawl <school>`, `load`, export program/requisite docs and parse them offline (`ingest/offline.py`), `load_programs` / `load_requisites`, then `python -m pathfinder.tools.plan_sweep --school <slug>`. Adding it exposed every place that still assumed UNC (see OUTSTANDING.md).
 
 ## Pipeline (`python -m pathfinder.ingest.cli <cmd> <school>`)
 `init-db` → `crawl` (polite, snapshots raw HTML) → `load` (parse offline, upsert a DRAFT edition) → `rules` (LLM → validated rule trees, cached) →

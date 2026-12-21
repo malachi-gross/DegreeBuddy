@@ -4,7 +4,7 @@ from pathfinder.api.student_routes import EnrollmentIn
 from pathfinder.core.rules import CODE_RE
 from pathfinder.platforms import courseleaf as cl
 from pathfinder.schools import all_schools, get_school
-from pathfinder.schools.ncsu.adapter import parse_gep_tags
+from pathfinder.schools.ncsu.adapter import NCSUAdapter, parse_gep_tags
 
 COURSES = """<div class="courseblock"><div class="cols noindent">
 <span class="text detail-coursecode text--semibold"><strong>CSC 216</strong></span>
@@ -67,7 +67,25 @@ def test_program_takes_name_from_title_and_reads_every_requirement_table():
         assert adapter().parse_program(f"https://catalog.ncsu.edu/undergraduate/x/y/{slug}/", PROGRAM.replace("(BS)", "")).program_type == kind
 
 
+def test_program_types():
+    t = NCSUAdapter.program_type
+    assert t("computer-science-bs", "Computer Science (BS)") == "major"
+    assert t("architecture-bachelor", "Architecture (Bachelor): One-Year Professional Degree") == "concentration"
+    assert t("x-bs-undeclared", "Business Administration (BS): Undeclared") == "concentration"
+    assert t("africana-studies-program", "Africana Studies Program") == "other"
+    assert t("biomedical-honors-program", "Biomedical Engineering Honors Program (Honors)") == "other"
+    assert t("agribusiness-management-aas", "Agribusiness Management (AAS)") == "major"
+
+
 def test_one_letter_subjects_are_valid_course_codes_everywhere():
     assert CODE_RE.match("E 115") and CODE_RE.match("MA 141") and CODE_RE.match("COMP 110")
     assert EnrollmentIn(code="e 115", term=0).code == "E 115"
     assert cl.expand_codes("E/MA 115") == ["E 115", "MA 115"]
+
+
+def test_dual_level_and_graduate_only_courses():
+    html = lambda code, hrs="(3 credit hours)": f'<div class="courseblock"><span class="detail-coursecode"><strong>{code}</strong></span><span class="detail-title"><strong>T</strong></span><span class="detail-hours_html">{hrs}</span></div>'
+    cs = adapter().parse_courses("u", html("ADN 475/ADN 575") + html("WGS 739/SOC 739") + html("CSC 520") + html("ANT 202/SOC 202"))
+    by = {c.code: c for c in cs}
+    assert set(by) == {"ADN 475", "CSC 520", "ANT 202"}                      # 739 (graduate-only) is skipped; 500 stays (seniors may take it)
+    assert by["ADN 475"].same_as == ["ADN 575"] and by["ANT 202"].same_as == ["SOC 202"]

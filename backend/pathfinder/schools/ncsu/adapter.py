@@ -16,7 +16,8 @@ from pathfinder.platforms import courseleaf as cl
 
 BASE = "https://catalog.ncsu.edu"
 GEP_URL = f"{BASE}/undergraduate/gep-category-requirements/"
-CODE_IN_TEXT = re.compile(r"\b([A-Z]{1,5}) (\d{2,3}[A-Z]{0,2})\b")
+SINGLE_CODE = re.compile(r"[A-Z]{1,6} \d{2,4}[A-Z]{0,2}")
+GRAD_ONLY_FROM = 600          # NC State numbers graduate-only courses 600 and up; 500-level courses are open to seniors
 
 
 def parse_gep_tags(emphasis: list[str]) -> list[str]:
@@ -55,6 +56,12 @@ class NCSUAdapter(SchoolAdapter):
     def parse_courses(self, url, html):
         out = []
         for d in cl.parse_courseblocks(html):
+            # NC State prints cross-listed and dual-level courses as 'ADN 475/ADN 575': one course, first code is primary
+            codes = SINGLE_CODE.findall(d["code"]) or [d["code"]]
+            if all(int(re.match(r"\d+", c.partition(" ")[2]).group()) >= GRAD_ONLY_FROM for c in codes if re.match(r"\d+", c.partition(" ")[2])) \
+                    and all(re.match(r"\d", c.partition(" ")[2]) for c in codes):
+                continue                                                  # graduate-only: not part of an undergraduate four-year plan
+            d = {**d, "code": codes[0], "same_as": list(dict.fromkeys([*d["same_as"], *codes[1:]]))}
             subj, _, num = d["code"].partition(" ")
             lo, hi = cl.parse_credits(d["hours"])
             attrs: dict[str, list[str]] = {}
@@ -80,20 +87,23 @@ class NCSUAdapter(SchoolAdapter):
         if not rows and not blocks:
             return None
         slug = url.rstrip("/").rsplit("/", 1)[-1]
-        degree = re.search(r"\((B[A-Z]*|[A-Z]*B)\)\s*$", title)
-        if "concentration" in slug:
-            ptype = "concentration"
-        elif re.search(r"minor", slug):
-            ptype = "minor"
-        elif re.search(r"certificate", slug):
-            ptype = "certificate"
-        elif degree:
-            ptype = "major"
-        else:
-            ptype = None
+        ptype = self.program_type(slug, title)
         return ProgramRaw(
             school_id=self.school_id, catalog_year=self.catalog_year, slug=slug, name=title or d["name"], program_type=ptype, url=url,
             rows=[RequirementRow(**r) for r in rows], footnotes=d["footnotes"], blocks=blocks, intro_text=d["intro_text"], sample_plan=d["sample_plan"])
+
+    @staticmethod
+    def program_type(slug: str, title: str) -> str:
+        """'Computer Science (BS)' is a major; 'Computer Science (BS): Cybersecurity Concentration' and other variants after a colon
+        are concentrations; names with no degree in them ('Africana Studies Program', honors programs) are 'other'."""
+        degree = re.search(r"\((?:B[A-Z]{1,5}|AAS|Bachelor)\)(\s*:.*)?$", title)
+        if "concentration" in slug or (degree and degree.group(1)):
+            return "concentration"
+        if "minor" in slug:
+            return "minor"
+        if "certificate" in slug:
+            return "certificate"
+        return "major" if degree else "other"
 
     # --- frameworks -----------------------------------------------------
     def framework_programs(self, pages, courses):

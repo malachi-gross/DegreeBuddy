@@ -9,7 +9,7 @@
   --color-ink-3: #3a4c73;
   --color-card: #ffffff;
   --color-accent: var(--accent, #4b9cd3);
-  --color-accent-ink: #0b2b40;
+  --color-accent-ink: var(--accent-ink, #0b2b40);
   --color-prog-1: #d5e4ff;
   --color-prog-2: #ffe3cb;
   --color-prog-3: #e8e2f6;

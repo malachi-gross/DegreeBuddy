@@ -51,6 +51,15 @@ def _iround(x: float) -> int:
     return int(round(x * SCALE))
 
 
+# A requisite that is nothing but one of these needs a person's decision, so the planner cannot put the course in a term.
+# Standing, GPA, major and residency conditions are different: the student can simply meet them, so such courses stay plannable.
+GATE_KINDS = frozenset({"permission", "approval", "program_admission", "test_score", "proficiency", "activity", "experience", "other"})
+
+
+def _person_gated(r) -> bool:
+    return r is not None and r.root is not None and isinstance(r.root, ConditionNode) and r.root.kind in GATE_KINDS
+
+
 class _Model:
     def __init__(self, cat: CatalogView, student: StudentRecord, programs: list[str], opt: PlanOptions):
         self.cat, self.student, self.opt = cat, student, opt
@@ -164,7 +173,7 @@ class _Model:
                 reasons.add("is not in this catalog edition")
                 continue
             r = self.cat.requisites_for(c)
-            if r is not None and r.root is not None and isinstance(r.root, ConditionNode):
+            if _person_gated(r):
                 reasons.add("can only be entered with permission or placement")
                 continue
             return None
@@ -176,7 +185,7 @@ class _Model:
         if info is None or (not explicit and UNPLANNABLE_TITLE.search(info.title or "")):
             return False
         r = self.cat.requisites_for(c)
-        if r is not None and r.root is not None and isinstance(r.root, ConditionNode):
+        if _person_gated(r):
             return False                          # permission-only courses cannot be scheduled
         return True
 
@@ -260,6 +269,10 @@ class _Model:
                 self.assumptions.add("Part of some requirements (approved lists, free text, or categories this catalog does not label) cannot be matched automatically; check them with your advisor.")
                 if all(filter_is_unmatchable(f, cat) for f in live_filters):
                     return True                      # nothing to plan against; the audit reports it as "needs a look"
+            if not members and (node.min_courses or node.min_credits):
+                # no course the planner could schedule matches (stale codes on the program page, or only permission-only courses): leave it out and say so
+                self.skipped.setdefault(node.label or "A required selection", "none of its courses are in this catalog edition or can be scheduled")
+                return False
             rl = rel(node.timing)
             claimed = ctx["strict"] or node.exclusive
             from pathfinder.engine.pool import match_filter
@@ -292,9 +305,11 @@ class _Model:
                 return live
             opts, live_children = [], 0
             cond_only = 0
+            meetable = 0                                   # conditions the student can simply satisfy (major, standing, GPA...)
             for ch in node.children:
                 if isinstance(ch, ConditionNode):
                     cond_only += 1
+                    meetable += ch.kind not in GATE_KINDS
                     continue
                 b = self.m.NewBoolVar("b")
                 if self.compile(ch, b, ctx):
@@ -302,7 +317,9 @@ class _Model:
                     live_children += 1
             if not opts:
                 if cond_only:
-                    if ctx["mode"] == "prereq":
+                    if meetable and node.type == "any_of":
+                        self.assumptions.add("Conditions such as major or standing are assumed to be met.")
+                    elif ctx["mode"] == "prereq":
                         self.m.Add(lit == 0)          # only a permission-type route: do not schedule
                     else:
                         self.assumptions.add("A requirement can only be met by a condition a person must confirm.")
@@ -318,8 +335,12 @@ class _Model:
         use = self._claim_vars(members, ctx, rel) if claimed else {c: self.have(c, rel) for c in members}
         total = sum((w(c) * use[c] for c in members), 0)
         for sub, mx, cap_credits in caps:
-            if cap_credits != credits or not sub:
-                continue                      # mixed units (courses vs credits) are not modelled; the audit still enforces them
+            if not sub or (cap_credits and not credits):
+                continue                      # a credit cap on a course count is not modelled; the audit still enforces it
+            if credits and not cap_credits:
+                # "at most N of these courses" while counting credits: the engine credits N courses, and may pick the smallest ones,
+                # so only N times the smallest credit value among them is safe to count
+                mx = mx * min(self.cr_of(c) for c in sub)
             excess = self.m.NewIntVar(0, 10_000, "excess")
             self.m.Add(excess >= sum((w(c) * use[c] for c in sub), 0) - mx)
             total = total - excess
@@ -514,6 +535,8 @@ def _prune(node, drop: set[str]):
     """The requirement tree without the courses the planner could not schedule (None if nothing is left)."""
     if isinstance(node, CourseNode):
         return None if node.code in drop else node
+    if isinstance(node, SelectNode):
+        return None if (node.label or "A required selection") in drop else node     # selections are skipped under their label
     if isinstance(node, (GroupNode, NOfNode)):
         kids = [k for k in (_prune(c, drop) for c in node.children) if k is not None]
         if not kids:

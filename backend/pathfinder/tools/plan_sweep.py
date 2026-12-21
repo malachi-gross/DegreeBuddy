@@ -1,6 +1,6 @@
 """Plan every program that has rules (empty student record) and report which ones the auto-planner cannot handle.
 
-    DATABASE_URL=... python -m pathfinder.tools.plan_sweep [--cohort 2027-fall] [--terms 8] [--json out.json] [slug ...]
+    DATABASE_URL=... python -m pathfinder.tools.plan_sweep [--school unc] [--cohort 2027-fall] [--terms 8] [--json out.json] [slug ...]
 
 Exit status is 1 if any program is infeasible, fails verification, crashes or takes longer than --slow seconds (default 10).
 Run it after loading new program rules: it found every planner bug fixed so far.
@@ -11,7 +11,7 @@ import json
 import sys
 import time
 from sqlalchemy import select
-from pathfinder.db.models import CatalogEdition
+from pathfinder.db.models import CatalogEdition, School
 from pathfinder.db.session import make_engine, make_session_factory
 from pathfinder.engine import CatalogView, StudentProfile, StudentRecord
 from pathfinder.engine.config import EngineConfig
@@ -21,16 +21,17 @@ from pathfinder.planner import PlanOptions, generate_plan
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("slugs", nargs="*")
+    ap.add_argument("--school", default="unc")
     ap.add_argument("--cohort", default="2027-fall")
     ap.add_argument("--terms", type=int, default=8)
     ap.add_argument("--slow", type=float, default=10.0)
-    ap.add_argument("--degree-credits", type=int, default=120)
     ap.add_argument("--json")
     a = ap.parse_args(argv)
     rows = []
     with make_session_factory(make_engine())() as s:
-        ed = s.scalars(select(CatalogEdition).order_by(CatalogEdition.id.desc())).first()
-        cat = CatalogView.from_db(s, ed.id, EngineConfig(honors_suffix="H", degree_credits=a.degree_credits))
+        school = s.scalars(select(School).where(School.slug == a.school)).one()
+        ed = s.scalars(select(CatalogEdition).where(CatalogEdition.school_id == school.id).order_by(CatalogEdition.id.desc())).first()
+        cat = CatalogView.from_db(s, ed.id, EngineConfig.from_dict(school.config.get("engine")))    # the school's own calendar, credit limits and degree total
         for slug, p in sorted(cat.programs.items()):
             if p.rules is None or p.kind == "gen_ed" or (a.slugs and slug not in a.slugs):
                 continue

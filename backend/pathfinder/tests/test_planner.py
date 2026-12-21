@@ -189,3 +189,38 @@ def test_course_order_constraint_is_respected_by_the_planner():
     res = generate_plan(cat_of(CODES, {}, prog), student(), ["p"])
     assert res.status in ("ok", "verified_with_gaps"), res.message
     assert term_of(res, "AAA 200") <= term_of(res, "AAA 300")
+
+
+def cond(kind, text="x"): return {"type": "condition", "kind": kind, "text": text}
+
+
+def test_conditions_a_student_can_meet_do_not_make_a_course_unschedulable():
+    """'Junior standing' alone, or 'major or approval', must not block planning (NC State had many such courses);
+    a bare permission requirement still cannot be scheduled and is reported."""
+    reqs = {"AAA 200": {"root": cond("standing", "Junior standing")},
+            "AAA 300": {"root": {"type": "all_of", "children": [C("AAA 100"), {"type": "any_of", "children": [cond("major"), cond("approval")]}]}},
+            "AAA 400": {"root": cond("permission", "Permission of instructor")}}
+    prog = {"p": {"sections": [sec("Core", {"type": "all_of", "children": [C("AAA 200"), C("AAA 300"), C("AAA 400")]})]}}
+    res = generate_plan(cat_of(CODES, reqs, prog), student(), ["p"])
+    assert res.status == "verified_with_gaps", (res.status, res.message)
+    assert {i.code for i in res.items} >= {"AAA 100", "AAA 200", "AAA 300"}
+    assert {s["code"] for s in res.skipped} == {"AAA 400"}
+
+
+def test_required_selection_with_no_schedulable_course_is_skipped_not_fatal():
+    prog = {"p": {"sections": [sec("Core", {"type": "all_of", "children": [C("AAA 100"), sel([{"codes": ["GHOST 440", "GHOST 442"]}], min_credits=3, label="Electives")]})]}}
+    res = generate_plan(cat_of(CODES, {}, prog), student(), ["p"])
+    assert res.status == "verified_with_gaps", (res.status, res.message)
+    assert [s["code"] for s in res.skipped] == ["Electives"] and "AAA 100" in {i.code for i in res.items}
+
+
+def test_course_cap_inside_a_credit_requirement_is_not_over_counted():
+    """'13 credits from this list, at most two seminars': three 1-credit seminars must not all count toward the credits.
+    The solver is not deterministic, so run it several times."""
+    codes = ["AAA 100", "AAA 101", "AAA 102", "AAA 103", "AAA 104"]
+    cat = CatalogView({c: course(c, cr=(3.0 if c == "AAA 100" else 1.0)) for c in codes}, {},
+                      {"p": ProgramInfo("p", "p", "major", ProgramRequirements.model_validate({"sections": [sec("Core", sel([{"codes": codes}], min_credits=6, sub=[
+                          {"where": [{"codes": ["AAA 102", "AAA 103", "AAA 104"]}], "max_courses": 2}]))]}))}, cfg=EngineConfig())
+    for _ in range(12):
+        res = generate_plan(cat, student(), ["p"])
+        assert res.status == "ok" and res.audits[0]["status"] == "satisfied", (res.status, res.message)

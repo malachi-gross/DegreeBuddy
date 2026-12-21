@@ -20,7 +20,11 @@ function SchoolProvider({ children }: { children: ReactNode }) {
   const school = schools.find((s) => s.slug === me.data?.school.slug) ?? schools.find((s) => s.slug === picked) ?? schools[0] ?? null;
   useEffect(() => {
     // per-school theme: only the accent token changes; everything else is the shared design system
-    document.documentElement.style.setProperty("--accent", school?.theme.accent ?? "#4b9cd3");
+    const accent = school?.theme.accent ?? "#4b9cd3";
+    document.documentElement.style.setProperty("--accent", accent);
+    // text on the accent: dark on light accents (UNC blue), white on dark ones (NC State red); WCAG relative luminance
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    document.documentElement.style.setProperty("--accent-ink", 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? "#0b2b40" : "#ffffff");
   }, [school]);
   const error = q.error ? "Could not reach the Pathfinder API." : q.data && !school ? "No catalog edition is available yet." : null;
   return <SchoolCtx.Provider value={{ school, schools, chooseSchool, edition: school?.published_edition?.id ?? null, loading: q.isLoading, error }}>{children}</SchoolCtx.Provider>;
