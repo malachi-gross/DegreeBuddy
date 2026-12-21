@@ -1,16 +1,18 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Eraser, Printer, Sparkles, X } from "lucide-react";
+import { CalendarPlus, ClipboardPaste, Eraser, Printer, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSchool } from "../providers";
 import AutoPlan from "@/components/AutoPlan";
 import Detail from "@/components/audit/Detail";
 import Summary from "@/components/audit/Summary";
 import Board, { type Tag } from "@/components/Board";
+import ImportDialog from "@/components/ImportDialog";
 import Onboarding from "@/components/Onboarding";
 import { Button, PlanSkeleton } from "@/components/ui";
 import CoursePicker from "@/components/CoursePicker";
 import { api } from "@/lib/api";
+import { downloadIcs, planToIcs } from "@/lib/ics";
 import PlanBar from "@/components/PlanBar";
 import { cohortOf, toStudent, usePlan, visibleSlots, type PlannedCourse } from "@/lib/plan";
 import type { Audit, GeneratedPlan, NodeResult, PlanOptions, PoolRequest, StudentIn } from "@/lib/types";
@@ -31,6 +33,7 @@ export default function PlanPage() {
   const { plan: saved, addCourse, removeCourse, moveCourse, setStatus, setEntry, setShowSummers, replaceCourses, reset, cloud, toggleProgram } = usePlan(school?.slug, edition);
   const [picker, setPicker] = useState<{ term: number; suggest?: PoolRequest } | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
   const [autoOpen, setAutoOpen] = useState(false);
   const [leftOut, setLeftOut] = useState<{ code: string; reason: string }[]>([]);   // requirements the last accepted auto-plan could not schedule
   const [preview, setPreview] = useState<{ result: GeneratedPlan; opt: PlanOptions } | null>(null);
@@ -133,6 +136,8 @@ export default function PlanPage() {
             <span className="px-2 text-sm font-bold tabular-nums text-ink-2">{total} / {degree} credits</span>
             {audits.length > 0 && <Button variant="soft" size="md" onClick={() => setDetail(audits[0].slug)} className="lg:hidden">View audit</Button>}
             <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
+            <Button variant="secondary" onClick={() => setImporting(true)} title="Paste a transcript or course list"><ClipboardPaste size={14} aria-hidden /><span className="max-sm:sr-only">Import</span></Button>
+            <Button variant="secondary" disabled={!plan.courses.length} onClick={() => downloadIcs(`${school?.slug ?? "degree"}-plan`, planToIcs(slots, plan.courses))} title="Download the plan as a calendar file (.ics) for Google, Apple or Outlook Calendar"><CalendarPlus size={14} aria-hidden /><span className="max-sm:sr-only">Calendar</span></Button>
             <Button variant="secondary" onClick={() => window.print()} title="Opens the print dialog; choose Save as PDF"><Printer size={14} aria-hidden /><span className="max-sm:sr-only">Print</span></Button>
             <Button variant="ghost" onClick={() => { if (confirm("Clear your whole plan?")) reset(); }}><Eraser size={14} aria-hidden className="sm:hidden" /><span className="max-sm:sr-only">Clear</span></Button>
           </div>
@@ -168,6 +173,7 @@ export default function PlanPage() {
       </aside>
       {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
       {autoOpen && <AutoPlan edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
+      {importing && edition != null && <ImportDialog edition={edition} slots={pickerSlots} have={new Set(plan.courses.map((c) => c.code))} onImport={(cs) => cs.forEach(addCourse)} onClose={() => setImporting(false)} />}
       {picker !== null && <CoursePicker key={JSON.stringify(picker)} edition={edition} term={picker.term} suggest={picker.suggest} slots={pickerSlots} have={new Set(plan.courses.map((c) => c.code))} onPick={addCourse} onClose={() => setPicker(null)} />}
     </div>
   );
