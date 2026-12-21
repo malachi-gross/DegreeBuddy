@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import "./migrate";
 import { api, ApiError } from "./api";
 import { useMe } from "./auth";
-import type { EnrollmentIn, PlanData, PlanMeta, Slot, StudentIn } from "./types";
+import type { CourseOverride, EnrollmentIn, PlanData, PlanMeta, Slot, StudentIn } from "./types";
 
 export interface PlannedCourse {
   code: string; title: string; credits: number;
@@ -12,6 +12,7 @@ export interface PlannedCourse {
   status: "completed" | "in_progress" | "planned";
   source: "resident" | "by_exam" | "transfer" | "ap";
   placeholder?: boolean;                          // "free elective": credits only, not a catalog course
+  override?: CourseOverride;                      // the student's own claim about this course's requisite warnings
 }
 export interface Entry { year: number; season: string }
 export interface Plan {
@@ -34,7 +35,7 @@ export const fresh = (school: string): Plan => ({ school, entry: nextFall(), pro
 export function toStudent(plan: Plan): StudentIn {
   const real = plan.courses.filter((c) => !c.placeholder);
   return {
-    enrollments: real.map((c): EnrollmentIn => ({ code: c.code, term: c.term, status: c.status, source: c.source })),
+    enrollments: real.map((c): EnrollmentIn => ({ code: c.code, term: c.term, status: c.status, source: c.source, ...(c.override ? { override: c.override } : {}) })),
     profile: { cohort: cohortOf(plan.entry), programs: plan.programs },
     unassigned_credits: plan.courses.filter((c) => c.placeholder && c.term >= 0).reduce((s, c) => s + c.credits, 0),
   };
@@ -51,7 +52,7 @@ export function visibleSlots(slots: Slot[], courses: PlannedCourse[]): Slot[] {
 /** What the server stores: the plan minus the school (the account already has one). */
 export const toData = (p: Plan): PlanData => ({
   entry: p.entry, programs: p.programs, showSummers: p.showSummers,
-  courses: p.courses.map((c) => ({ code: c.code, title: c.title, credits: c.credits, term: c.term, status: c.status, source: c.source, ...(c.placeholder ? { placeholder: true } : {}) })),
+  courses: p.courses.map((c) => ({ code: c.code, title: c.title, credits: c.credits, term: c.term, status: c.status, source: c.source, ...(c.placeholder ? { placeholder: true } : {}), ...(c.override ? { override: c.override } : {}) })),
 });
 const fromData = (school: string, d: PlanData): Plan => ({ school, entry: d.entry, programs: d.programs, showSummers: d.showSummers, courses: d.courses });
 const hasContent = (p: Plan | null) => !!p && (p.courses.length > 0 || p.programs.length > 0);
@@ -143,6 +144,7 @@ export function usePlan(school: string | undefined, edition?: number | null) {
       ...p, courses: p.courses.map((c) => c.code !== code ? c : { ...c, term, status: term < 0 ? "completed" : c.status === "completed" ? "planned" : c.status, source: term < 0 ? (c.source === "resident" ? "by_exam" : c.source) : "resident" }),
     })),
     setStatus: (code: string, status: PlannedCourse["status"]) => update((p) => ({ ...p, courses: p.courses.map((c) => c.code === code ? { ...c, status } : c) })),
+    setOverride: (code: string, override: CourseOverride | null) => update((p) => ({ ...p, courses: p.courses.map((c) => { if (c.code !== code) return c; const { override: _old, ...rest } = c; void _old; return override ? { ...rest, override } : rest; }) })),
     toggleProgram: (slug: string) => update((p) => ({ ...p, programs: p.programs.includes(slug) ? p.programs.filter((s) => s !== slug) : [...p.programs, slug] })),
     setEntry: (entry: Entry) => update((p) => ({ ...p, entry })),
     setShowSummers: (showSummers: boolean) => update((p) => ({ ...p, showSummers })),

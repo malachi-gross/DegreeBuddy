@@ -1,15 +1,16 @@
 "use client";
 import { useState } from "react";
-import { AlertTriangle, ChevronDown, ChevronRight, Info, Plus } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, Info, Plus, ShieldCheck } from "lucide-react";
 import { useSchool } from "@/app/providers";
 import Requisites, { fromResult, type ReqState } from "@/components/Requisites";
 import { api } from "@/lib/api";
 import type { PlannedCourse } from "@/lib/plan";
-import type { Issue, Slot } from "@/lib/types";
+import OverridePanel, { type Candidate } from "@/components/OverridePanel";
+import type { CourseOverride, Issue, Slot } from "@/lib/types";
 
 interface Opt { kind: string; code?: string; why?: ReqState; at_term?: number; min_grade?: string | null; grade?: string | null; text?: string }
 interface Missing { need: "all" | "one" | "n"; n?: number; options: Opt[] }
-interface Detail { missing?: Missing[]; unchecked?: { text: string }[]; requisites?: Parameters<typeof fromResult>[0] }
+interface Detail { missing?: Missing[]; unchecked?: { text: string }[]; requisites?: Parameters<typeof fromResult>[0]; override?: CourseOverride; how?: "covered" | "dismissed" }
 
 const list = (xs: string[]) => xs.length > 1 ? `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}` : xs[0] ?? "";
 
@@ -17,13 +18,16 @@ interface Props {
   issue: Issue; term: number; slots: Slot[];
   onMove: (code: string, term: number) => void;
   onAddCourse: (c: PlannedCourse) => void;
+  onOverride?: (code: string, o: CourseOverride | null) => void;
+  candidates?: Candidate[];                       // other courses in the plan that could stand in for a missing one
 }
 
 /** A plan warning that says what to do: a sentence naming the courses and terms, buttons that fix it, and a "Why?" that opens the full requisite block. */
-export default function ReqWarning({ issue, term, slots, onMove, onAddCourse }: Props) {
+export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, onOverride, candidates = [] }: Props) {
   const { edition } = useSchool();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const d = (issue.detail ?? {}) as Detail;
   const label = (t: number) => t < 0 ? "college" : slots.find((s) => s.ordinal === t)?.label ?? "another term";
   const here = label(term);
@@ -64,6 +68,37 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse }: 
 
   const tree = d.requisites ? fromResult(d.requisites, d as never) : null;
   const Icon = isError ? AlertTriangle : Info;
+  const ov = d.override ?? null;
+  const conditions = [...new Set([...(d.unchecked ?? []).map((u) => u.text), ...(ov?.confirmed ?? [])].filter(Boolean))];
+  const groups = (d.missing ?? []).map((m) => {
+    const cs = m.options.filter((o) => o.kind === "course" && o.code);
+    const usable = cs.filter((o) => o.why !== "not_in_catalog");
+    const names = (usable.length ? usable : cs).map((o) => o.code!);
+    return names.length ? { need: names[0], label: m.need === "all" ? names[0] : `one of ${list(names)}` } : null;
+  }).filter((g): g is { need: string; label: string } => !!g);
+  const needs = [...groups, ...(ov?.substitutes ?? []).filter((x) => !groups.some((g) => g.need === x.need)).map((x) => ({ need: x.need, label: x.need }))];
+  const panel = editing && onOverride && (
+    <OverridePanel course={issue.code ?? ""} conditions={conditions} needs={needs} candidates={candidates.filter((c) => c.code !== issue.code)} initial={ov}
+      onSave={(o) => { onOverride(issue.code!, o); setEditing(false); }} onCancel={() => setEditing(false)} />
+  );
+  if (issue.kind === "requisite_overridden" && ov) {
+    const parts = [
+      ...ov.confirmed.map((t) => `you confirmed “${t}”`),
+      ...ov.substitutes.map((x) => x.taken ? `${x.taken} counts in place of ${x.need}` : `your department accepted something else for ${x.need}`),
+      ...(ov.dismissed && d.how === "dismissed" ? ["warning dismissed"] : []),
+    ];
+    return (
+      <div role="note" className="mt-1.5 rounded border-l-4 border-ink/30 bg-surface px-2 py-1.5 text-xs leading-snug text-ink-2">
+        <p className="flex gap-1.5 font-medium"><ShieldCheck size={13} className="mt-px shrink-0" aria-hidden /><span>Overridden by you: {parts.join("; ")}.{ov.note ? ` Note: ${ov.note}` : ""}</span></p>
+        <div className="mt-1 flex flex-wrap items-center gap-3 pl-[19px]">
+          {onOverride && <button onClick={() => setEditing(!editing)} aria-expanded={editing} className="text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline">Edit</button>}
+          {onOverride && <button onClick={() => onOverride(issue.code!, null)} className="text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline">Undo</button>}
+          {tree && <button onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex items-center gap-0.5 text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline">{open ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}Why?</button>}
+        </div>
+        <div className="pl-[19px]">{panel}{open && tree && <div className="mt-1.5 text-ink"><Requisites root={tree} /></div>}</div>
+      </div>
+    );
+  }
   return (
     <div role={isError ? "alert" : "note"} className={`mt-1.5 rounded border-l-4 bg-surface px-2 py-1.5 text-xs leading-snug ${isError ? "border-bad text-warn-ink" : "border-unk text-ink-2"}`}>
       {lines.map((l, i) => <p key={i} className="flex gap-1.5 font-medium">{i === 0 && <Icon size={13} className="mt-px shrink-0" aria-hidden />}<span className={i === 0 ? "" : "pl-[19px]"}>{l}</span></p>)}
@@ -75,6 +110,10 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse }: 
           ))}
         </div>
       )}
+      {onOverride && !editing && (
+        <div className="pl-[19px]"><button onClick={() => setEditing(true)} className="mt-1 inline-flex items-center gap-1 text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline"><ShieldCheck size={13} aria-hidden />{ov ? "Edit my override" : "I have this covered"}</button></div>
+      )}
+      {panel && <div className="pl-[19px]">{panel}</div>}
       {tree && (
         <div className="pl-[19px]">
           <button onClick={() => setOpen(!open)} aria-expanded={open} className="mt-1 inline-flex items-center gap-0.5 text-[12px] font-bold text-ink-2 underline-offset-2 hover:text-ink hover:underline">
