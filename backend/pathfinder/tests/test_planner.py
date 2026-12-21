@@ -94,3 +94,47 @@ def test_verified_by_engine_not_by_solver():
     rec = student(*[(i.code, i.term, "planned") for i in res.items if i.code])
     assert audit_program(cat, rec, "p").status == Status.SATISFIED
     assert not [i for i in validate_plan(cat, rec) if i.severity == "error"]
+
+
+def test_sub_limit_maximum_is_respected():
+    """'Three AAA courses, at most one numbered 199 or below': the engine does not credit the extra low-level courses,
+    so the planner must not count them either (regression: it proposed three cheap 100-levels and failed verification)."""
+    codes = ["AAA 101", "AAA 102", "AAA 103", "AAA 301", "AAA 302", "AAA 303"]
+    sub = [{"where": [{"subjects": ["AAA"], "level_max": 199}], "max_courses": 1}]
+    prog = {"p": {"sections": [sec("Core", sel([{"subjects": ["AAA"]}], min_courses=3, sub=sub))]}}
+    res = generate_plan(cat_of(codes, {}, prog), student(), ["p"])
+    assert res.status in ("ok", "verified_with_gaps"), res.message
+    chosen = [i.code for i in res.items if i.code and i.code.startswith("AAA")]
+    assert len([c for c in chosen if int(c.split()[1]) < 200]) <= 1 and len(chosen) >= 3
+
+
+def test_sub_limit_minimum_slice_gets_candidates_even_when_low_levels_crowd_the_pool():
+    """Regression (Economics B.A.): 'four 400-699 courses, at least one 500+' was infeasible because only the lowest-level
+    courses of the pool were ever candidates."""
+    codes = [f"AAA {n}" for n in range(401, 411)] + ["AAA 501"]
+    sub = [{"where": [{"subjects": ["AAA"], "level_min": 500}], "min_courses": 1}]
+    prog = {"p": {"sections": [sec("Core", sel([{"subjects": ["AAA"], "level_min": 400}], min_courses=2, sub=sub))]}}
+    res = generate_plan(cat_of(codes, {}, prog), student(), ["p"], PlanOptions(max_candidates_per_pool=3))
+    assert res.status in ("ok", "verified_with_gaps"), res.message
+    assert "AAA 501" in {i.code for i in res.items}
+
+
+def test_capped_slice_gets_candidates_from_outside_the_slice():
+    """Regression (History minor): 'five HIST courses, at most two below 200' was infeasible because only 100-level courses were candidates."""
+    codes = [f"AAA {n}" for n in range(101, 111)] + ["AAA 301", "AAA 302", "AAA 303"]
+    sub = [{"where": [{"subjects": ["AAA"], "level_max": 199}], "max_courses": 2}]
+    prog = {"p": {"sections": [sec("Core", sel([{"subjects": ["AAA"]}], min_courses=5, sub=sub))]}}
+    res = generate_plan(cat_of(codes, {}, prog), student(), ["p"], PlanOptions(max_candidates_per_pool=4))
+    assert res.status in ("ok", "verified_with_gaps"), res.message
+    assert len([i for i in res.items if i.code in ("AAA 301", "AAA 302", "AAA 303")]) >= 3
+
+
+def test_required_practicum_named_by_code_is_schedulable():
+    """Regression (Neurodiagnostics B.S.): a program that requires 'XXX 493 Practicum' by code made the whole plan infeasible,
+    because practicum titles are excluded as filler. Named courses are exempt."""
+    cat = CatalogView({"AAA 100": course("AAA 100"), "AAA 493": course("AAA 493", title="Senior Practicum")}, {}, 
+                      {"p": ProgramInfo("p", "p", "major", ProgramRequirements.model_validate({"sections": [sec("Core", {"type": "all_of", "children": [C("AAA 100"), C("AAA 493")]})]}))},
+                      cfg=EngineConfig())
+    res = generate_plan(cat, student(), ["p"])
+    assert res.status in ("ok", "verified_with_gaps"), res.message
+    assert "AAA 493" in {i.code for i in res.items}

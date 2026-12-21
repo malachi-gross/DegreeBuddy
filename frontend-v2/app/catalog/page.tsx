@@ -15,8 +15,10 @@ export default function Catalog() {
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
+  const [subject, setSubject] = useState("");
   useEffect(() => { const t = setTimeout(() => { setQ(text.trim()); setPage(0); }, 250); return () => clearTimeout(t); }, [text]);
-  const res = useQuery({ queryKey: ["catalog", edition, q, page], queryFn: () => api.courses(edition!, q, PAGE, page * PAGE), enabled: edition != null, placeholderData: (p) => p });
+  const res = useQuery({ queryKey: ["catalog", edition, q, page, subject], queryFn: () => api.courses(edition!, q, PAGE, page * PAGE, subject), enabled: edition != null, placeholderData: (p) => p });
+  const subjects = useQuery({ queryKey: ["subjects", edition], queryFn: () => api.subjects(edition!), enabled: edition != null, staleTime: Infinity });
   const total = res.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE));
   return (
@@ -25,6 +27,12 @@ export default function Catalog() {
       <label className="sticky top-2 z-10 mb-4 flex items-center gap-3 rounded-full bg-white px-5 py-3.5 shadow-pop">
         <Search size={18} aria-hidden /><span className="sr-only">Search courses</span>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Try “COMP 210”, “statistics” or “Africa”" className="min-w-0 flex-1 bg-transparent text-base outline-none" />
+        <label className="flex items-center gap-1.5 rounded-full bg-canvas px-3 py-1.5 text-sm font-semibold"><span className="sr-only">Department</span>
+          <select value={subject} onChange={(e) => { setSubject(e.target.value); setPage(0); }} className="max-w-32 bg-transparent">
+            <option value="">All subjects</option>
+            {subjects.data?.map((s) => <option key={s.subject} value={s.subject}>{s.subject} ({s.count})</option>)}
+          </select>
+        </label>
         <span className="hidden text-sm text-ink-2 sm:inline" aria-live="polite">{res.data ? `${total.toLocaleString()} course${total === 1 ? "" : "s"}` : ""}</span>
       </label>
       {res.error && <p role="alert" className="text-warn-ink">Could not load courses.</p>}

@@ -98,9 +98,22 @@ class _Model:
                         for c in mem:
                             score[c] = score.get(c, 0) + 1
         cand: set[str] = set(seeds)
+        explicit: set[str] = set(seeds)       # named by code in a requirement or requisite: schedulable even if the title looks like a practicum
         for n, mem in pools:
             ranked = sorted(mem, key=lambda c: (-score[c], cat.info(c).level or 0, c))
             cand.update(ranked[: self.opt.max_candidates_per_pool])
+            # a sub-limit minimum ("at least one 500-level") needs candidates from that slice too, or the lowest-level ones crowd it out
+            for sl in n.sub:
+                capped = sl.max_courses is not None or sl.max_credits is not None
+                if not (sl.min_courses or sl.min_credits or capped):
+                    continue
+                from pathfinder.engine.pool import match_filter
+                hit = lambda c: any(match_filter(f, cat.info(c), cat) for f in sl.where) and not any(match_filter(f, cat.info(c), cat) for f in sl.exclude)
+                key = lambda c: (-score[c], cat.info(c).level or 0, c)
+                if sl.min_courses or sl.min_credits:
+                    cand.update(sorted([c for c in mem if hit(c)], key=key)[: self.opt.max_candidates_per_pool])
+                if capped:                    # "at most N below 200" is only satisfiable with candidates from outside the capped slice
+                    cand.update(sorted([c for c in mem if not hit(c)], key=key)[: self.opt.max_candidates_per_pool])
         # prerequisite closure: courses a candidate needs, so the solver may schedule them
         frontier = set(cand)
         for _ in range(3):
@@ -111,7 +124,8 @@ class _Model:
                     continue
                 for n in walk(r.root):
                     if isinstance(n, CourseNode):
-                        nxt.update(cat.rep(x) for x in [n.code, *n.aliases, *n.formerly])
+                        named = {cat.rep(x) for x in [n.code, *n.aliases, *n.formerly]}
+                        nxt.update(named); explicit.update(named)
                     elif isinstance(n, SelectNode):
                         mem = self._members(n)
                         nxt.update(sorted(mem, key=lambda x: (cat.info(x).level or 0, x))[:12])
@@ -121,7 +135,7 @@ class _Model:
                 break
         cand = {c for c in cand if cat.info(c) is not None}
         self.fixed_reps = set(self.fixed_term)
-        self.cands = sorted(c for c in cand if c not in self.fixed_reps and self._plannable(c))
+        self.cands = sorted(c for c in cand if c not in self.fixed_reps and self._plannable(c, c in explicit))
         self.universe = set(self.cands) | self.fixed_reps
 
     def _members(self, n: SelectNode) -> list[str]:
@@ -136,9 +150,10 @@ class _Model:
                 seen.add(r); out.append(r)
         return out
 
-    def _plannable(self, c: str) -> bool:
+    def _plannable(self, c: str, explicit: bool = False) -> bool:
+        """Filler picks skip practicums, internships and independent study; a course a requirement names by code is always allowed."""
         info = self.cat.info(c)
-        if info is None or UNPLANNABLE_TITLE.search(info.title or ""):
+        if info is None or (not explicit and UNPLANNABLE_TITLE.search(info.title or "")):
             return False
         r = self.cat.requisites_for(c)
         if r is not None and r.root is not None and isinstance(r.root, ConditionNode):
@@ -222,15 +237,20 @@ class _Model:
                     return True                      # nothing to plan against; the audit reports it as "needs a look"
             rl = rel(node.timing)
             claimed = ctx["strict"] or node.exclusive
+            from pathfinder.engine.pool import match_filter
+            def sub_members(s):
+                return [c for c in members if any(match_filter(f, cat.info(c), cat) for f in s.where) and not any(match_filter(f, cat.info(c), cat) for f in s.exclude)]
+            # The engine does not credit a course that would break a sub-limit maximum, so those caps must shape the count here too.
+            caps = [(sub_members(s), s.max_courses, False) for s in node.sub if s.max_courses is not None] + \
+                   [(sub_members(s), _iround(s.max_credits), True) for s in node.sub if s.max_credits is not None]
             if node.min_courses is not None:
-                self._count(lit, members, node.min_courses, ctx, node, False, rl, claimed)
+                self._count(lit, members, node.min_courses, ctx, node, False, rl, claimed, caps)
             if node.min_credits is not None:
-                self._count(lit, members, _iround(node.min_credits), ctx, node, True, rl, claimed)
+                self._count(lit, members, _iround(node.min_credits), ctx, node, True, rl, claimed, caps)
             for s in node.sub:
                 if s.min_courses is None and s.min_credits is None:
                     continue
-                from pathfinder.engine.pool import match_filter
-                sm = [c for c in members if any(match_filter(f, cat.info(c), cat) for f in s.where) and not any(match_filter(f, cat.info(c), cat) for f in s.exclude)]
+                sm = sub_members(s)
                 if s.min_courses is not None:
                     self._count(lit, sm, s.min_courses, ctx, node, False, rl, False)
                 if s.min_credits is not None:
@@ -268,19 +288,28 @@ class _Model:
             return True
         raise TypeError(type(node))
 
-    def _count(self, lit, members, k, ctx, node, credits: bool, rel, claimed: bool):
-        if claimed:
-            self._claimed_select(lit, members, k, ctx, node, credits, rel)
-            return
+    def _count(self, lit, members, k, ctx, node, credits: bool, rel, claimed: bool, caps=()):
         w = (lambda c: self.cr_of(c)) if credits else (lambda c: 1)
-        expr = sum((w(c) * self.have(c, rel) for c in members), 0)
-        self.ge(lit, expr, k)
+        use = self._claim_vars(members, ctx, rel) if claimed else {c: self.have(c, rel) for c in members}
+        total = sum((w(c) * use[c] for c in members), 0)
+        for sub, mx, cap_credits in caps:
+            if cap_credits != credits or not sub:
+                continue                      # mixed units (courses vs credits) are not modelled; the audit still enforces them
+            excess = self.m.NewIntVar(0, 10_000, "excess")
+            self.m.Add(excess >= sum((w(c) * use[c] for c in sub), 0) - mx)
+            total = total - excess
+        self.ge(lit, total, k)
 
     def cr_of(self, c):
         return _iround(self.cat.info(c).credits_min)
 
     def _claimed_select(self, lit, members, k, ctx, node, credits, rel):
         """Exclusive / strict-section counting: each course is used by at most one owner (mirrors the engine's claim rule)."""
+        w = (lambda c: self.cr_of(c)) if credits else (lambda c: 1)
+        us = self._claim_vars(members, ctx, rel)
+        self.ge(lit, sum((w(c) * us[c] for c in members), 0), k)
+
+    def _claim_vars(self, members, ctx, rel):
         owner = ctx["owner"] or "_"
         us = {}
         for c in members:
@@ -293,8 +322,7 @@ class _Model:
                 self.m.Add(u <= have)
             us[c] = u
             self.owner_use.setdefault(c, {}).setdefault(owner, []).append(u)
-        w = (lambda c: self.cr_of(c)) if credits else (lambda c: 1)
-        self.ge(lit, sum((w(c) * us[c] for c in members), 0), k)
+        return us
 
     # ------------------------------------------------------------ whole model
     def compile_programs(self):

@@ -8,7 +8,7 @@ import hmac
 import os
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, sessionmaker
 from pathfinder.db.models import CatalogEdition, Course, CourseAlias, Program, ReviewItem, School
 from pathfinder.db.session import make_engine, make_session_factory
@@ -68,6 +68,13 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None) -> Fast
         total = query.count()
         rows = query.order_by(Course.code).offset(offset).limit(limit).all()
         return {"total": total, "items": [{"code": c.code, "title": c.title, "credits": [c.credits_min, c.credits_max], "attributes": c.attributes} for c in rows]}
+
+    @app.get("/editions/{edition_id}/subjects")
+    def subjects(edition_id: int, s: Session = Depends(db)):
+        """Subject codes with course counts (for catalog filters)."""
+        published_edition(edition_id, s)
+        rows = s.query(Course.subject, func.count()).filter_by(edition_id=edition_id).group_by(Course.subject).order_by(Course.subject).all()
+        return [{"subject": sub, "count": n} for sub, n in rows]
 
     @app.get("/editions/{edition_id}/courses/{code}")
     def course(edition_id: int, code: str, s: Session = Depends(db)):

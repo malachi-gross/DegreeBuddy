@@ -27,6 +27,9 @@ def test_public_catalog_endpoints(client_and_ids):
     assert c.get("/schools").json()[0]["published_edition"]["id"] == eid
     r = c.get(f"/editions/{eid}/courses", params={"q": "structures"}).json()
     assert r["total"] == 1 and r["items"][0]["code"] == "COMP 210"
+    subs = c.get(f"/editions/{eid}/subjects").json()
+    assert any(x["subject"] == "COMP" and x["count"] >= 1 for x in subs)
+    assert c.get(f"/editions/{eid}/courses", params={"subject": "comp"}).json()["total"] >= 1
     d = c.get(f"/editions/{eid}/courses/comp 210").json()
     assert d["requisites"]["rules"]["root"]["code"] == "COMP 110" and d["requisites"]["status"] == "auto"
     assert c.get(f"/editions/{eid}/courses/NOPE 1").status_code == 404
