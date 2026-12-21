@@ -4,7 +4,7 @@ Method: every page captured for both schools (UNC, NC State) at 1440 px and at 3
 
 ## A. Identity (the biggest gap)
 1. **No front door.** `/` redirects straight to `/plan`. A first-time visitor lands in a tool with no statement of what it is or why to trust it.
-2. **Name.** "Pathfinder" is generic (not checked for existing products or trademarks; do that before investing in a logo).
+2. **Name.** "DegreeBuddy" is generic (not checked for existing products or trademarks; do that before investing in a logo).
 3. **Logo / favicon.** The mark is a generic zigzag in a rounded square. There is no favicon, `public/` folder, share image or page metadata beyond a title.
 4. **School identity is one color and a name pill.** UNC and NC State are the same layout, same pastel-blue canvas, same copy; NC State is just red. Nothing school-specific: no wordmark, no vocabulary (UNC "IDEAs in Action", FC-GLOBAL; NC State GEP), no school tagline.
 5. **Look reads as template.** One typeface (Outfit) at 600 to 700 weight everywhere, 24 px radii, pill buttons everywhere, pastel fills, soft shadows. Page titles ("Your four-year plan", "Course catalog") have the same weight as card titles. No point of view.

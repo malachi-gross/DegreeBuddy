@@ -1,0 +1,140 @@
+"""Read API over published catalog editions (+ token-gated admin review routes).
+
+Public routes serve PUBLISHED editions only. Admin routes are disabled unless DEGREEBUDDY_ADMIN_TOKEN is set
+(secure by default); real auth arrives with accounts in Phase 4.
+"""
+from __future__ import annotations
+import hmac
+import os
+from degreebuddy.core.env import env
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import String, cast, func, or_
+from sqlalchemy.orm import Session, sessionmaker
+from degreebuddy.db.models import CatalogEdition, Course, CourseAlias, Program, ReviewItem, School
+from degreebuddy.db.session import make_engine, make_session_factory
+from degreebuddy.engine.config import EngineConfig
+from degreebuddy.api.account_routes import build_router as build_account_router
+from degreebuddy.api.share_routes import build_router as build_share_router
+from degreebuddy.api.student_routes import CatalogCache, build_router, servable
+
+
+def create_app(session_factory: sessionmaker | None = None, mailer=None) -> FastAPI:
+    factory = session_factory or make_session_factory(make_engine())
+    app = FastAPI(title="DegreeBuddy API", version="0.1")
+    origins = [o for o in env("DEGREEBUDDY_CORS_ORIGINS", "http://localhost:3000").split(",") if o]
+    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])
+
+    def db():
+        with factory() as s:
+            yield s
+
+    def published_edition(edition_id: int, s: Session) -> CatalogEdition:
+        ed = s.get(CatalogEdition, edition_id)
+        if ed is None or not servable(ed):
+            raise HTTPException(404, "edition not found")
+        return ed
+
+    def admin(x_admin_token: str | None = Header(default=None)):
+        token = env("DEGREEBUDDY_ADMIN_TOKEN")
+        if not token or not x_admin_token or not hmac.compare_digest(token, x_admin_token):
+            raise HTTPException(403, "admin access requires a valid X-Admin-Token")
+
+    app.include_router(build_router(db, CatalogCache()))
+    app.include_router(build_account_router(db, mailer))
+    app.include_router(build_share_router(db))
+
+    @app.get("/health")
+    def health():
+        return {"ok": True}
+
+    @app.get("/schools")
+    def schools(s: Session = Depends(db)):
+        out = []
+        for sc in s.query(School).order_by(School.name):
+            q = s.query(CatalogEdition).filter_by(school_id=sc.id)
+            if env("DEGREEBUDDY_ALLOW_DRAFT") != "1":
+                q = q.filter_by(status="published")
+            ed = q.order_by(CatalogEdition.id.desc()).first()
+            out.append({"slug": sc.slug, "name": sc.name, "theme": sc.config.get("theme", {}), "attribute_labels": sc.config.get("attribute_labels", {}), "filter_attributes": sc.config.get("filter_attributes", []), "email_domains": sc.config.get("email_domains", []), "calendar": EngineConfig.from_dict(sc.config.get("engine")).public(), "published_edition": ed and {"id": ed.id, "label": ed.label, "status": ed.status}})
+        return out
+
+    @app.get("/editions/{edition_id}/courses")
+    def courses(edition_id: int, q: str | None = None, subject: str | None = None, level: int | None = None, attr: str | None = None, limit: int = Query(25, le=100), offset: int = 0, s: Session = Depends(db)):
+        published_edition(edition_id, s)
+        query = s.query(Course).filter_by(edition_id=edition_id)
+        if subject:
+            query = query.filter(Course.subject == subject.upper())
+        if level is not None:  # 1 = 100-level ... 5 = 500 and above
+            digits = func.substr(Course.number, 1, 1)
+            query = query.filter(digits >= "5") if level >= 5 else query.filter(digits == str(level))
+        if attr:  # exact attribute value, any namespace
+            query = query.filter(cast(Course.attributes, String).like(f'%"{attr.replace(chr(34), "")}"%'))
+        if q:
+            like = f"%{q.strip()}%"
+            query = query.filter(or_(Course.code.ilike(like), Course.title.ilike(like), Course.description.ilike(like)))
+        total = query.count()
+        rows = query.order_by(Course.code).offset(offset).limit(limit).all()
+        return {"total": total, "items": [{"code": c.code, "title": c.title, "credits": [c.credits_min, c.credits_max], "attributes": c.attributes} for c in rows]}
+
+    @app.get("/editions/{edition_id}/attributes")
+    def attributes(edition_id: int, s: Session = Depends(db)):
+        """Filterable course attribute values with counts, most common first (keys come from the school's filter_attributes)."""
+        ed = published_edition(edition_id, s)
+        school = s.get(School, ed.school_id)
+        keys = school.config.get("filter_attributes", []) if school else []
+        counts: dict[str, int] = {}
+        for (a,) in s.query(Course.attributes).filter_by(edition_id=edition_id):
+            for k in keys:
+                for v in (a or {}).get(k, []):
+                    counts[v] = counts.get(v, 0) + 1
+        return [{"value": v, "count": n} for v, n in sorted(counts.items(), key=lambda kv: -kv[1])]
+
+    @app.get("/editions/{edition_id}/subjects")
+    def subjects(edition_id: int, s: Session = Depends(db)):
+        """Subject codes with course counts (for catalog filters)."""
+        published_edition(edition_id, s)
+        rows = s.query(Course.subject, func.count()).filter_by(edition_id=edition_id).group_by(Course.subject).order_by(Course.subject).all()
+        return [{"subject": sub, "count": n} for sub, n in rows]
+
+    @app.get("/editions/{edition_id}/courses/{code}")
+    def course(edition_id: int, code: str, s: Session = Depends(db)):
+        published_edition(edition_id, s)
+        code = code.upper()
+        c = s.query(Course).filter_by(edition_id=edition_id, code=code).one_or_none()
+        if c is None:  # resolve cross-listed / retired codes to the canonical course
+            al = s.query(CourseAlias).filter_by(edition_id=edition_id, code=code).first()
+            c = al and al.course
+        if c is None:
+            raise HTTPException(404, "course not found")
+        r = c.requisite_rule
+        return {"code": c.code, "title": c.title, "credits": [c.credits_min, c.credits_max], "description": c.description, "grading": c.grading,
+                "repeat_rules": c.repeat_rules, "attributes": c.attributes, "requisites_text": c.requisites_text,
+                "requisites": r and {"rules": r.rules, "confidence": r.confidence, "status": r.status},
+                "aliases": [{"code": a.code, "kind": a.kind} for a in c.aliases], "source_url": c.source_url}
+
+    @app.get("/editions/{edition_id}/programs")
+    def programs(edition_id: int, kind: str | None = None, s: Session = Depends(db)):
+        published_edition(edition_id, s)
+        query = s.query(Program).filter_by(edition_id=edition_id)
+        if kind:
+            query = query.filter_by(kind=kind)
+        return [{"slug": p.slug, "name": p.name, "kind": p.kind, "has_rules": bool(p.rule and p.rule.status != "rejected" and p.rule.rules.get("sections"))} for p in query.order_by(Program.name)]
+
+    @app.get("/editions/{edition_id}/programs/{slug}")
+    def program(edition_id: int, slug: str, s: Session = Depends(db)):
+        published_edition(edition_id, s)
+        p = s.query(Program).filter_by(edition_id=edition_id, slug=slug).one_or_none()
+        if p is None:
+            raise HTTPException(404, "program not found")
+        return {"slug": p.slug, "name": p.name, "kind": p.kind, "url": p.url, "sample_plan": p.sample_plan,
+                "rules": p.rule and {"rules": p.rule.rules, "confidence": p.rule.confidence, "status": p.rule.status}}
+
+    @app.get("/admin/editions/{edition_id}/review", dependencies=[Depends(admin)])
+    def review_queue(edition_id: int, status: str = "open", severity: str | None = None, limit: int = Query(100, le=500), s: Session = Depends(db)):
+        query = s.query(ReviewItem).filter_by(edition_id=edition_id, status=status)
+        if severity:
+            query = query.filter_by(severity=severity)
+        return [{"id": i.id, "entity": [i.entity_type, i.entity_key], "reason": i.reason, "severity": i.severity, "detail": i.detail} for i in query.order_by(ReviewItem.id).limit(limit)]
+
+    return app

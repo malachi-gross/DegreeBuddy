@@ -90,7 +90,7 @@ export default function Detail({ audits, names, kinds, initial, onClose, onFill 
           {confirm.length > 0 && (
             <details className="rounded-3xl bg-white p-4">
               <summary className="cursor-pointer text-base font-semibold">Things to confirm with your advisor ({confirm.length})</summary>
-              <p className="mt-1 text-xs text-ink-2">Pathfinder cannot check these automatically. It never counts them as done.</p>
+              <p className="mt-1 text-xs text-ink-2">DegreeBuddy cannot check these automatically. It never counts them as done.</p>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{confirm.map((c, i) => <li key={i}>{c}</li>)}</ul>
             </details>
           )}

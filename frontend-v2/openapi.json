@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "Pathfinder API",
+  "title": "DegreeBuddy API",
   "version": "0.1"
  },
  "paths": {
@@ -308,7 +308,7 @@
     "operationId": "request_link_auth_request_link_post",
     "parameters": [
      {
-      "name": "x-pathfinder-csrf",
+      "name": "x-degreebuddy-csrf",
       "in": "header",
       "required": false,
       "schema": {
@@ -320,7 +320,7 @@
          "type": "null"
         }
        ],
-       "title": "X-Pathfinder-Csrf"
+       "title": "X-DegreeBuddy-Csrf"
       }
      }
     ],
@@ -362,7 +362,7 @@
     "operationId": "verify_auth_verify_post",
     "parameters": [
      {
-      "name": "x-pathfinder-csrf",
+      "name": "x-degreebuddy-csrf",
       "in": "header",
       "required": false,
       "schema": {
@@ -374,7 +374,7 @@
          "type": "null"
         }
        ],
-       "title": "X-Pathfinder-Csrf"
+       "title": "X-DegreeBuddy-Csrf"
       }
      }
     ],
@@ -416,7 +416,7 @@
     "operationId": "logout_auth_logout_post",
     "parameters": [
      {
-      "name": "x-pathfinder-csrf",
+      "name": "x-degreebuddy-csrf",
       "in": "header",
       "required": false,
       "schema": {
@@ -428,7 +428,7 @@
          "type": "null"
         }
        ],
-       "title": "X-Pathfinder-Csrf"
+       "title": "X-DegreeBuddy-Csrf"
       }
      },
      {
@@ -476,7 +476,7 @@
     "operationId": "logout_all_auth_logout_all_post",
     "parameters": [
      {
-      "name": "x-pathfinder-csrf",
+      "name": "x-degreebuddy-csrf",
       "in": "header",
       "required": false,
       "schema": {
@@ -488,7 +488,7 @@
          "type": "null"
         }
        ],
-       "title": "X-Pathfinder-Csrf"
+       "title": "X-DegreeBuddy-Csrf"
       }
      },
      {
@@ -623,7 +623,7 @@
     "operationId": "delete_me_me_delete",
     "parameters": [
      {
-      "name": "x-pathfinder-csrf",
+      "name": "x-degreebuddy-csrf",
       "in": "header",
       "required": false,
       "schema": {
@@ -635,7 +635,7 @@
          "type": "null"
         }
        ],
-       "title": "X-Pathfinder-Csrf"
+       "title": "X-DegreeBuddy-Csrf"
       }
      },
      {
@@ -725,7 +725,7 @@
     "operationId": "create_plan_plans_post",
     "parameters": [
      {
-      "name": "x-pathfinder-csrf",
+      "name": "x-degreebuddy-csrf",
       "in": "header",
       "required": false,
       "schema": {
@@ -737,7 +737,7 @@
          "type": "null"
         }
        ],
-       "title": "X-Pathfinder-Csrf"
+       "title": "X-DegreeBuddy-Csrf"
       }
      },
      {
@@ -855,7 +855,7 @@
       }
      },
      {
-      "name": "x-pathfinder-csrf",
+      "name": "x-degreebuddy-csrf",
       "in": "header",
       "required": false,
       "schema": {
@@ -867,7 +867,7 @@
          "type": "null"
         }
        ],
-       "title": "X-Pathfinder-Csrf"
+       "title": "X-DegreeBuddy-Csrf"
       }
      },
      {
@@ -932,7 +932,7 @@
       }
      },
      {
-      "name": "x-pathfinder-csrf",
+      "name": "x-degreebuddy-csrf",
       "in": "header",
       "required": false,
       "schema": {
@@ -944,7 +944,7 @@
          "type": "null"
         }
        ],
-       "title": "X-Pathfinder-Csrf"
+       "title": "X-DegreeBuddy-Csrf"
       }
      },
      {
@@ -1054,7 +1054,7 @@
       }
      },
      {
-      "name": "x-pathfinder-csrf",
+      "name": "x-degreebuddy-csrf",
       "in": "header",
       "required": false,
       "schema": {
@@ -1066,7 +1066,7 @@
          "type": "null"
         }
        ],
-       "title": "X-Pathfinder-Csrf"
+       "title": "X-DegreeBuddy-Csrf"
       }
      },
      {

@@ -1,0 +1,114 @@
+"""In-memory, read-only view of one catalog edition. The engine is pure functions over this; no DB in the hot path."""
+from __future__ import annotations
+import re
+from dataclasses import dataclass, field
+from degreebuddy.core.rules import ProgramRequirements, Requisites
+from degreebuddy.engine.config import EngineConfig
+
+_NUM = re.compile(r"^(\d+)([A-Za-z]*)$")
+
+
+@dataclass
+class CourseInfo:
+    code: str
+    subject: str
+    number: str
+    title: str = ""
+    credits_min: float = 3.0
+    credits_max: float = 3.0
+    attributes: dict = field(default_factory=dict)
+    repeatable: bool = False
+    subjects: set[str] = field(default_factory=set)       # own subject + subjects of cross-listed equivalents
+    level: int | None = None
+    suffix: str = ""
+    requisites_text: str = ""
+
+
+@dataclass
+class ProgramInfo:
+    slug: str
+    name: str
+    kind: str | None
+    rules: ProgramRequirements | None
+
+
+class CatalogView:
+    def __init__(self, courses: dict[str, CourseInfo], requisites: dict[str, Requisites], programs: dict[str, ProgramInfo],
+                 links: list[tuple[str, str]] = (), cfg: EngineConfig | None = None):
+        self.cfg = cfg or EngineConfig()
+        self.courses, self.requisites, self.programs = courses, requisites, programs
+        self._parent: dict[str, str] = {}
+        for a, b in links:
+            self._union(a, b)
+        if self.cfg.honors_suffix:
+            suf = self.cfg.honors_suffix
+            for code in set(courses) | set(self._parent):
+                if code.endswith(suf):
+                    self._union(code, code[:-len(suf)])
+        self._classes: dict[str, set[str]] = {}
+        for code in set(self._parent) | set(courses):
+            self._classes.setdefault(self._find(code), set()).add(code)
+        # attribute namespaces the catalog actually supplies; a rule naming any other namespace cannot be evaluated
+        self.attr_namespaces = {ns for ci in courses.values() for ns, v in ci.attributes.items() if v}
+        for ci in courses.values():
+            m = _NUM.match(ci.number)
+            ci.level, ci.suffix = (int(m.group(1)), m.group(2)) if m else (None, "")
+            ci.subjects = {ci.subject} | {c.split()[0] for c in self.eq(ci.code)}
+
+    # union-find over same-course codes (cross-listings, retired codes, honors variants)
+    def _find(self, x: str) -> str:
+        self._parent.setdefault(x, x)
+        while self._parent[x] != x:
+            self._parent[x] = self._parent[self._parent[x]]
+            x = self._parent[x]
+        return x
+
+    def _union(self, a: str, b: str):
+        ra, rb = self._find(a), self._find(b)
+        if ra != rb:
+            self._parent[max(ra, rb)] = min(ra, rb)
+
+    def eq(self, code: str) -> frozenset[str]:
+        """Every code that denotes the same course (always includes `code`)."""
+        if code not in self._parent and code not in self.courses:
+            suf = self.cfg.honors_suffix
+            if suf and code.endswith(suf):
+                return frozenset({code, code[:-len(suf)]}) | self.eq(code[:-len(suf)])
+            return frozenset({code} | ({code + suf} if suf else set()))
+        return frozenset(self._classes.get(self._find(code), {code}))
+
+    def rep(self, code: str) -> str:
+        return min(self.eq(code))
+
+    def info(self, code: str) -> CourseInfo | None:
+        if code in self.courses:
+            return self.courses[code]
+        for c in sorted(self.eq(code)):
+            if c in self.courses:
+                return self.courses[c]
+        return None
+
+    def requisites_for(self, code: str) -> Requisites | None:
+        if code in self.requisites:
+            return self.requisites[code]
+        for c in sorted(self.eq(code)):
+            if c in self.requisites:
+                return self.requisites[c]
+        return None
+
+    @classmethod
+    def from_db(cls, session, edition_id: int, cfg: EngineConfig | None = None) -> "CatalogView":
+        from degreebuddy.db.models import Course, CourseAlias, Program
+        courses, reqs, links = {}, {}, []
+        for c in session.query(Course).filter_by(edition_id=edition_id):
+            courses[c.code] = CourseInfo(code=c.code, subject=c.subject, number=c.number, title=c.title, credits_min=c.credits_min, credits_max=c.credits_max,
+                                         attributes=c.attributes or {}, repeatable=bool(c.repeat_rules and "repeated" in c.repeat_rules.lower()), requisites_text=c.requisites_text)
+            if c.requisite_rule and c.requisite_rule.status != "rejected":
+                reqs[c.code] = Requisites.model_validate(c.requisite_rule.rules)
+        for a in session.query(CourseAlias).filter_by(edition_id=edition_id):
+            links.append((a.course.code, a.code))
+        programs = {}
+        for p in session.query(Program).filter_by(edition_id=edition_id):
+            rules = ProgramRequirements.model_validate(p.rule.rules) if p.rule and p.rule.status != "rejected" else None
+            programs[p.slug] = ProgramInfo(p.slug, p.name, p.kind, rules)
+        return cls(courses, reqs, programs, links, cfg)

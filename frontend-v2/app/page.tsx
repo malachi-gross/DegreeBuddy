@@ -52,13 +52,13 @@ export default function Home() {
   const [plans, setPlans] = useState<Record<string, boolean>>({});
   useEffect(() => { if (me.data) router.replace("/plan"); }, [me.data, router]);
   useEffect(() => {
-    try { setPlans(Object.fromEntries(schools.map((s) => [s.slug, hasContent(localStorage.getItem(`pathfinder.plan.v2.${s.slug}`))]))); } catch { /* private mode */ }
+    try { setPlans(Object.fromEntries(schools.map((s) => [s.slug, hasContent(localStorage.getItem(`degreebuddy.plan.v2.${s.slug}`))]))); } catch { /* private mode */ }
   }, [schools]);
   return (
     <main className="mx-auto max-w-[1000px] pb-10">
       <section className="py-6 sm:py-12">
         <h1 className="max-w-[20ch] text-4xl font-bold leading-[1.05] sm:text-6xl">Plan your whole degree, term by term.</h1>
-        <p className="mt-5 max-w-[56ch] text-lg text-ink-2">Pathfinder reads your school’s catalog, checks every requirement for your major, and lays out a schedule that actually works. Free, no account needed to start.</p>
+        <p className="mt-5 max-w-[56ch] text-lg text-ink-2">DegreeBuddy reads your school’s catalog, checks every requirement for your major, and lays out a schedule that actually works. Free, no account needed to start.</p>
       </section>
       <section aria-labelledby="pick" className="mb-12">
         <h2 id="pick" className="mb-3 text-sm font-bold uppercase tracking-wider text-ink-2">Choose your school</h2>

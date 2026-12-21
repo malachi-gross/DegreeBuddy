@@ -1,6 +1,7 @@
 "use client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import "@/lib/migrate";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import type { School } from "@/lib/types";
@@ -14,8 +15,8 @@ function SchoolProvider({ children }: { children: ReactNode }) {
   const me = useMe();
   const schools = (q.data ?? []).filter((s) => s.published_edition);
   const [picked, setPicked] = useState<string | null>(null);
-  useEffect(() => { try { setPicked(localStorage.getItem("pathfinder.school")); } catch { /* private mode: stay on the default */ } }, []);
-  const chooseSchool = (slug: string) => { setPicked(slug); try { localStorage.setItem("pathfinder.school", slug); } catch { /* not saved */ } };
+  useEffect(() => { try { setPicked(localStorage.getItem("degreebuddy.school")); } catch { /* private mode: stay on the default */ } }, []);
+  const chooseSchool = (slug: string) => { setPicked(slug); try { localStorage.setItem("degreebuddy.school", slug); } catch { /* not saved */ } };
   // a signed-in student always sees their own school; otherwise the last one picked, else the first available
   const school = schools.find((s) => s.slug === me.data?.school.slug) ?? schools.find((s) => s.slug === picked) ?? schools[0] ?? null;
   useEffect(() => {
@@ -29,7 +30,7 @@ function SchoolProvider({ children }: { children: ReactNode }) {
     root.setProperty("--accent-ink", t.on_accent ?? (0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? "#0b2b40" : "#ffffff"));
     for (const [k, v] of [["--deep", t.deep], ["--tint", t.tint]] as const) { if (v) root.setProperty(k, v); else root.removeProperty(k); }
   }, [school]);
-  const error = q.error ? "Could not reach the Pathfinder API." : q.data && !school ? "No catalog edition is available yet." : null;
+  const error = q.error ? "Could not reach the DegreeBuddy API." : q.data && !school ? "No catalog edition is available yet." : null;
   return <SchoolCtx.Provider value={{ school, schools, chooseSchool, edition: school?.published_edition?.id ?? null, loading: q.isLoading, error }}>{children}</SchoolCtx.Provider>;
 }
 

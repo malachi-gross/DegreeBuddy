@@ -927,7 +927,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-pathfinder-csrf"?: string | null;
+                "x-degreebuddy-csrf"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -962,7 +962,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-pathfinder-csrf"?: string | null;
+                "x-degreebuddy-csrf"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -997,7 +997,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-pathfinder-csrf"?: string | null;
+                "x-degreebuddy-csrf"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -1030,7 +1030,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-pathfinder-csrf"?: string | null;
+                "x-degreebuddy-csrf"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -1125,7 +1125,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-pathfinder-csrf"?: string | null;
+                "x-degreebuddy-csrf"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -1189,7 +1189,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-pathfinder-csrf"?: string | null;
+                "x-degreebuddy-csrf"?: string | null;
             };
             path?: never;
             cookie?: {
@@ -1259,7 +1259,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-pathfinder-csrf"?: string | null;
+                "x-degreebuddy-csrf"?: string | null;
             };
             path: {
                 plan_id: string;
@@ -1298,7 +1298,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-pathfinder-csrf"?: string | null;
+                "x-degreebuddy-csrf"?: string | null;
             };
             path: {
                 plan_id: string;
@@ -1366,7 +1366,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-pathfinder-csrf"?: string | null;
+                "x-degreebuddy-csrf"?: string | null;
             };
             path: {
                 plan_id: string;

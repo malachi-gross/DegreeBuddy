@@ -9,7 +9,7 @@ export class ApiError extends Error {
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   // cookies carry the session; state-changing calls also send the CSRF header the API requires
   const unsafe = init?.method && init.method !== "GET";
-  const res = await fetch(`${BASE}${path}`, { ...init, credentials: "include", headers: { "Content-Type": "application/json", ...(unsafe ? { "X-Pathfinder-CSRF": "1" } : {}), ...init?.headers } });
+  const res = await fetch(`${BASE}${path}`, { ...init, credentials: "include", headers: { "Content-Type": "application/json", ...(unsafe ? { "X-DegreeBuddy-CSRF": "1" } : {}), ...init?.headers } });
   if (!res.ok) {
     let msg = res.statusText;
     try { const j = await res.json(); msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch { /* keep statusText */ }

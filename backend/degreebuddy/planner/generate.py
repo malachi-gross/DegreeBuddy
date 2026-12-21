@@ -1,0 +1,736 @@
+"""Compile requirement trees + requisites into a CP-SAT model, solve, then verify with the rules engine."""
+from __future__ import annotations
+import copy
+import dataclasses
+import re
+from dataclasses import dataclass, field
+from ortools.sat.python import cp_model
+from degreebuddy.core.rules import Requisites, CourseNode, SelectNode, ConditionNode, GroupNode, NOfNode, ProgramRequirements, walk
+from degreebuddy.core.terms import Calendar
+from degreebuddy.engine import CatalogView, Enrollment, StudentRecord, StudentProfile, Status, audit_program, validate_plan
+from degreebuddy.engine.applicability import evaluate_applicability
+from degreebuddy.engine.evaluate import enrollment_credits
+from degreebuddy.engine.pool import match_selector, filter_is_unmatchable
+from degreebuddy.planner.options import PlanOptions
+
+SCALE = 10                                                       # credits are solved as integers (tenths)
+UNPLANNABLE_TITLE = re.compile(r"independent study|special topics|honors thesis|honors research|internship|directed reading|undergraduate research|readings in|practicum|field work|study abroad|exchange", re.I)
+
+
+@dataclass
+class PlannedItem:
+    code: str | None                  # None for a free-elective placeholder
+    title: str
+    credits: float
+    term: int
+    kind: str                         # course | free_elective
+    flags: list[str] = field(default_factory=list)
+
+    def to_dict(self):
+        return {"code": self.code, "title": self.title, "credits": self.credits, "term": self.term, "kind": self.kind, "flags": self.flags}
+
+
+@dataclass
+class PlanResult:
+    status: str                       # ok | verified_with_gaps | failed_verification | infeasible | error
+    items: list[PlannedItem] = field(default_factory=list)
+    terms_used: int = 0
+    audits: list[dict] = field(default_factory=list)
+    issues: list[dict] = field(default_factory=list)
+    assumptions: list[str] = field(default_factory=list)
+    skipped: list[dict] = field(default_factory=list)   # requirements left out because no course can be scheduled for them
+    message: str = ""
+    stats: dict = field(default_factory=dict)
+
+    def to_dict(self):
+        return {"status": self.status, "message": self.message, "items": [i.to_dict() for i in self.items], "terms_used": self.terms_used,
+                "audits": self.audits, "issues": self.issues, "assumptions": self.assumptions, "skipped": self.skipped, "stats": self.stats}
+
+
+def _iround(x: float) -> int:
+    return int(round(x * SCALE))
+
+
+# A requisite that is nothing but one of these needs a person's decision, so the planner cannot put the course in a term.
+# Standing, GPA, major and residency conditions are different: the student can simply meet them, so such courses stay plannable.
+GATE_KINDS = frozenset({"permission", "approval", "program_admission", "test_score", "proficiency", "activity", "experience", "other"})
+
+
+def _blocked(node, cat) -> bool | None:
+    """True if nothing the planner can schedule satisfies `node`; None if the planner drops it (a course missing from the catalog)."""
+    if isinstance(node, ConditionNode):
+        return node.kind in GATE_KINDS
+    if isinstance(node, CourseNode):
+        return None if cat is not None and cat.info(node.code) is None else False
+    if isinstance(node, (GroupNode, NOfNode)):
+        kids = [b for b in (_blocked(c, cat) for c in node.children) if b is not None]
+        if not kids:
+            return None
+        if isinstance(node, NOfNode):
+            return sum(not b for b in kids) < min(node.n, len(kids))
+        if node.type == "any_of":
+            return all(kids)
+        return any(kids)
+    return False
+
+
+def _person_gated(r, cat=None) -> bool:
+    """A requisite no schedulable course combination can meet: permission/placement only, or every alternative is (the rest are not in the catalog)."""
+    return r is not None and r.root is not None and _blocked(r.root, cat) is True
+
+
+class _Model:
+    def __init__(self, cat: CatalogView, student: StudentRecord, programs: list[str], opt: PlanOptions, drop: frozenset[str] = frozenset(), relax: bool = False):
+        self.cat, self.student, self.opt = cat, student, opt
+        self.drop = drop                           # requirements left out because together they made the plan infeasible
+        self.relax = relax                         # diagnose: put each requirement behind an assumption so the solver can name the ones that conflict
+        self.akeys: dict[int, str] = {}            # assumption literal index -> requirement key
+        self.alits: list = []
+        self.m = cp_model.CpModel()
+        self.true = self.m.NewConstant(1)
+        self.assumptions: set[str] = set()
+        self.skipped: dict[str, str] = {}          # course code -> why it cannot be scheduled
+        self.flags: dict[str, list[str]] = {}
+        cal = Calendar.from_cohort(cat.cfg.terms, student.profile.cohort)
+        if cal is None:
+            raise ValueError("a valid entry term (cohort like '2026-fall') is required")
+        self.slots = cal.slots(cal.regular_horizon(opt.regular_terms))
+        self.T = len(self.slots)
+        # ---- fixed record
+        fixed = [e for e in student.enrollments if e.status in ("completed", "in_progress") or (opt.lock_planned and e.status == "planned")]
+        self.fixed_enr = fixed
+        done_terms = [e.term for e in student.enrollments if e.status in ("completed", "in_progress") and e.term >= 0]
+        self.first_free = (max(done_terms) + 1) if done_terms else 0
+        self.fixed_term: dict[str, int] = {}
+        for e in fixed:
+            self.fixed_term.setdefault(cat.rep(e.code), e.term)
+        self.programs = programs
+        self.opts_selects: list[tuple[SelectNode, str]] = []
+
+    # ------------------------------------------------------------ universe
+    def build_universe(self):
+        cat = self.cat
+        trees = []
+        self.rules: dict[str, ProgramRequirements] = {}
+        for slug in self.programs:
+            p = cat.programs.get(slug)
+            if p and p.rules:
+                self.rules[slug] = p.rules
+        applies = lambda a: evaluate_applicability(a, self.student, cat.rep) is not False
+        self._applies = applies
+        score: dict[str, int] = {}
+        pools: list[tuple[SelectNode, list[str]]] = []
+        seeds: set[str] = set()
+        for slug, rules in self.rules.items():
+            for sec in rules.sections:
+                if sec.optional or (sec.when and not applies(sec.when)):
+                    continue
+                for n in walk(sec.root):
+                    if isinstance(n, CourseNode):
+                        seeds.update(cat.rep(c) for c in [n.code, *n.aliases, *n.formerly])
+                    elif isinstance(n, SelectNode):
+                        mem = self._members(n)
+                        pools.append((n, mem))
+                        for c in mem:
+                            score[c] = score.get(c, 0) + 1
+        cand: set[str] = set(seeds)
+        explicit: set[str] = set(seeds)       # named by code in a requirement or requisite: schedulable even if the title looks like a practicum
+        for n, mem in pools:
+            ranked = sorted(mem, key=lambda c: (-score[c], cat.info(c).level or 0, c))
+            cand.update(ranked[: self.opt.max_candidates_per_pool])
+            # a sub-limit minimum ("at least one 500-level") needs candidates from that slice too, or the lowest-level ones crowd it out
+            for sl in n.sub:
+                capped = sl.max_courses is not None or sl.max_credits is not None
+                if not (sl.min_courses or sl.min_credits or capped):
+                    continue
+                from degreebuddy.engine.pool import match_filter
+                hit = lambda c: any(match_filter(f, cat.info(c), cat) for f in sl.where) and not any(match_filter(f, cat.info(c), cat) for f in sl.exclude)
+                key = lambda c: (-score[c], cat.info(c).level or 0, c)
+                if sl.min_courses or sl.min_credits:
+                    cand.update(sorted([c for c in mem if hit(c)], key=key)[: self.opt.max_candidates_per_pool])
+                if capped:                    # "at most N below 200" is only satisfiable with candidates from outside the capped slice
+                    cand.update(sorted([c for c in mem if not hit(c)], key=key)[: self.opt.max_candidates_per_pool])
+        # prerequisite closure: courses a candidate needs, so the solver may schedule them
+        frontier = set(cand)
+        for _ in range(8):                      # language sequences run 5+ deep (300 <- 204 <- 203 <- 102 <- 101)
+            nxt: set[str] = set()
+            for c in frontier:
+                r = cat.requisites_for(c)
+                if r is None or r.root is None:
+                    continue
+                for n in walk(r.root):
+                    if isinstance(n, CourseNode):
+                        named = {cat.rep(x) for x in [n.code, *n.aliases, *n.formerly]}
+                        nxt.update(named); explicit.update(named)
+                    elif isinstance(n, SelectNode):
+                        mem = self._members(n)
+                        nxt.update(sorted(mem, key=lambda x: (cat.info(x).level or 0, x))[:12])
+            frontier = nxt - cand
+            cand |= nxt
+            if len(cand) > 500 or not frontier:
+                break
+        cand = {c for c in cand if cat.info(c) is not None}
+        self.fixed_reps = set(self.fixed_term)
+        self.cands = sorted(c for c in cand if c not in self.fixed_reps and self._plannable(c, c in explicit))
+        self.universe = set(self.cands) | self.fixed_reps
+
+    def _members(self, n: SelectNode) -> list[str]:
+        cat = self.cat
+        out, seen = [], set()
+        ap = lambda f: f.when is None or evaluate_applicability(f.when, self.student, cat.rep) is not False
+        for info in cat.courses.values():
+            r = cat.rep(info.code)
+            if r in seen or (r not in cat.courses and cat.info(r) is None):
+                continue
+            if match_selector(n.pool, info, cat, ap):
+                seen.add(r); out.append(r)
+        return out
+
+    def _unschedulable(self, classes: set[str]) -> str | None:
+        """Why no course in this class can ever be scheduled by the planner, or None. A completed course is never unschedulable."""
+        if any(c in self.fixed_reps for c in classes):
+            return None
+        reasons = set()
+        for c in classes:
+            if self.cat.info(c) is None:
+                reasons.add("is not in this catalog edition")
+                continue
+            r = self.cat.requisites_for(c)
+            if _person_gated(r, self.cat):
+                reasons.add("can only be entered with permission or placement")
+                continue
+            return None
+        return sorted(reasons)[0] if reasons else None
+
+    def _plannable(self, c: str, explicit: bool = False) -> bool:
+        """Filler picks skip practicums, internships and independent study; a course a requirement names by code is always allowed."""
+        info = self.cat.info(c)
+        if info is None or (not explicit and UNPLANNABLE_TITLE.search(info.title or "")):
+            return False
+        r = self.cat.requisites_for(c)
+        if _person_gated(r, self.cat):
+            return False                          # permission-only courses cannot be scheduled
+        return True
+
+    # ------------------------------------------------------------ variables
+    def build_vars(self):
+        m, cat = self.m, self.cat
+        self.x: dict[tuple[str, int], cp_model.IntVar] = {}
+        for c in self.cands:
+            for t, sl in enumerate(self.slots):
+                if t < self.first_free or (sl.spec.optional and self.opt.summers == "no"):
+                    continue
+                self.x[c, t] = m.NewBoolVar(f"x_{c}_{t}")
+            vs = [self.x[c, t] for t in range(self.T) if (c, t) in self.x]
+            if vs and not cat.info(c).repeatable:
+                m.AddAtMostOne(vs)             # repeatable courses (ensembles, practica) may be taken in several terms
+        self.cr = {c: _iround(cat.info(c).credits_min) for c in self.cands}
+        self.fixed_cr = {}
+        for e in self.fixed_enr:
+            self.fixed_cr[e.term] = self.fixed_cr.get(e.term, 0) + _iround(enrollment_credits(e, cat))
+        self.unplaced_fixed_total = sum(self.fixed_cr.values())
+
+    def _const(self, v: int):
+        return self.m.NewConstant(v)
+
+    def have(self, c: str, rel: tuple[str, int] | None):
+        """Linear expression: 1 if the student has course class `c` (optionally relative to a term), else 0, including candidates."""
+        terms = []
+        const = 0
+        ft = self.fixed_term.get(c)
+        if ft is not None:
+            if rel is None or self._rel_ok(ft, rel):
+                const = 1
+        for t in range(self.T):
+            if (c, t) in self.x and (rel is None or self._rel_ok(t, rel)):
+                terms.append(self.x[c, t])
+        return sum(terms) + const if terms else const
+
+    @staticmethod
+    def _rel_ok(tc: int, rel: tuple[str, int]) -> bool:
+        timing, t = rel
+        return tc < t if timing == "before" else tc <= t
+
+    def ge(self, lit, expr, k: int):
+        """lit => expr >= k (expr may be a plain int)."""
+        if isinstance(expr, int):
+            if expr < k:
+                self.m.Add(lit == 0)
+            return
+        self.m.Add(expr >= k).OnlyEnforceIf(lit)
+
+    # ------------------------------------------------------------ compile trees
+    def compile(self, node, lit, ctx: dict):
+        """Add constraints so that `lit` => node satisfied. ctx: {"term": t or None, "owner": section or None, "strict": bool, "mode": "req"|"prereq"}.
+        Returns False if the node does not apply to this student (it then imposes nothing and is dropped by its parent)."""
+        cat = self.cat
+        if node.exempt_if is not None and evaluate_applicability(node.exempt_if, self.student, cat.rep) is True:
+            return False
+        if node.when is not None and evaluate_applicability(node.when, self.student, cat.rep) is False:
+            return False
+        rel = lambda timing: (timing, ctx["term"]) if ctx["term"] is not None else None
+        if isinstance(node, CourseNode):
+            classes = {cat.rep(c) for c in [node.code, *node.aliases, *node.formerly]}
+            why = self._unschedulable(classes)
+            if why:
+                # nothing can be scheduled for this (not in the catalog, or permission/placement only): leave it out of the model and say so
+                self.skipped.setdefault(node.code, why)
+                return False
+            if node.min_grade:
+                self.assumptions.add("Minimum grades in requisites and requirements are assumed to be met.")
+            if ctx["strict"] or node.exclusive:
+                self._claimed_select(lit, [c for c in classes if c in self.universe], 1, ctx, node, credits=False, rel=rel(node.timing))
+            else:
+                expr = sum((self.have(c, rel(node.timing)) for c in classes), 0)
+                self.ge(lit, expr, 1)
+            return True
+        if isinstance(node, SelectNode):
+            ap = lambda f: f.when is None or evaluate_applicability(f.when, self.student, cat.rep) is not False
+            members = [c for c in self.universe if c != ctx.get("self") and cat.info(c) and match_selector(node.pool, cat.info(c), cat, ap)]
+            live_filters = [f for f in node.pool.include if ap(f)]
+            if any(filter_is_unmatchable(f, cat) for f in live_filters):
+                self.assumptions.add("Part of some requirements (approved lists, free text, or categories this catalog does not label) cannot be matched automatically; check them with your advisor.")
+                if all(filter_is_unmatchable(f, cat) for f in live_filters):
+                    return True                      # nothing to plan against; the audit reports it as "needs a look"
+            if not members and (node.min_courses or node.min_credits):
+                # no course the planner could schedule matches (stale codes on the program page, or only permission-only courses): leave it out and say so
+                self.skipped.setdefault(node.label or "A required selection", "none of its courses are in this catalog edition or can be scheduled")
+                return False
+            if members and not any(cat.info(c).repeatable for c in members) and not any(f.any_course or f.by_approval for f in live_filters) and (
+                    (node.min_courses or 0) > len(members) or (node.min_credits or 0) > sum(cat.info(c).credits_min or 0 for c in members)):
+                # the catalog holds too few of the listed courses to ever reach the required count or credits (stale codes on the program page)
+                self.skipped.setdefault(node.label or "A required selection", "too few of its courses are in this catalog edition or can be scheduled to meet it")
+                return False
+            rl = rel(node.timing)
+            claimed = ctx["strict"] or node.exclusive
+            from degreebuddy.engine.pool import match_filter
+            def sub_members(s):
+                return [c for c in members if any(match_filter(f, cat.info(c), cat) for f in s.where) and not any(match_filter(f, cat.info(c), cat) for f in s.exclude)]
+            # The engine does not credit a course that would break a sub-limit maximum, so those caps must shape the count here too.
+            caps = [(sub_members(s), s.max_courses, False) for s in node.sub if s.max_courses is not None] + \
+                   [(sub_members(s), _iround(s.max_credits), True) for s in node.sub if s.max_credits is not None]
+            if node.min_courses is not None:
+                self._count(lit, members, node.min_courses, ctx, node, False, rl, claimed, caps)
+            if node.min_credits is not None:
+                self._count(lit, members, _iround(node.min_credits), ctx, node, True, rl, claimed, caps)
+            for s in node.sub:
+                if s.min_courses is None and s.min_credits is None:
+                    continue
+                sm = sub_members(s)
+                if s.min_courses is not None:
+                    self._count(lit, sm, s.min_courses, ctx, node, False, rl, False)
+                if s.min_credits is not None:
+                    self._count(lit, sm, _iround(s.min_credits), ctx, node, True, rl, False)
+            return True
+        if isinstance(node, ConditionNode):
+            self.assumptions.add("Conditions that only a person can confirm (permission, admission, test scores) are assumed to be met: " + node.text[:80])
+            return True
+        if isinstance(node, (GroupNode, NOfNode)):
+            if node.type == "all_of":
+                live = False
+                for ch in node.children:
+                    live = self.compile(ch, lit, ctx) or live
+                return live
+            opts, live_children = [], 0
+            cond_only = 0
+            meetable = 0                                   # conditions the student can simply satisfy (major, standing, GPA...)
+            for ch in node.children:
+                if isinstance(ch, ConditionNode):
+                    cond_only += 1
+                    meetable += ch.kind not in GATE_KINDS
+                    continue
+                b = self.m.NewBoolVar("b")
+                if self.compile(ch, b, ctx):
+                    opts.append(b)
+                    live_children += 1
+            if not opts:
+                if cond_only:
+                    if meetable and node.type == "any_of":
+                        self.assumptions.add("Conditions such as major or standing are assumed to be met.")
+                    elif ctx["mode"] == "prereq":
+                        self.m.Add(lit == 0)          # only a permission-type route: do not schedule
+                    else:
+                        self.assumptions.add("A requirement can only be met by a condition a person must confirm.")
+                    return True
+                return False
+            need = 1 if node.type == "any_of" else min(node.n, len(opts) + cond_only)
+            self.m.Add(sum(opts) >= min(need, len(opts))).OnlyEnforceIf(lit)
+            return True
+        raise TypeError(type(node))
+
+    def _count(self, lit, members, k, ctx, node, credits: bool, rel, claimed: bool, caps=()):
+        w = (lambda c: self.cr_of(c)) if credits else (lambda c: 1)
+        use = self._claim_vars(members, ctx, rel) if claimed else {c: self.have(c, rel) for c in members}
+        total = sum((w(c) * use[c] for c in members), 0)
+        for sub, mx, cap_credits in caps:
+            if not sub or (cap_credits and not credits):
+                continue                      # a credit cap on a course count is not modelled; the audit still enforces it
+            if credits and not cap_credits:
+                # "at most N of these courses" while counting credits: the engine credits N courses, and may pick the smallest ones,
+                # so only N times the smallest credit value among them is safe to count
+                mx = mx * min(self.cr_of(c) for c in sub)
+            excess = self.m.NewIntVar(0, 10_000, "excess")
+            self.m.Add(excess >= sum((w(c) * use[c] for c in sub), 0) - mx)
+            total = total - excess
+        self.ge(lit, total, k)
+
+    def cr_of(self, c):
+        return _iround(self.cat.info(c).credits_min)
+
+    def _claimed_select(self, lit, members, k, ctx, node, credits, rel):
+        """Exclusive / strict-section counting: each course is used by at most one owner (mirrors the engine's claim rule)."""
+        w = (lambda c: self.cr_of(c)) if credits else (lambda c: 1)
+        us = self._claim_vars(members, ctx, rel)
+        self.ge(lit, sum((w(c) * us[c] for c in members), 0), k)
+
+    def _claim_vars(self, members, ctx, rel):
+        owner = ctx["owner"] or "_"
+        us = {}
+        for c in members:
+            u = self.m.NewBoolVar(f"u_{c}")
+            have = self.have(c, rel)
+            if isinstance(have, int):
+                if have == 0:
+                    self.m.Add(u == 0)
+            else:
+                self.m.Add(u <= have)
+            us[c] = u
+            self.owner_use.setdefault(c, {}).setdefault(owner, []).append(u)
+        return us
+
+    # ------------------------------------------------------------ whole model
+    def compile_programs(self):
+        self.owner_use: dict[str, dict[str, list]] = {}
+        for slug, rules in self.rules.items():
+            groups: dict[str, dict[str, list]] = {}
+            for sec in rules.sections:
+                if sec.optional or (sec.when and evaluate_applicability(sec.when, self.student, self.cat.rep) is False):
+                    continue
+                if sec.exempt_if and evaluate_applicability(sec.exempt_if, self.student, self.cat.rep) is True:
+                    continue
+                if sec.alternative_of:
+                    groups.setdefault(sec.alternative_of, {}).setdefault(sec.track or sec.name, []).append(sec)
+                    continue
+                ctx = {"term": None, "owner": f"{slug}:{sec.name}", "strict": sec.double_count == "forbidden", "mode": "req"}
+                skey = f"{slug}: {sec.name}"
+                root = sec.root
+                parts = [(None, root)]
+                if self.relax or self.drop:
+                    # requirements that can be told apart (a named selection, or a single course) are judged one at a time
+                    if isinstance(root, GroupNode) and root.type == "all_of" and root.when is None and root.exempt_if is None:
+                        parts = [((c.label if isinstance(c, SelectNode) else c.code if isinstance(c, CourseNode) else None), c) for c in root.children]
+                lit_sec = None
+                for key, node in parts:
+                    key = key or skey
+                    if key in self.drop:
+                        self.skipped.setdefault(key, "it cannot be met together with the other requirements from the courses in this catalog edition")
+                        continue
+                    if not self.relax:
+                        self.compile(node, self.true, ctx)
+                        continue
+                    if key == skey and lit_sec is not None:
+                        lit = lit_sec
+                    else:
+                        lit = self.m.NewBoolVar(f"req_{len(self.alits)}")
+                        self.akeys[lit.Index()] = key
+                        self.alits.append(lit)
+                        if key == skey:
+                            lit_sec = lit
+                    self.compile(node, lit, ctx)
+            for g, tracks in groups.items():
+                tv = {t: self.m.NewBoolVar(f"track_{g}_{t}") for t in tracks}
+                self.m.Add(sum(tv.values()) == 1)
+                for t, secs in tracks.items():
+                    for sec in secs:
+                        self.compile(sec.root, tv[t], {"term": None, "owner": f"{slug}:{sec.name}", "strict": sec.double_count == "forbidden", "mode": "req"})
+        for c, by_owner in self.owner_use.items():
+            if len(by_owner) > 1:
+                vs = []
+                for owner, us in by_owner.items():
+                    v = self.m.NewBoolVar(f"own_{c}")
+                    for u in us:
+                        self.m.Add(v >= u)
+                    vs.append(v)
+                self.m.Add(sum(vs) <= 1)
+
+    def compile_course_order(self):
+        """Constraint kind course_order: each listed course is taken no later than the next one listed (when both are in the plan)."""
+        def where(c):
+            rep = self.cat.rep(c)
+            return self.fixed_term.get(rep), {t: self.x[rep, t] for t in range(self.T) if (rep, t) in self.x}
+        for rules in self.rules.values():
+            for con in rules.constraints:
+                if con.kind != "course_order" or len(con.codes) < 2:
+                    continue
+                for a, b in zip(con.codes, con.codes[1:]):
+                    fa, xa = where(a); fb, xb = where(b)
+                    for ta, va in xa.items():
+                        if fb is not None and ta > fb:
+                            self.m.Add(va == 0)
+                        for tb, vb in xb.items():
+                            if ta > tb:
+                                self.m.Add(va + vb <= 1)
+                    for tb, vb in xb.items():
+                        if fa is not None and tb < fa:
+                            self.m.Add(vb == 0)
+
+    def compile_mutual_exclusions(self):
+        """Constraint kind mutually_exclusive ("credit is allowed for ANS 105 or ANS 110, but not both"): at most one of the listed classes is held."""
+        for rules in self.rules.values():
+            for con in rules.constraints:
+                if con.kind != "mutually_exclusive" or len(con.codes) < 2:
+                    continue
+                if con.when is not None and evaluate_applicability(con.when, self.student, self.cat.rep) is False:
+                    continue
+                reps = sorted({self.cat.rep(c) for c in con.codes})
+                if sum(1 for r in reps if r in self.fixed_reps) >= 2:
+                    continue                          # the student already holds both; nothing the plan can change
+                expr = sum((self.have(r, None) for r in reps), 0)
+                if not isinstance(expr, int):
+                    self.m.Add(expr <= 1)
+
+    def compile_requisites(self):
+        for c in self.cands:
+            r = self.cat.requisites_for(c)
+            info = self.cat.info(c)
+            if r is None:
+                if info.requisites_text.strip():
+                    self.flags.setdefault(c, []).append("Prerequisites not checked (not machine-read yet).")
+                continue
+            if r.unparsed:
+                self.flags.setdefault(c, []).append("Part of the prerequisites could not be read.")
+            if r.root is None:
+                continue
+            for t in range(self.T):
+                if (c, t) in self.x:
+                    self.compile(r.root, self.x[c, t], {"term": t, "owner": None, "strict": False, "mode": "prereq", "self": self.cat.rep(c)})
+
+    def finish(self):
+        m, opt, cat = self.m, self.opt, self.cat
+        el_cr = _iround(opt.elective_credits)
+        # the school default, or more if a tracked program states a higher total (e.g. "the degree program requires 124 hours")
+        stated = max((c.value for r in self.rules.values() for c in r.constraints if c.kind == "min_total_credits" and c.value), default=0)
+        total = max(cat.cfg.degree_credits or 0, stated)
+        deg = _iround(total) if total else None
+        self.e = {}
+        self.load = {}
+        self.used = {}
+        light = _iround(opt.light_cap)
+        for t, sl in enumerate(self.slots):
+            if t < self.first_free and not self.fixed_cr.get(t):
+                continue
+            cap = _iround(sl.spec.credit_max)
+            if opt.load == "light" and not sl.spec.optional:
+                cap = min(cap, light)
+            cap = max(cap, self.fixed_cr.get(t, 0))
+            free_term = t >= self.first_free and not (sl.spec.optional and opt.summers == "no")
+            if free_term and deg:
+                self.e[t] = m.NewIntVar(0, 6, f"e_{t}")
+            items = [self.cr[c] * self.x[c, t] for c in self.cands if (c, t) in self.x]
+            expr = sum(items, 0) + self.fixed_cr.get(t, 0) + (el_cr * self.e[t] if t in self.e else 0)
+            self.load[t] = m.NewIntVar(0, cap, f"load_{t}")
+            m.Add(self.load[t] == expr)
+            u = m.NewBoolVar(f"used_{t}")
+            for c in self.cands:
+                if (c, t) in self.x:
+                    m.Add(u >= self.x[c, t])
+            if t in self.e:
+                m.Add(self.e[t] <= 6 * u)
+            if self.fixed_cr.get(t):
+                m.Add(u == 1)
+            self.used[t] = u
+        # contiguous use of regular terms, and full-time loads except in the last term used
+        regs = [t for t in sorted(self.used) if not self.slots[t].spec.optional]
+        for a, b in zip(regs, regs[1:]):
+            if b >= self.first_free:
+                m.Add(self.used[a] >= self.used[b])
+                lo = _iround(self.slots[a].spec.credit_min)
+                if a >= self.first_free and a in self.e:      # only enforceable when free electives can top the term up
+                    m.Add(self.load[a] >= lo).OnlyEnforceIf(self.used[b])
+        # a student who starts in a regular entry term is enrolled in it: no empty first term
+        if self.first_free == 0 and 0 in self.e and not self.slots[0].spec.optional:
+            m.Add(self.load[0] >= _iround(self.slots[0].spec.credit_min))
+        # degree total
+        if deg:
+            total = sum(self.load.values(), 0) + sum(v for t, v in self.fixed_cr.items() if t not in self.load)
+            self.excess = m.NewIntVar(0, 100000, "excess")
+            m.Add(total >= deg)
+            m.Add(self.excess == total - deg)
+        else:
+            self.excess = None
+        # objective. "fast": fewest regular terms, nothing else matters. "balanced"/"light": prefer evening out loads over finishing sooner.
+        fast = opt.load == "fast"
+        w_term = 20000 if fast else 500
+        w_sum = {"no": 0, "avoid": 12000 if fast else 3000, "use": 200}[opt.summers]
+        obj = []
+        for t, u in self.used.items():
+            if t >= self.first_free:
+                obj.append((w_sum if self.slots[t].spec.optional else w_term) * u)
+        if self.excess is not None:
+            obj.append(6 * self.excess)
+        mx = m.NewIntVar(0, 100000, "maxload")
+        for t, ld in self.load.items():
+            if t >= self.first_free and not self.slots[t].spec.optional:
+                m.Add(mx >= ld)
+        obj.append((0 if fast else 40) * mx)
+        if fast:
+            for t, ld in self.load.items():
+                if t >= self.first_free:
+                    obj.append((t + 1) * ld)                  # gentle push toward earlier terms
+        # courses should sit near their level: 100s early, 400s late (electives are free to go anywhere)
+        prog, seen_regular = {}, 0
+        for t, sl in enumerate(self.slots):
+            prog[t] = seen_regular
+            seen_regular += not sl.spec.optional
+        for (c, t), v in self.x.items():
+            lvl = cat.info(c).level or 100
+            obj.append((abs(lvl - (100 + 50 * prog[t])) // 50) * 3 * v)
+            obj.append(int(abs(cat.info(c).credits_min - 3.0) * 4) * v)          # prefer ordinary ~3-credit courses over 1-credit labs / 6-credit intensives when a pool allows either
+        m.Minimize(sum(obj))
+
+    def solve(self):
+        s = cp_model.CpSolver()
+        s.parameters.max_time_in_seconds = self.opt.time_limit_s
+        s.parameters.num_workers = 8
+        s.parameters.random_seed = 1
+        if self.alits:
+            self.m.ClearAssumptions()
+            self.m.AddAssumptions(self.alits)
+        s.parameters.relative_gap_limit = 0.02       # the objective is only soft preferences; stop once within 2% of optimal instead of proving it (15 s -> 2 s on large pools)
+        st = s.Solve(self.m)
+        self.solver, self.st = s, st
+        return st
+
+
+def _prune(node, drop: set[str]):
+    """The requirement tree without the courses the planner could not schedule (None if nothing is left)."""
+    if isinstance(node, CourseNode):
+        return None if node.code in drop else node
+    if isinstance(node, SelectNode):
+        return None if (node.label or "A required selection") in drop else node     # selections are skipped under their label
+    if isinstance(node, (GroupNode, NOfNode)):
+        kids = [k for k in (_prune(c, drop) for c in node.children) if k is not None]
+        if not kids:
+            return None
+        return node.model_copy(update={"children": kids, **({"n": min(node.n, len(kids))} if isinstance(node, NOfNode) else {})})
+    return node
+
+
+def _without_skipped(cat: CatalogView, drop: set[str], relaxed: frozenset[str] = frozenset()) -> CatalogView:
+    """A view of the catalog whose program rules and requisites ignore `drop`, used only to verify the plan."""
+    if not drop:
+        return cat
+    v = copy.copy(cat)
+    progs = {}
+    for slug, p in cat.programs.items():
+        if p.rules is None:
+            progs[slug] = p
+            continue
+        secs = []
+        for sec in p.rules.sections:
+            if f"{slug}: {sec.name}" in drop:
+                continue                       # a whole section the planner had to leave out
+            root = _prune(sec.root, drop)
+            if root is not None:
+                secs.append(sec.model_copy(update={"root": root}))
+        progs[slug] = dataclasses.replace(p, rules=p.rules.model_copy(update={"sections": secs}))
+    v.programs = progs
+    unsched = drop - relaxed                   # courses left out of a requirement only (`relaxed`) are still schedulable as prerequisites
+    v.requisites = {c: (r.model_copy(update={"root": _prune(r.root, unsched)}) if r.root is not None else r) for c, r in cat.requisites.items()}
+    return v
+
+
+def generate_plan(cat: CatalogView, student: StudentRecord, programs: list[str], options: PlanOptions | None = None) -> PlanResult:
+    opt = options or PlanOptions()
+    missing = [p for p in programs if p not in cat.programs or cat.programs[p].rules is None]
+    student = StudentRecord(list(student.enrollments), StudentProfile(**{**student.profile.__dict__, "programs": set(student.profile.programs) | set(programs)}), dict(student.terms))
+    def build(drop: frozenset[str] = frozenset(), relax: bool = False, o: PlanOptions | None = None) -> "_Model":
+        M = _Model(cat, student, [p for p in programs if p not in missing], o or opt, drop, relax)
+        M.build_universe(); M.build_vars(); M.compile_programs(); M.compile_course_order(); M.compile_mutual_exclusions(); M.compile_requisites(); M.finish()
+        return M
+    try:
+        M = build()
+    except ValueError as e:
+        return PlanResult("error", message=str(e))
+    st = M.solve()
+    drop: frozenset[str] = frozenset()
+    for _ in range(4):          # infeasible: find the requirements that cannot be met together, leave them out and say so
+        if st != cp_model.INFEASIBLE:
+            break
+        if not drop and build(o=dataclasses.replace(opt, regular_terms=opt.regular_terms + 8, summers="use")).solve() in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            break               # it only needs more time than the student allowed: say so instead of dropping requirements
+        R = build(drop, relax=True)
+        if R.solve() != cp_model.INFEASIBLE:
+            break
+        keys = {R.akeys[i] for i in R.solver.SufficientAssumptionsForInfeasibility() if i in R.akeys}
+        if not keys:
+            break
+        drop = drop | keys
+        M = build(drop)
+        st = M.solve()
+    if 0 < len(drop) <= 6 and st in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        for key in sorted(drop):           # the solver's conflict set is not minimal: put each requirement back if the plan survives it
+            M2 = build(drop - {key}, o=dataclasses.replace(opt, time_limit_s=min(opt.time_limit_s, 5)))
+            if M2.solve() in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+                drop, M = drop - {key}, M2
+        st = M.st
+    stats = {"candidates": len(M.cands), "variables": len(M.x), "solver": M.solver.StatusName(st), "seconds": round(M.solver.WallTime(), 2)}
+    res = PlanResult("infeasible", stats=stats, assumptions=sorted(M.assumptions))
+    res.skipped = [{"code": c, "reason": w} for c, w in sorted(M.skipped.items())]
+    if M.skipped:
+        res.assumptions.append("Left out because the planner cannot schedule them: " + "; ".join(f"{c} ({w})" for c, w in sorted(M.skipped.items())) + ". Check these with your advisor.")
+    if missing:
+        res.assumptions.append(f"No machine-readable requirements yet for: {', '.join(missing)} (left out of the plan).")
+    if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        res.message = ("No plan fits these settings. Try allowing summers, more terms, or a faster load."
+                       if st == cp_model.INFEASIBLE else "The solver ran out of time before finding a plan; try again with fewer programs or more time.")
+        return res
+    # ---- extract
+    items: list[PlannedItem] = []
+    for (c, t), v in M.x.items():
+        if M.solver.Value(v):
+            info = cat.info(c)
+            items.append(PlannedItem(info.code, info.title, info.credits_min, t, "course", M.flags.get(c, [])))
+    for t, ev in M.e.items():
+        n = M.solver.Value(ev)
+        for _ in range(n):
+            items.append(PlannedItem(None, "Free elective", opt.elective_credits, t, "free_elective"))
+    items.sort(key=lambda i: (i.term, i.code or "~"))
+    res.items = items
+    res.terms_used = len({i.term for i in items if not M.slots[i.term].spec.optional})
+    # ---- verify with the engine (the source of truth)
+    rec = StudentRecord(list(student.enrollments) if opt.lock_planned else [e for e in student.enrollments if e.status != "planned"], student.profile, student.terms,
+                        sum(i.credits for i in items if i.kind == "free_elective"))
+    have = {(cat.rep(e.code), e.term) for e in rec.enrollments}
+    have_any = {cat.rep(e.code) for e in rec.enrollments}
+    for i in items:
+        if not i.code:
+            continue
+        key = (cat.rep(i.code), i.term)
+        if key in have or (cat.rep(i.code) in have_any and not (cat.info(i.code) and cat.info(i.code).repeatable)):
+            continue
+        rec.enrollments.append(Enrollment(i.code, i.term, "planned")); have.add(key)
+    bad: list[str] = []
+    vcat = _without_skipped(cat, set(M.skipped), drop)        # requirements the planner had to leave out must not fail the check
+    for slug in M.programs:
+        record = lambda: StudentRecord(list(rec.enrollments), student.profile, rec.terms, rec.unassigned_credits)
+        a = audit_program(vcat, record(), slug)
+        # the audit shown to the student is the real one: requirements that were left out still read as unmet there
+        res.audits.append((audit_program(cat, record(), slug) if vcat is not cat else a).to_dict())
+        for c in a.constraints:
+            if c["status"] == "unsatisfied":
+                bad.append(f"{slug}: {c['text'][:60]}")
+        for s in a.sections:
+            if s.result.status in (Status.UNSATISFIED, Status.PARTIAL):
+                bad.append(f"{slug}: {s.name}")
+    issues = validate_plan(vcat, rec)
+    res.issues = [i.to_dict() for i in issues if i.severity != "info"]
+    errs = [i for i in issues if i.severity == "error"]
+    if bad or errs:
+        res.status = "failed_verification"
+        res.message = "The planner's proposal did not pass the rules engine, so it should not be trusted: " + "; ".join(bad + [f"{i.code}: prerequisites" for i in errs])[:400]
+    else:
+        unknown = [a["slug"] for a in res.audits if a["status"] == "unknown"]
+        res.status = "verified_with_gaps" if unknown or res.assumptions else "ok"
+        res.message = "Every requirement the engine can check is satisfied." + (" Some items still need a person to confirm; see the notes." if res.status != "ok" else "")
+    return res

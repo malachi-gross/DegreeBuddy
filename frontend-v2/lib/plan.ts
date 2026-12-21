@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import "./migrate";
 import { api, ApiError } from "./api";
 import { useMe } from "./auth";
 import type { EnrollmentIn, PlanData, PlanMeta, Slot, StudentIn } from "./types";
@@ -24,7 +25,7 @@ export interface Plan {
 export const cohortOf = (e: Entry) => `${e.year}-${e.season}`;
 export const REGULAR_TERMS = 8;
 
-const KEY = "pathfinder.plan.v2";
+const KEY = "degreebuddy.plan.v2";
 /** The next fall that has not started yet (August onward counts as started). */
 const nextFall = (): Entry => { const d = new Date(); return { year: d.getMonth() >= 7 ? d.getFullYear() + 1 : d.getFullYear(), season: "fall" }; };
 export const fresh = (school: string): Plan => ({ school, entry: nextFall(), programs: [], courses: [], showSummers: false });
@@ -88,7 +89,7 @@ export function usePlan(school: string | undefined, edition?: number | null) {
   const version = useRef(0);
   const creating = useRef(false);                    // guards the one-time first-plan creation
   const synced = useRef<Plan | null>(null);          // the last plan object known to match the server
-  const activeKey = school ? `pathfinder.activePlan.${school}` : "";
+  const activeKey = school ? `degreebuddy.activePlan.${school}` : "";
   const refetchPlans = plans.refetch;                // stable; the query result object itself changes every render
 
   const adopt = useCallback((id: string, ver: number, p: Plan) => {

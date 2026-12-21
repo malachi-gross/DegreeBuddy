@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 import requests
 
-USER_AGENT = "PathfinderResearchBot/0.1 (degree-planning research; polite crawler)"
+USER_AGENT = "DegreeBuddyResearchBot/0.1 (degree-planning research; polite crawler)"
 
 
 class PoliteFetcher:

@@ -21,13 +21,13 @@ export default function Shell({ children }: { children: ReactNode }) {
   const me = useMe();
   const canSwitch = schools.length > 1 && !me.data;
   const edition = school?.published_edition ?? null;
-  const noticeKey = edition ? `pathfinder.notice.${edition.id}` : null;
+  const noticeKey = edition ? `degreebuddy.notice.${edition.id}` : null;
   const [dismissed, setDismissed] = useState(true);              // hidden until we know, so it never flashes for someone who already dismissed it
   useEffect(() => { try { setDismissed(!!noticeKey && localStorage.getItem(noticeKey) === "1"); } catch { setDismissed(false); } }, [noticeKey]);
   const dismiss = () => { setDismissed(true); try { if (noticeKey) localStorage.setItem(noticeKey, "1"); } catch { /* not saved */ } };
   const draft = edition?.status === "draft" && !dismissed;
   const theme = school?.theme ?? {};
-  const name = theme.short_name ?? school?.name ?? "Pathfinder";
+  const name = theme.short_name ?? school?.name ?? "DegreeBuddy";
   const mono = theme.monogram ?? name[0];
   const isOn = (href: string) => path === href || path.startsWith(href + "/");
   return (
@@ -45,8 +45,8 @@ export default function Shell({ children }: { children: ReactNode }) {
               <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md border-[3px] border-current font-display text-xl font-bold sm:size-14 sm:text-3xl">{mono}</span>
             )}
             <span className="min-w-0 leading-none">
-              <b className={`block truncate font-display text-2xl font-bold sm:text-[34px] ${theme.logo_kind === "wordmark" ? "sr-only" : ""}`}>{loading && !school ? "Pathfinder" : name}</b>
-              <span className={`hidden text-xs font-bold uppercase tracking-[0.14em] opacity-85 sm:block ${theme.logo_kind === "wordmark" ? "" : "mt-1"}`}>Degree planner · by Pathfinder</span>
+              <b className={`block truncate font-display text-2xl font-bold sm:text-[34px] ${theme.logo_kind === "wordmark" ? "sr-only" : ""}`}>{loading && !school ? "DegreeBuddy" : name}</b>
+              <span className={`hidden text-xs font-bold uppercase tracking-[0.14em] opacity-85 sm:block ${theme.logo_kind === "wordmark" ? "" : "mt-1"}`}>Degree planner · by DegreeBuddy</span>
             </span>
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
@@ -76,7 +76,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       {error && <div role="alert" className="mx-4 mt-3 rounded-lg bg-white px-4 py-3 text-warn-ink shadow-card sm:mx-8">{error}</div>}
       <div className="min-w-0 flex-1 px-4 pb-24 pt-6 sm:px-8 md:pb-10">{children}</div>
       <footer className="px-4 pb-24 text-xs text-ink-2 print:hidden sm:px-8 md:pb-8">
-        Pathfinder is an independent planning tool and is not affiliated with or endorsed by {school?.name ?? "any school"}. Results are computed from the published catalog and are not an official degree audit; confirm with your advisor.
+        DegreeBuddy is an independent planning tool and is not affiliated with or endorsed by {school?.name ?? "any school"}. Results are computed from the published catalog and are not an official degree audit; confirm with your advisor.
       </footer>
       <nav aria-label="Main (mobile)" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t-2 border-ink bg-white p-1.5 print:hidden md:hidden">
         {NAV.map((n) => (

@@ -1,11 +1,11 @@
-# Pathfinder web (v2)
+# DegreeBuddy web (v2)
 
 Next.js 15 + Tailwind 4 + TanStack Query, in the "C1 soft pastel" style. Replaces `../frontend` (left untouched until this is ready).
 
 ## Run
 1. Backend (from `backend/`, with Postgres up via `docker compose up -d` and the catalog loaded):
-   `DATABASE_URL=postgresql://pathfinder:pathfinder-dev-only@localhost:5432/pathfinder PATHFINDER_ALLOW_DRAFT=1 uvicorn --factory pathfinder.api.app:create_app --port 8000`
-   (`PATHFINDER_ALLOW_DRAFT=1` is dev-only; it lets the app read an unpublished edition.)
+   `DATABASE_URL=postgresql://pathfinder:pathfinder-dev-only@localhost:5432/pathfinder DEGREEBUDDY_ALLOW_DRAFT=1 uvicorn --factory degreebuddy.api.app:create_app --port 8000`
+   (`DEGREEBUDDY_ALLOW_DRAFT=1` is dev-only; it lets the app read an unpublished edition.)
 2. Frontend: `cp .env.example .env.local && npm install && npm run dev` → http://localhost:3000
 
 ## Checks
