@@ -31,7 +31,10 @@ function place(row: ImportRow, slots: Slot[], dflt: number): { term: number; fla
   const slot = slots.find((s) => s.label === row.term!.label);
   if (slot) return { term: slot.ordinal, flags: [] };
   const first = slots[0]?.label.split(" ");
-  if (first && termKey(row.term.season, row.term.year) < termKey(first[0], +first[1])) return { term: -1, flags: ["earlier_term"] };
+  if (first && termKey(row.term.season, row.term.year) < termKey(first[0], +first[1])) {
+    if (row.status === "planned" || row.status === "in_progress") return { term: dflt, flags: ["outside_plan"] };   // not finished yet: never file it as earned credit
+    return { term: -1, flags: ["earlier_term"] };
+  }
   return { term: dflt, flags: ["outside_plan"] };
 }
 
@@ -74,6 +77,18 @@ export default function ImportDialog({ edition, slots, have, entry, startSeasons
   const earliest = items?.filter((i) => i.row.term && !i.row.credit_source && i.on).map((i) => i.row.term!).sort((a, b) => termKey(a.season, a.year) - termKey(b.season, b.year))[0];
   const first = slots[0]?.label.split(" ");
   const suggestStart = canMoveStart && earliest && first && startSeasons.includes(earliest.season) && termKey(earliest.season, earliest.year) < termKey(first[0], +first[1]) ? earliest : null;
+
+  // an empty plan has nothing to lose: start it where the record starts, so every course lands in the term it was taken
+  const [moved, setMoved] = useState<{ from: { year: number; season: string }; to: string } | null>(null);
+  const autoOff = useRef(false);
+  useEffect(() => {
+    if (suggestStart && !autoOff.current) {
+      autoOff.current = true;
+      setMoved({ from: entry, to: suggestStart.label });
+      onMoveStart({ year: suggestStart.year, season: suggestStart.season });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suggestStart?.label]);
 
   const run = async (files: File[]) => {
     if (!files.length) return;
@@ -156,10 +171,10 @@ export default function ImportDialog({ edition, slots, have, entry, startSeasons
                     <span className="flex items-center gap-1.5 text-ink-2"><Check size={14} aria-hidden />{chosen.length} selected</span>
                     <span className="ml-auto flex gap-3"><button className="font-semibold underline underline-offset-2" onClick={() => setAll(true)}>Select all</button><button className="font-semibold underline underline-offset-2" onClick={() => setAll(false)}>Select none</button></span>
                   </div>
-                  {suggestStart && (
+                  {moved && (
                     <div className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-ink bg-tint px-4 py-3 text-sm">
-                      <span className="min-w-0 flex-1">These courses go back to <b>{suggestStart.label}</b>, but your plan starts in <b>{entry.season[0].toUpperCase() + entry.season.slice(1)} {entry.year}</b>. Start your plan in {suggestStart.label} to keep each course in the term you took it.</span>
-                      <Button variant="primary" onClick={() => onMoveStart({ year: suggestStart.year, season: suggestStart.season })}>Start my plan in {suggestStart.label}</Button>
+                      <span className="min-w-0 flex-1">Your record starts in <b>{moved.to}</b>, so your plan now starts there and each course sits in the term you took it.</span>
+                      <Button onClick={() => { onMoveStart(moved.from); setMoved(null); }}>Undo, keep {moved.from.season[0].toUpperCase() + moved.from.season.slice(1)} {moved.from.year}</Button>
                     </div>
                   )}
                   <label className="flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">Courses with no term go to</span>
