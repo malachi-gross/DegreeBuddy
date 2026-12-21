@@ -67,6 +67,8 @@ def usable_enrollments(ctx: Ctx, timing: str, min_grade: str | None):
             ok = True          # credit by exam / AP is awarded only at the level the school accepts, so grade minimums are treated as met
         else:
             ok = ctx.cat.cfg.meets_min(e.grade, min_grade) if e.status == "completed" else (None if min_grade else True)
+            if ok is None and e.grade is None and e.grade_floor and e.status == "completed":
+                ok = True if ctx.cat.cfg.meets_min(e.grade_floor, min_grade) else None     # "at least a C" proves a C minimum, says nothing about a B
         if ok is False:
             continue
         yield e, ok

@@ -26,12 +26,13 @@ interface Props {
   onStatus: (code: string, s: PlannedCourse["status"]) => void;
   onAddCourse?: (c: PlannedCourse) => void;       // the one-click fixes in requisite warnings
   onOverride?: (code: string, o: CourseOverride | null) => void;
+  onConfirmGrades?: (items: { code: string; grade: string }[]) => void;
 }
 
 const FREE_TAG: Tag = { label: "Elective", color: "#9aa3b2" };     // same label and color as courses that count toward no program
 const STATUS_ICON = { planned: <Circle size={15} />, in_progress: <Clock size={15} />, completed: <CircleCheck size={15} /> } as const;
 
-function CourseRow({ c, tag, warnings, slots, candidates, onOverride, onMoveCourse, onAddCourse, onRemove, onStatus, overlay, suggested }: { c: PlannedCourse; tag: Tag; warnings: Issue[]; candidates?: { code: string; title: string }[]; onOverride?: (code: string, o: CourseOverride | null) => void; slots?: Slot[]; onMoveCourse?: (code: string, term: number) => void; onAddCourse?: (c: PlannedCourse) => void; onRemove?: () => void; onStatus?: (s: PlannedCourse["status"]) => void; overlay?: boolean; suggested?: boolean }) {
+function CourseRow({ c, tag, warnings, slots, candidates, onOverride, onConfirmGrades, onMoveCourse, onAddCourse, onRemove, onStatus, overlay, suggested }: { c: PlannedCourse; tag: Tag; warnings: Issue[]; candidates?: { code: string; title: string }[]; onOverride?: (code: string, o: CourseOverride | null) => void; onConfirmGrades?: (items: { code: string; grade: string }[]) => void; slots?: Slot[]; onMoveCourse?: (code: string, term: number) => void; onAddCourse?: (c: PlannedCourse) => void; onRemove?: () => void; onStatus?: (s: PlannedCourse["status"]) => void; overlay?: boolean; suggested?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: c.code, disabled: overlay || suggested });
   const errs = warnings.filter((w) => w.severity === "error");
   const name = c.placeholder ? "Free elective" : c.code;
@@ -56,7 +57,7 @@ function CourseRow({ c, tag, warnings, slots, candidates, onOverride, onMoveCour
       </div>
       {c.placeholder ? null : <Link href={`/catalog/${encodeURIComponent(c.code)}`} className="block text-[13px] leading-snug text-ink-2 hover:text-ink hover:underline">{c.title}</Link>}
       {warnings.map((w, i) => w.kind === "requisite" || w.kind === "requisite_unknown" || w.kind === "requisite_overridden"
-        ? <ReqWarning key={i} issue={w} term={c.term} slots={slots ?? []} onMove={onMoveCourse ?? (() => {})} onAddCourse={onAddCourse ?? (() => {})} onOverride={onOverride} candidates={candidates} />
+        ? <ReqWarning key={i} issue={w} term={c.term} slots={slots ?? []} onMove={onMoveCourse ?? (() => {})} onAddCourse={onAddCourse ?? (() => {})} onOverride={onOverride} onConfirmGrades={onConfirmGrades} candidates={candidates} />
         : <div key={i} role="note" className="mt-1.5 rounded border-l-4 border-unk bg-surface px-2 py-1 text-xs font-medium leading-snug text-ink-2">{w.message}</div>)}
     </article>
   );
@@ -127,7 +128,7 @@ function Legend({ tags, inline }: { tags: Tag[]; inline?: boolean }) {
   );
 }
 
-export default function Board({ plan, slots, suggested, tagFor, issues, onMove, onRemove, onAdd, onStatus, onAddCourse, onOverride }: Props) {
+export default function Board({ plan, slots, suggested, tagFor, issues, onMove, onRemove, onAdd, onStatus, onAddCourse, onOverride, onConfirmGrades }: Props) {
   const locked = !!suggested?.size;
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor));
   const [active, setActive] = useState<string | null>(null);
@@ -144,7 +145,7 @@ export default function Board({ plan, slots, suggested, tagFor, issues, onMove, 
     if (plan.courses.find((c) => c.code === code)?.term !== term) { onMove(code, term); setLive(`${code} moved to ${term < 0 ? "before college" : slots.find((x) => x.ordinal === term)?.label ?? "another term"}`); }
   }
   const dragged = plan.courses.find((c) => c.code === active);
-  const row = (c: PlannedCourse) => <CourseRow key={c.code} c={c} tag={c.placeholder ? FREE_TAG : tagFor(c.code)} warnings={issuesFor(c)} slots={slots} onMoveCourse={onMove} onAddCourse={onAddCourse} onOverride={onOverride} candidates={plan.courses.filter((x) => !x.placeholder && x.code !== c.code).map((x) => ({ code: x.code, title: x.title }))} suggested={suggested?.has(c.code)}
+  const row = (c: PlannedCourse) => <CourseRow key={c.code} c={c} tag={c.placeholder ? FREE_TAG : tagFor(c.code)} warnings={issuesFor(c)} slots={slots} onMoveCourse={onMove} onAddCourse={onAddCourse} onOverride={onOverride} onConfirmGrades={onConfirmGrades} candidates={plan.courses.filter((x) => !x.placeholder && x.code !== c.code).map((x) => ({ code: x.code, title: x.title }))} suggested={suggested?.has(c.code)}
     onRemove={() => onRemove(c.code)} onStatus={(st) => onStatus(c.code, st)} />;
   // real courses first, then the free-elective slots folded into one line
   const render = (t: number) => {

@@ -64,6 +64,7 @@ class EnrollmentIn(BaseModel):
     credits: float | None = Field(default=None, ge=0, le=30)
     source: Literal["resident", "transfer", "ap", "by_exam", "other"] = "resident"
     override: OverrideIn | None = None
+    grade_floor: str | None = Field(default=None, max_length=3)
 
     @field_validator("code")
     @classmethod
@@ -102,7 +103,7 @@ class StudentIn(BaseModel):
             for i in range(41):
                 sl = cal.slot(i)
                 terms[i] = TermInfo(sl.label, sl.spec.kind, sl.spec.credit_min, sl.spec.credit_max)
-        return StudentRecord([Enrollment(e.code, e.term, e.status, e.grade, e.credits, e.source, e.override.to_engine() if e.override else None) for e in self.enrollments], prof, terms, self.unassigned_credits)
+        return StudentRecord([Enrollment(e.code, e.term, e.status, e.grade, e.credits, e.source, e.override.to_engine() if e.override else None, e.grade_floor) for e in self.enrollments], prof, terms, self.unassigned_credits)
 
 
 class AuditIn(BaseModel):

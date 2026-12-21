@@ -49,6 +49,7 @@ class CourseData(BaseModel):
     source: Literal["resident", "by_exam", "transfer", "ap"]
     placeholder: bool = False
     override: OverrideData | None = None
+    grade_floor: str | None = Field(default=None, max_length=3)
 
     @field_validator("code")
     @classmethod

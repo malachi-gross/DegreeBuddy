@@ -27,6 +27,7 @@ class Enrollment:
     credits: float | None = None   # actual credits if different from the catalog default (variable-credit courses)
     source: str = "resident"       # resident | transfer | ap | by_exam | other
     override: Override | None = None
+    grade_floor: str | None = None   # the student's word that they earned at least this grade (used only while `grade` is blank)
 
 
 @dataclass

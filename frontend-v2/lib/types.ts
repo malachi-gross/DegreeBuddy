@@ -3,7 +3,7 @@ import type { components } from "./api-schema";
 export type StudentIn = components["schemas"]["StudentIn"];
 /** The student's own override of one course's requisite warnings (their claim; DegreeBuddy does not verify it). */
 export interface CourseOverride { confirmed: string[]; substitutes: { need: string; taken: string | null }[]; dismissed: boolean; note: string | null }
-export type EnrollmentIn = components["schemas"]["EnrollmentIn"] & { override?: CourseOverride | null };
+export type EnrollmentIn = components["schemas"]["EnrollmentIn"] & { override?: CourseOverride | null; grade_floor?: string | null };
 export type PoolFilter = components["schemas"]["Filter"];
 export interface PoolRequest { include: PoolFilter[]; exclude: PoolFilter[]; title: string }
 
@@ -88,7 +88,7 @@ export interface Me { id: number; email: string; school: { slug: string; name: s
 export interface PlanData {
   entry: { year: number; season: string };
   programs: string[];
-  courses: { code: string; title: string; credits: number; term: number; status: "completed" | "in_progress" | "planned"; source: "resident" | "by_exam" | "transfer" | "ap"; placeholder?: boolean; override?: CourseOverride }[];
+  courses: { code: string; title: string; credits: number; term: number; status: "completed" | "in_progress" | "planned"; source: "resident" | "by_exam" | "transfer" | "ap"; placeholder?: boolean; override?: CourseOverride; grade_floor?: string }[];
   showSummers: boolean;
 }
 export interface PlanMeta { id: string; name: string; version: number; edition_id: number | null; catalog_label: string; created_at: string; updated_at: string }

@@ -12,8 +12,6 @@ interface Opt { kind: string; code?: string; why?: ReqState; at_term?: number; m
 interface Missing { need: "all" | "one" | "n"; n?: number; options: Opt[] }
 interface Detail { grades?: { code: string; min_grade: string }[]; missing?: Missing[]; unchecked?: { text: string }[]; requisites?: Parameters<typeof fromResult>[0]; override?: CourseOverride; how?: "covered" | "dismissed" }
 
-const GRADE = "grade:";
-const isGrade = (t: string) => t.startsWith(GRADE);
 const list = (xs: string[]) => xs.length > 1 ? `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}` : xs[0] ?? "";
 
 interface Props {
@@ -21,11 +19,12 @@ interface Props {
   onMove: (code: string, term: number) => void;
   onAddCourse: (c: PlannedCourse) => void;
   onOverride?: (code: string, o: CourseOverride | null) => void;
+  onConfirmGrades?: (items: { code: string; grade: string }[]) => void;   // "I got at least this grade" in a course already taken, remembered on that course
   candidates?: Candidate[];                       // other courses in the plan that could stand in for a missing one
 }
 
 /** A plan warning that says what to do: a sentence naming the courses and terms, buttons that fix it, and a "Why?" that opens the full requisite block. */
-export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, onOverride, candidates = [] }: Props) {
+export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, onOverride, onConfirmGrades, candidates = [] }: Props) {
   const { edition } = useSchool();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -76,8 +75,8 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, on
   const tree = d.requisites ? fromResult(d.requisites, d as never) : null;
   const Icon = isError ? AlertTriangle : Info;
   const ov = d.override ?? null;
-  const conditions = [...new Set([...(d.unchecked ?? []).map((u) => u.text), ...(ov?.confirmed ?? [])].filter((t) => t && !isGrade(t)))];
-  const confirmGrades = () => onOverride?.(issue.code!, { confirmed: [...(ov?.confirmed ?? []), ...grades.map((g) => `${GRADE}${g.code}:${g.min_grade}`)], substitutes: ov?.substitutes ?? [], dismissed: ov?.dismissed ?? false, note: ov?.note ?? null });
+  const conditions = [...new Set([...(d.unchecked ?? []).map((u) => u.text), ...(ov?.confirmed ?? [])].filter(Boolean))];
+  const confirmGrades = () => onConfirmGrades?.(grades.map((g) => ({ code: g.code, grade: g.min_grade })));
   const groups = (d.missing ?? []).map((m) => {
     const cs = m.options.filter((o) => o.kind === "course" && o.code);
     const usable = cs.filter((o) => o.why !== "not_in_catalog");
@@ -87,23 +86,31 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, on
   const needs = [...groups, ...(ov?.substitutes ?? []).filter((x) => !groups.some((g) => g.need === x.need)).map((x) => ({ need: x.need, label: x.need }))];
   const panel = editing && onOverride && (
     <OverridePanel course={issue.code ?? ""} conditions={conditions} needs={needs} candidates={candidates.filter((c) => c.code !== issue.code)} initial={ov}
-      onSave={(o) => { onOverride(issue.code!, { ...o, confirmed: [...o.confirmed, ...(ov?.confirmed ?? []).filter(isGrade)] }); setEditing(false); }} onCancel={() => setEditing(false)} />
+      onSave={(o) => { onOverride(issue.code!, o); setEditing(false); }} onCancel={() => setEditing(false)} />
   );
   if (issue.kind === "requisite_overridden" && ov) {
     const parts = [
-      ...ov.confirmed.map((t) => isGrade(t) ? `you confirmed a ${t.split(":")[2]} or better in ${t.split(":")[1]}` : `you confirmed “${t}”`),
+      ...ov.confirmed.map((t) => `you confirmed “${t}”`),
       ...ov.substitutes.map((x) => x.taken ? `${x.taken} counts in place of ${x.need}` : `your department accepted something else for ${x.need}`),
       ...(ov.dismissed && d.how === "dismissed" ? ["warning dismissed"] : []),
     ];
     return (
-      <div role="note" className="mt-1.5 rounded border-l-4 border-ink/30 bg-surface px-2 py-1.5 text-xs leading-snug text-ink-2">
-        <p className="flex gap-1.5 font-medium"><ShieldCheck size={13} className="mt-px shrink-0" aria-hidden /><span>Overridden by you: {parts.join("; ")}.{ov.note ? ` Note: ${ov.note}` : ""}</span></p>
-        <div className="mt-1 flex flex-wrap items-center gap-3 pl-[19px]">
-          {onOverride && <button onClick={() => setEditing(!editing)} aria-expanded={editing} className="text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline">Edit</button>}
-          {onOverride && <button onClick={() => onOverride(issue.code!, null)} className="text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline">Undo</button>}
-          {tree && <button onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex items-center gap-0.5 text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline">{open ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}Why?</button>}
-        </div>
-        <div className="pl-[19px]">{panel}{open && tree && <div className="mt-1.5 text-ink"><Requisites root={tree} /></div>}</div>
+      <div role="note" className="mt-1.5 rounded border-l-4 border-ink/30 bg-surface px-2 py-1 text-xs leading-snug text-ink-2">
+        <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-1.5 text-left font-semibold hover:text-ink">
+          <ShieldCheck size={13} className="shrink-0" aria-hidden /><span className="flex-1">Covered by you</span>
+          {open ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}<span className="sr-only">Details</span>
+        </button>
+        {open && (
+          <div className="mt-1 pl-[19px]">
+            <p>{parts.length ? `${parts.join("; ")}.` : "Warning hidden."}{ov.note ? ` Note: ${ov.note}` : ""}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-3">
+              {onOverride && <button onClick={() => setEditing(!editing)} aria-expanded={editing} className="text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline">Edit</button>}
+              {onOverride && <button onClick={() => onOverride(issue.code!, null)} className="text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline">Undo</button>}
+            </div>
+            {panel}
+            {tree && <div className="mt-1.5 text-ink"><Requisites root={tree} /></div>}
+          </div>
+        )}
       </div>
     );
   }
@@ -118,21 +125,21 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, on
           ))}
         </div>
       )}
-      {onOverride && !editing && grades.length > 0 && (
-        <div className="pl-[19px]"><button onClick={confirmGrades} className="mt-1.5 inline-flex items-center gap-1 rounded-md border-2 border-ink/30 bg-surface px-2 py-1 text-[12px] font-bold text-ink hover:bg-tint"><ShieldCheck size={13} aria-hidden />{`I got a ${[...new Set(grades.map((g) => g.min_grade))].join(" / ")} or better in ${list(grades.map((g) => g.code)).replace(" or ", " and ")}`}</button></div>
-      )}
-      {onOverride && !editing && (
-        <div className="pl-[19px]"><button onClick={() => setEditing(true)} className="mt-1 inline-flex items-center gap-1 text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline"><ShieldCheck size={13} aria-hidden />{ov ? "Edit my override" : "I have this covered"}</button></div>
-      )}
-      {panel && <div className="pl-[19px]">{panel}</div>}
-      {tree && (
-        <div className="pl-[19px]">
-          <button onClick={() => setOpen(!open)} aria-expanded={open} className="mt-1 inline-flex items-center gap-0.5 text-[12px] font-bold text-ink-2 underline-offset-2 hover:text-ink hover:underline">
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pl-[19px]">
+        {onConfirmGrades && grades.length > 0 && (
+          <button onClick={confirmGrades} className="inline-flex items-center gap-1 rounded-md border-2 border-ink/30 bg-surface px-2 py-1 text-[12px] font-bold text-ink hover:bg-tint"><ShieldCheck size={13} aria-hidden />{`I got a ${[...new Set(grades.map((g) => g.min_grade))].join(" / ")} or better in ${list(grades.map((g) => g.code)).replace(" or ", " and ")}`}</button>
+        )}
+        {onOverride && !editing && (
+          <button onClick={() => setEditing(true)} className="inline-flex items-center gap-1 text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline"><ShieldCheck size={13} aria-hidden />{ov ? "Edit my override" : "I have this covered"}</button>
+        )}
+        {tree && (
+          <button onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex items-center gap-0.5 text-[12px] font-bold text-ink-2 underline-offset-2 hover:text-ink hover:underline">
             {open ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}Why?
           </button>
-          {open && <div className="mt-1.5 text-ink"><Requisites root={tree} /></div>}
-        </div>
-      )}
+        )}
+      </div>
+      {panel && <div className="pl-[19px]">{panel}</div>}
+      {open && tree && <div className="mt-1.5 pl-[19px] text-ink"><Requisites root={tree} /></div>}
     </div>
   );
 }

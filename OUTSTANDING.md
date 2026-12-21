@@ -149,4 +149,6 @@ Top of the plan page slimmed: one toolbar (Auto-plan, Import, "Starts Fall 2026"
 - Not yet checked: tablet width and light mode on phone for the banner; screen-reader pass on the tabs and chips; chip-to-section scroll in the audit modal was only type-checked, not clicked through.
 
 ## Missing grades on requisites
-- A taken course with no grade now shows "In your plan, add your grade" (not "Not in your plan") and the warning says which grades to add. "I got a C or better in X" confirms it (stored as an override entry `grade:CODE:MIN`; a grade you enter yourself still wins). Open: a way to enter the actual grade on a board course would clear these for good; the audit does not use this confirmation.
+- A taken course with no grade reads "In your plan, add your grade". "I got a C or better in X" is remembered on X itself (`grade_floor`, local and account plans, stripped from shared plans), so it counts for every course that needs it. A higher minimum (B) asks again. A grade entered by the student always wins. No grade picker on purpose.
+- The overridden note is now one "Covered by you" line, details collapsed.
+- Open: the degree audit ignores `grade_floor`; carry it through import and copying a shared plan.

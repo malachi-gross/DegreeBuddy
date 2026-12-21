@@ -283,15 +283,16 @@ def test_override_dismiss_hides_the_error_but_keeps_a_note():
     assert not [i for i in validate_plan(clean, StudentRecord([fine, Enrollment("AAA 100", 0, "completed", "A")], StudentProfile())) if i.kind.startswith("requisite")]     # nothing to override: no note
 
 
-def test_missing_grade_is_asked_for_and_can_be_confirmed():
-    cat = cat_with({"AAA 200": req(course("AAA 100", min_grade="C"))})
-    plain = StudentRecord([Enrollment("AAA 200", 1, "planned"), Enrollment("AAA 100", 0, "completed")], StudentProfile())
-    i = _issue(cat, plain, "AAA 200")
+def test_missing_grade_is_asked_for_and_confirmed_once_on_the_taken_course():
+    cat = cat_with({"AAA 200": req(course("AAA 100", min_grade="C")), "AAA 300": req(course("AAA 100", min_grade="C")), "AAA 400": req(course("AAA 100", min_grade="B"))})
+    plan = [Enrollment(c, t, "planned") for c, t in (("AAA 200", 1), ("AAA 300", 2), ("AAA 400", 3))]
+    ask = StudentRecord([*plan, Enrollment("AAA 100", 0, "completed")], StudentProfile())
+    i = _issue(cat, ask, "AAA 200")
     assert i.kind == "requisite_unknown" and i.detail["missing"] == []
     assert i.detail["grades"] == [{"code": "AAA 100", "min_grade": "C"}]
     assert i.message == "AAA 200: add your grade for AAA 100 to confirm it meets the minimum grade (C or better)"
-    e = Enrollment("AAA 200", 1, "planned", override=Override(confirmed=("grade:AAA 100:C",)))
-    sure = StudentRecord([e, Enrollment("AAA 100", 0, "completed")], StudentProfile())
-    assert [(x.kind, x.detail["how"]) for x in validate_plan(cat, sure) if x.code == "AAA 200"] == [("requisite_overridden", "covered")]
-    low = StudentRecord([e, Enrollment("AAA 100", 0, "completed", "D")], StudentProfile())     # a grade the student entered still wins
-    assert [x.kind for x in validate_plan(cat, low) if x.code == "AAA 200"] == ["requisite"]
+    sure = StudentRecord([*plan, Enrollment("AAA 100", 0, "completed", grade_floor="C")], StudentProfile())
+    kinds = {x.code: x.kind for x in validate_plan(cat, sure) if x.kind.startswith("requisite")}
+    assert kinds == {"AAA 400": "requisite_unknown"}          # one confirmation covers both C courses; the B course still asks
+    low = StudentRecord([*plan, Enrollment("AAA 100", 0, "completed", "D", grade_floor="C")], StudentProfile())
+    assert "AAA 200" in {x.code for x in validate_plan(cat, low) if x.kind == "requisite"}     # a grade the student entered still wins
