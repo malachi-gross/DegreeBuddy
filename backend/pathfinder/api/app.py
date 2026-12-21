@@ -91,7 +91,7 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None) -> Fast
         query = s.query(Program).filter_by(edition_id=edition_id)
         if kind:
             query = query.filter_by(kind=kind)
-        return [{"slug": p.slug, "name": p.name, "kind": p.kind, "has_rules": p.rule is not None} for p in query.order_by(Program.name)]
+        return [{"slug": p.slug, "name": p.name, "kind": p.kind, "has_rules": bool(p.rule and p.rule.status != "rejected" and p.rule.rules.get("sections"))} for p in query.order_by(Program.name)]
 
     @app.get("/editions/{edition_id}/programs/{slug}")
     def program(edition_id: int, slug: str, s: Session = Depends(db)):
