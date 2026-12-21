@@ -18,7 +18,7 @@ DUKE = SchoolConfig(
         "CE": "Creating and engaging with art", "HI": "Humanistic inquiry", "IJ": "Institutions, justice and power", "LG": "Language",
         "NW": "Investigating the natural world", "QC": "Quantitative and computational reasoning", "SB": "Social and behavioral analysis", "WR": "Writing (Trinity)",
     },
-    # Duke blue; the Duke D (Wikimedia Commons, recolored white like the UNC mark; permission is the same open question as the other schools)
+    # Duke blue; the Duke D (shapes taken from the Duke Blue Devils logo on Wikimedia Commons, devil head left out, white like the UNC mark; permission is the same open question as the other schools)
     theme={"accent": "#012169", "deep": "#001A57", "on_accent": "#FFFFFF", "tint": "#E8ECF5", "short_name": "Duke", "nickname": "Blue Devils", "monogram": "D", "logo": "/schools/duke.svg", "logo_kind": "mark"},
     email_domains=("duke.edu",),
     # Duke counts COURSE UNITS: a standard course is 1.0, a degree is 34 units, a full load is 4 to 5 courses
