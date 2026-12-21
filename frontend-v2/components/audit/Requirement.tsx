@@ -15,7 +15,7 @@ function chipLook(n: NodeResult): { cls: string; icon: ReactNode; sr: string } {
     if (planned) return { cls: "border-dashed border-ok bg-white", icon: <Clock size={14} />, sr: "planned" };
   }
   if (n.status === "unknown") return { cls: "bg-prog-3 border-transparent", icon: <CircleHelp size={14} />, sr: "needs a look" };
-  return { cls: "border-dashed border-ink/30 bg-white", icon: <CircleDashed size={14} />, sr: "still to do" };
+  return { cls: "border-dashed border-ink/40 bg-white", icon: <CircleDashed size={14} />, sr: "still to do" };
 }
 
 function Chip({ n, onFill, title }: { n: NodeResult; onFill: Fill; title: string }) {
@@ -30,7 +30,7 @@ function Chip({ n, onFill, title }: { n: NodeResult; onFill: Fill; title: string
       {pool && <Search size={13} aria-hidden className="opacity-50" />}
     </>
   );
-  const base = `inline-flex items-center gap-1.5 rounded-md border px-3 py-1 text-sm ${look.cls}`;
+  const base = `inline-flex items-center gap-1.5 rounded-md border-2 px-3 py-1 text-sm ${look.cls}`;
   return pool ? <button onClick={() => onFill(pool)} aria-label={`Find a course for ${n.text}`} className={`${base} hover:bg-canvas`}>{body}</button> : <span className={base}>{body}</span>;
 }
 
@@ -39,7 +39,7 @@ function Pool({ n, onFill, title }: { n: NodeResult; onFill: Fill; title: string
   const pool = done ? null : poolFor(n, title);
   const sc = n.needs.have_courses as number | undefined;
   return (
-    <div className={`rounded-2xl px-3.5 py-2.5 text-sm ${done ? "bg-gen/60" : n.status === "unknown" ? "bg-prog-3/60" : "bg-canvas"}`}>
+    <div className={`rounded-lg border-2 px-3.5 py-2.5 text-sm ${done ? "border-ok/50 bg-gen/60" : n.status === "unknown" ? "border-unk/40 bg-prog-3/60" : "border-ink/15 bg-canvas"}`}>
       <div className="flex items-start justify-between gap-3">
         <span className="leading-snug">{clean(n.text)}</span>
         {pool && <Button variant="secondary" size="sm" onClick={() => onFill(pool)} className="shrink-0"><Search size={12} className="mr-1 inline" aria-hidden />Find courses</Button>}
@@ -57,16 +57,16 @@ export function Requirement({ n, onFill, title }: { n: NodeResult; onFill: Fill;
   const kids = (n.children ?? []).filter((c) => c.status !== "not_applicable");
   if (n.type === "course") return <Chip n={n} onFill={onFill} title={n.text} />;
   if (n.type === "select") return <Pool n={n} onFill={onFill} title={n.label ?? title} />;
-  if (n.type === "condition") return <div className="rounded-2xl bg-prog-3/60 px-3.5 py-2.5 text-sm"><CircleHelp size={14} className="mr-1.5 inline" aria-hidden />{n.text}<span className="block text-xs text-ink-2">Only you or an advisor can confirm this.</span></div>;
+  if (n.type === "condition") return <div className="rounded-lg border-2 border-unk/40 bg-prog-3/60 px-3.5 py-2.5 text-sm"><CircleHelp size={14} className="mr-1.5 inline" aria-hidden />{n.text}<span className="block text-xs text-ink-2">Only you or an advisor can confirm this.</span></div>;
   const choice = n.type === "any_of" || n.type === "n_of";
   if (choice) {
     const allCourses = kids.every((k) => k.type === "course");
     const head = n.label ? `${n.label} · ` : "";
     const need = /^(one|choose|at least)/i.test(n.label ?? "") ? "" : n.type === "n_of" ? `Choose ${n.needs.n ?? ""}` : "Choose one";
     return (
-      <div className="rounded-2xl border border-ink/10 px-3.5 py-2.5">
+      <div className="rounded-lg border-2 border-ink/15 px-3.5 py-2.5">
         <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-2">{head}{need}{need ? " " : ""}<span className="font-normal normal-case">{need || head ? "· " : ""}{STATUS_WORD[n.status]}</span></p>
-        <div className={allCourses ? "flex flex-wrap gap-1.5" : "space-y-2"}>
+        <div className={allCourses ? "flex flex-wrap gap-2" : "space-y-2"}>
           {kids.map((k, i) => <Requirement key={i} n={k} onFill={onFill} title={n.label ?? title} />)}
         </div>
       </div>
@@ -75,7 +75,7 @@ export function Requirement({ n, onFill, title }: { n: NodeResult; onFill: Fill;
   return (
     <div className="space-y-2">
       {n.label && n.label !== title && <p className="text-sm font-semibold">{n.label}</p>}
-      <div className={kids.every((k) => k.type === "course") ? "flex flex-wrap gap-1.5" : "space-y-2"}>
+      <div className={kids.every((k) => k.type === "course") ? "flex flex-wrap gap-2" : "space-y-2"}>
         {kids.map((k, i) => <Requirement key={i} n={k} onFill={onFill} title={n.label ?? title} />)}
       </div>
     </div>

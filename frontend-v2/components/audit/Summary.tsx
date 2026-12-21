@@ -15,7 +15,7 @@ export default function Summary({ audits, names, tracked, loading, error, onOpen
   return (
     <Card>
       <h2 className="mb-3.5 text-lg font-semibold">Degree progress</h2>
-      {tracked.length === 0 && <p className="mb-3 rounded-2xl bg-[#fff1e4] px-3.5 py-3 text-sm">Pick a major or minor on the <Link className="font-semibold underline" href="/programs">Programs</Link> page to see what is left.</p>}
+      {tracked.length === 0 && <p className="mb-3 rounded-lg border-2 border-part bg-[#fff1e4] px-3.5 py-3 text-sm">Pick a major or minor on the <Link className="font-semibold underline" href="/programs">Programs</Link> page to see what is left.</p>}
       {error && <p role="alert" className="mb-3 text-sm text-warn-ink">{error}</p>}
       {loading && audits.length === 0 && <p className="text-sm text-ink-2">Checking your plan…</p>}
       <div className="space-y-5">
@@ -33,13 +33,13 @@ export default function Summary({ audits, names, tracked, loading, error, onOpen
                 <ol className="mt-3 space-y-1.5">
                   {steps.map((s, i) => (
                     <li key={i} className="flex items-start gap-2 text-[13px] leading-snug">
-                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-prog-2 text-xs font-bold" aria-hidden>{i + 1}</span>
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-ink" aria-hidden>{i + 1}</span>
                       {s.pool ? <button onClick={() => onFill(s.pool!)} className="text-left underline-offset-2 hover:underline">{s.text}</button> : <span>{s.text}</span>}
                     </li>
                   ))}
                 </ol>
               )}
-              <button onClick={() => onOpen(a.slug)} className="mt-3 inline-flex items-center gap-1 rounded-md bg-canvas px-3.5 py-1.5 text-sm font-semibold hover:bg-ink/10">
+              <button onClick={() => onOpen(a.slug)} className="mt-3 inline-flex items-center gap-1 rounded-lg border-2 border-ink bg-white px-3.5 py-1.5 text-sm font-bold hover:bg-tint">
                 Full audit <ArrowRight size={14} aria-hidden />
               </button>
             </div>
