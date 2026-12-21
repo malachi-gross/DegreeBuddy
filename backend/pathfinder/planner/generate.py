@@ -190,8 +190,8 @@ class _Model:
                     continue
                 self.x[c, t] = m.NewBoolVar(f"x_{c}_{t}")
             vs = [self.x[c, t] for t in range(self.T) if (c, t) in self.x]
-            if vs:
-                m.AddAtMostOne(vs)
+            if vs and not cat.info(c).repeatable:
+                m.AddAtMostOne(vs)             # repeatable courses (ensembles, practica) may be taken in several terms
         self.cr = {c: _iround(cat.info(c).credits_min) for c in self.cands}
         self.fixed_cr = {}
         for e in self.fixed_enr:
@@ -379,6 +379,27 @@ class _Model:
                     vs.append(v)
                 self.m.Add(sum(vs) <= 1)
 
+    def compile_course_order(self):
+        """Constraint kind course_order: each listed course is taken no later than the next one listed (when both are in the plan)."""
+        def where(c):
+            rep = self.cat.rep(c)
+            return self.fixed_term.get(rep), {t: self.x[rep, t] for t in range(self.T) if (rep, t) in self.x}
+        for rules in self.rules.values():
+            for con in rules.constraints:
+                if con.kind != "course_order" or len(con.codes) < 2:
+                    continue
+                for a, b in zip(con.codes, con.codes[1:]):
+                    fa, xa = where(a); fb, xb = where(b)
+                    for ta, va in xa.items():
+                        if fb is not None and ta > fb:
+                            self.m.Add(va == 0)
+                        for tb, vb in xb.items():
+                            if ta > tb:
+                                self.m.Add(va + vb <= 1)
+                    for tb, vb in xb.items():
+                        if fa is not None and tb < fa:
+                            self.m.Add(vb == 0)
+
     def compile_requisites(self):
         for c in self.cands:
             r = self.cat.requisites_for(c)
@@ -483,6 +504,7 @@ class _Model:
         s.parameters.max_time_in_seconds = self.opt.time_limit_s
         s.parameters.num_workers = 8
         s.parameters.random_seed = 1
+        s.parameters.relative_gap_limit = 0.02       # the objective is only soft preferences; stop once within 2% of optimal instead of proving it (15 s -> 2 s on large pools)
         st = s.Solve(self.m)
         self.solver, self.st = s, st
         return st
@@ -529,7 +551,7 @@ def generate_plan(cat: CatalogView, student: StudentRecord, programs: list[str],
         M = _Model(cat, student, [p for p in programs if p not in missing], opt)
     except ValueError as e:
         return PlanResult("error", message=str(e))
-    M.build_universe(); M.build_vars(); M.compile_programs(); M.compile_requisites(); M.finish()
+    M.build_universe(); M.build_vars(); M.compile_programs(); M.compile_course_order(); M.compile_requisites(); M.finish()
     st = M.solve()
     stats = {"candidates": len(M.cands), "variables": len(M.x), "solver": M.solver.StatusName(st), "seconds": round(M.solver.WallTime(), 2)}
     res = PlanResult("infeasible", stats=stats, assumptions=sorted(M.assumptions))
@@ -558,10 +580,15 @@ def generate_plan(cat: CatalogView, student: StudentRecord, programs: list[str],
     # ---- verify with the engine (the source of truth)
     rec = StudentRecord(list(student.enrollments) if opt.lock_planned else [e for e in student.enrollments if e.status != "planned"], student.profile, student.terms,
                         sum(i.credits for i in items if i.kind == "free_elective"))
-    have = {cat.rep(e.code) for e in rec.enrollments}
+    have = {(cat.rep(e.code), e.term) for e in rec.enrollments}
+    have_any = {cat.rep(e.code) for e in rec.enrollments}
     for i in items:
-        if i.code and cat.rep(i.code) not in have:
-            rec.enrollments.append(Enrollment(i.code, i.term, "planned"))
+        if not i.code:
+            continue
+        key = (cat.rep(i.code), i.term)
+        if key in have or (cat.rep(i.code) in have_any and not (cat.info(i.code) and cat.info(i.code).repeatable)):
+            continue
+        rec.enrollments.append(Enrollment(i.code, i.term, "planned")); have.add(key)
     bad: list[str] = []
     vcat = _without_skipped(cat, set(M.skipped))        # requirements the planner had to leave out must not fail the check
     for slug in M.programs:

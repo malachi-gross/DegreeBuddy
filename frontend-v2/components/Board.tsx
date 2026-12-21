@@ -30,13 +30,14 @@ function CourseCard({ c, tag, warnings, onRemove, onStatus, overlay, suggested }
           <button {...listeners} {...attributes} aria-label={`Move ${c.placeholder ? "free elective" : c.code}. Press space to pick up, arrow keys to move, space to drop.`}
             className="flex shrink-0 cursor-grab touch-none items-center gap-0.5 whitespace-nowrap text-left text-[15px] font-bold active:cursor-grabbing"><GripVertical size={14} className="-ml-1 opacity-40 group-hover:opacity-80" aria-hidden />{c.placeholder ? "Elective" : c.code}</button>
         )}
-        <span className="ml-auto min-w-0 truncate rounded-full bg-white/70 px-2.5 py-0.5 text-[11px] font-semibold" title={tag.label}>{tag.label}</span>
+        <span className="ml-auto" />
         {onRemove && !suggested && (
           <button onClick={onRemove} aria-label={`Remove ${c.code}`} className="rounded-full p-0.5 opacity-60 hover:bg-white/70 hover:opacity-100 focus-visible:opacity-100">
             <X size={15} />
           </button>
         )}
       </div>
+      <span className="w-fit max-w-full truncate rounded-full bg-white/70 px-2.5 py-0.5 text-[11px] font-semibold" title={tag.label}>{tag.label}</span>
       {c.placeholder ? <span className="text-sm leading-snug">{c.title}</span> : <Link href={`/catalog/${encodeURIComponent(c.code)}`} className="text-sm leading-snug hover:underline">{c.title}</Link>}
       <div className="flex items-center justify-between text-xs text-ink-3">
         <span>{c.credits} credits{c.term < 0 ? " · earned" : ""}</span>

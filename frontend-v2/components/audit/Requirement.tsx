@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../ui";
 import { Check, CircleDashed, CircleHelp, Clock, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { clean, poolFor } from "@/lib/audit";
@@ -41,7 +42,7 @@ function Pool({ n, onFill, title }: { n: NodeResult; onFill: Fill; title: string
     <div className={`rounded-2xl px-3.5 py-2.5 text-sm ${done ? "bg-gen/60" : n.status === "unknown" ? "bg-prog-3/60" : "bg-canvas"}`}>
       <div className="flex items-start justify-between gap-3">
         <span className="leading-snug">{clean(n.text)}</span>
-        {pool && <button onClick={() => onFill(pool)} className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-semibold hover:bg-white/70"><Search size={12} className="mr-1 inline" aria-hidden />Find courses</button>}
+        {pool && <Button variant="secondary" size="sm" onClick={() => onFill(pool)} className="shrink-0"><Search size={12} className="mr-1 inline" aria-hidden />Find courses</Button>}
       </div>
       {n.codes.length > 0 && <p className="mt-1 text-xs text-ink-2">{n.basis === "planned" ? "Planned" : n.basis === "in_progress" ? "In progress" : "Counted"}: {n.codes.join(", ")}{sc !== undefined && !done ? ` (${sc} so far)` : ""}</p>}
       {n.notes.map((x, i) => <p key={i} className="mt-1 text-xs text-ink-2">{x}</p>)}

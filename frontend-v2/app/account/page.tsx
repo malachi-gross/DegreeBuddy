@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
-import { Card } from "@/components/ui";
+import { Card, Button } from "@/components/ui";
 
 export default function Account() {
   const me = useMe();
@@ -27,7 +27,7 @@ export default function Account() {
       <Card>
         <h2 className="text-lg font-bold">Sessions</h2>
         <p className="mt-1 text-sm text-ink-2">Sign-in lasts 30 days on each browser. Signing out everywhere ends every session, including this one.</p>
-        <button onClick={async () => { await api.logoutAll(); gone(); }} className="mt-3 rounded-full bg-canvas px-5 py-2 text-sm font-semibold">Sign out everywhere</button>
+        <Button variant="ghost" size="lg" onClick={async () => { await api.logoutAll(); gone(); }} className="mt-3">Sign out everywhere</Button>
       </Card>
       <Card>
         <h2 className="text-lg font-bold">Delete account</h2>

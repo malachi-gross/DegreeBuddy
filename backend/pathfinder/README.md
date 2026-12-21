@@ -41,6 +41,9 @@ from it through every term of the pattern, so optional terms (summer) never shif
 the rules engine then *verifies* it (audit + prerequisite check). Status `failed_verification` means the proposal was rejected and must not be shown as valid.
 Known limits: no course-offering data (which terms a course runs); courses without parsed requisites are scheduled but flagged "prerequisites not checked";
 conditions only a person can confirm are assumed met and listed; pools defined by approval/free text or unlabeled attributes are not planned.
+Requirements the planner cannot schedule (course not in the catalog, or permission/placement only) are left out, listed in `skipped`, and still show as unmet in the audit.
+Repeatable courses (catalog text "may be repeated") can be taken in several terms and count once per term.
+After loading or changing program rules, run `python -m pathfinder.tools.plan_sweep`: it plans every program and exits 1 if any is infeasible, unverified, crashes or is slow.
 Needs `ortools` (tests skip without it; the API answers 501).
 
 ## Accounts and saved plans (`auth/`, `api/account_routes.py`)

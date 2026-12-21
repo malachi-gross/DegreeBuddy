@@ -165,7 +165,9 @@ def _constraint(c, cat: CatalogView, student: StudentRecord, ctx: Ctx, credits_c
         out["status"] = "satisfied" if student.profile.gpa >= c.value else "unsatisfied"
         out["actual"] = round(student.profile.gpa, 2)
     elif c.kind == "min_total_credits" and c.value is not None:
-        total = sum(enrollment_credits(e, cat) for e in {ctx.class_of(e.code): e for e in student.enrollments if e.grade not in NON_COUNTING}.values())
+        # one enrollment per course, except repeatable ones (ensembles, practica) which count once per term taken
+        total = sum(enrollment_credits(e, cat) for e in {(ctx.class_of(e.code), e.term if (cat.info(e.code) and cat.info(e.code).repeatable) else None): e
+                                                          for e in student.enrollments if e.grade not in NON_COUNTING}.values())
         total += student.unassigned_credits
         out["status"] = "satisfied" if total >= c.value else "unsatisfied"
         out["actual"] = total

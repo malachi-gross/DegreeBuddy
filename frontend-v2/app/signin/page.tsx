@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useSchool } from "@/app/providers";
 import { api, ApiError } from "@/lib/api";
-import { Card } from "@/components/ui";
+import { Card, Button } from "@/components/ui";
 
 export default function SignIn() {
   const { school } = useSchool();
@@ -35,7 +35,7 @@ export default function SignIn() {
                 className="mt-1 w-full rounded-2xl bg-canvas px-4 py-3 text-base font-normal" />
             </label>
             {state.kind === "error" && <p role="alert" className="text-sm text-warn-ink">{state.msg}</p>}
-            <button disabled={state.kind === "sending"} className="rounded-full bg-ink px-5 py-2.5 font-semibold text-white disabled:opacity-50">{state.kind === "sending" ? "Sending…" : "Email me a link"}</button>
+            <Button variant="primary" size="lg" disabled={state.kind === "sending"}>{state.kind === "sending" ? "Sending…" : "Email me a link"}</Button>
             <p className="text-xs text-ink-2">Signing in is optional. Without it your plan stays in this browser.</p>
           </form>
         )}

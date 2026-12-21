@@ -170,3 +170,22 @@ def test_program_stated_total_raises_the_credit_target():
     res = generate_plan(cat_of(CODES, REQS, prog, degree_credits=30), student(), ["p"])
     assert res.status in ("ok", "verified_with_gaps"), res.message
     assert sum(i.credits for i in res.items) >= 33
+
+
+def test_repeatable_course_can_be_taken_in_several_terms_and_counts_each_time():
+    """Regression (Music B.Mus. / Exercise Science): 'eight hours of ensemble' needs a 1-credit repeatable course taken 8 times."""
+    ens = CourseInfo("ENS 100", "ENS", "100", title="Ensemble", credits_min=1.0, credits_max=1.0, repeatable=True)
+    cat = CatalogView({"ENS 100": ens}, {}, {"p": ProgramInfo("p", "p", "major", ProgramRequirements.model_validate({"sections": [sec("Perf", sel([{"codes": ["ENS 100"]}], min_credits=4)) ]}))}, cfg=EngineConfig())
+    res = generate_plan(cat, student(), ["p"])
+    assert res.status in ("ok", "verified_with_gaps"), res.message
+    terms = [i.term for i in res.items if i.code == "ENS 100"]
+    assert len(terms) >= 4 and len(set(terms)) == len(terms)     # one per term, in four different terms
+
+
+def test_course_order_constraint_is_respected_by_the_planner():
+    """Regression (BEST minor): 'AAA 200 must come before AAA 300' was audited but never modelled, so plans failed verification."""
+    prog = {"p": {"sections": [sec("Core", {"type": "all_of", "children": [C("AAA 300"), C("AAA 200")]})],
+                  "constraints": [{"kind": "course_order", "codes": ["AAA 200", "AAA 300"], "text": "200 before 300"}]}}
+    res = generate_plan(cat_of(CODES, {}, prog), student(), ["p"])
+    assert res.status in ("ok", "verified_with_gaps"), res.message
+    assert term_of(res, "AAA 200") <= term_of(res, "AAA 300")

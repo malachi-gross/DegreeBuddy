@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
+import { Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSchool } from "../providers";
 import AutoPlan from "@/components/AutoPlan";
@@ -30,6 +30,7 @@ export default function PlanPage() {
   const [picker, setPicker] = useState<{ term: number; suggest?: PoolRequest } | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
   const [autoOpen, setAutoOpen] = useState(false);
+  const [leftOut, setLeftOut] = useState<{ code: string; reason: string }[]>([]);   // requirements the last accepted auto-plan could not schedule
   const [preview, setPreview] = useState<{ result: GeneratedPlan; opt: PlanOptions } | null>(null);
 
   // An auto-plan preview is merged over the saved plan for display only; Accept writes it, Discard drops it.
@@ -134,7 +135,7 @@ export default function PlanPage() {
             </label>
             <label className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold"><input type="checkbox" checked={plan.showSummers} onChange={(e) => setShowSummers(e.target.checked)} />Show summers</label>
             <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold">{total} / {degree} credits</span>
-            {audits.length > 0 && <button onClick={() => setDetail(audits[0].slug)} className="rounded-full bg-prog-1 px-4 py-2 text-sm font-semibold lg:hidden">View audit</button>}
+            {audits.length > 0 && <Button variant="soft" size="md" onClick={() => setDetail(audits[0].slug)} className="lg:hidden">View audit</Button>}
             <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
             <Button variant="ghost" onClick={() => { if (confirm("Clear your whole plan?")) reset(); }}>Clear</Button>
           </div>
@@ -149,13 +150,19 @@ export default function PlanPage() {
               </p>
             )}
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => { replaceCourses(plan.courses); setPreview(null); }} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Accept plan</button>
-              <button onClick={() => setPreview(null)} className="rounded-full bg-canvas px-5 py-2 text-sm font-semibold">Discard</button>
-              <button onClick={() => { setPreview(null); setAutoOpen(true); }} className="rounded-full bg-canvas px-5 py-2 text-sm font-semibold">Change options</button>
+              <Button variant="primary" size="lg" onClick={() => { replaceCourses(plan.courses); setLeftOut(preview.result.skipped ?? []); setPreview(null); }}>Accept plan</Button>
+              <Button variant="ghost" size="lg" onClick={() => setPreview(null)}>Discard</Button>
+              <Button variant="ghost" size="lg" onClick={() => { setPreview(null); setAutoOpen(true); }}>Change options</Button>
             </div>
           </div>
         )}
         {tracked.length === 0 && plan.courses.length === 0 && programs.data && <Onboarding programs={programs.data} tracked={tracked} onToggle={toggleProgram} />}
+        {leftOut.length > 0 && !preview && (
+          <div role="note" className="mb-4 flex items-start gap-3 rounded-2xl bg-[#fff1e4] px-4 py-3 text-sm">
+            <p className="flex-1"><strong>Not scheduled by Auto-plan:</strong> {leftOut.map((s) => `${s.code} (${s.reason})`).join("; ")}. They remain open in your degree audit. Check them with your advisor.</p>
+            <button onClick={() => setLeftOut([])} aria-label="Dismiss" className="rounded-full p-0.5 hover:bg-white/70"><X size={16} /></button>
+          </div>
+        )}
         <Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} />
       </main>
       <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">

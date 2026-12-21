@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "./ui";
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -26,8 +27,8 @@ export default function PlanBar({ cloud }: { cloud: Cloud }) {
           <p className="font-semibold">Save the plan from this browser to your account?</p>
           <p className="text-sm text-ink-2">It has {cloud.importOffer.courses.length} course{cloud.importOffer.courses.length === 1 ? "" : "s"} and {cloud.importOffer.programs.length} tracked program{cloud.importOffer.programs.length === 1 ? "" : "s"}.</p>
           <div className="mt-2 flex gap-2">
-            <button onClick={() => run(cloud.importLocal)} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Save it to my account</button>
-            <button onClick={() => run(cloud.skipImport)} className="rounded-full bg-canvas px-5 py-2 text-sm font-semibold">Start a new plan</button>
+            <Button variant="primary" size="lg" onClick={() => run(cloud.importLocal)}>Save it to my account</Button>
+            <Button variant="ghost" size="lg" onClick={() => run(cloud.skipImport)}>Start a new plan</Button>
           </div>
         </div>
       )}
@@ -36,8 +37,8 @@ export default function PlanBar({ cloud }: { cloud: Cloud }) {
           <p className="font-semibold">This plan was changed somewhere else.</p>
           <p className="text-sm text-ink-2">Another tab or device saved a newer version. Choose which one to keep.</p>
           <div className="mt-2 flex gap-2">
-            <button onClick={() => run(cloud.useServerCopy)} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Load the newer version</button>
-            <button onClick={() => run(cloud.keepMine)} className="rounded-full bg-white px-5 py-2 text-sm font-semibold">Keep what I have here</button>
+            <Button variant="primary" size="lg" onClick={() => run(cloud.useServerCopy)}>Load the newer version</Button>
+            <Button variant="secondary" size="lg" onClick={() => run(cloud.keepMine)}>Keep what I have here</Button>
           </div>
         </div>
       )}
@@ -48,10 +49,10 @@ export default function PlanBar({ cloud }: { cloud: Cloud }) {
               {cloud.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
-          <button onClick={() => { const n = prompt("Name for the new plan", `Plan ${cloud.plans.length + 1}`); if (n?.trim()) run(() => cloud.create(n.trim())); }} className="rounded-full bg-white px-4 py-2 text-sm font-semibold hover:bg-ink/5">New plan</button>
-          <button onClick={() => { const n = prompt("Rename plan", active?.name ?? ""); if (n?.trim()) run(() => cloud.rename(n.trim())); }} className="rounded-full bg-white px-4 py-2 text-sm font-semibold hover:bg-ink/5">Rename</button>
-          <button onClick={() => setHist(true)} className="rounded-full bg-white px-4 py-2 text-sm font-semibold hover:bg-ink/5">History</button>
-          <button onClick={() => { if (confirm(`Delete “${active?.name}” and its history?`)) run(cloud.remove); }} className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-warn-ink hover:bg-ink/5">Delete</button>
+          <Button variant="secondary" size="md" onClick={() => { const n = prompt("Name for the new plan", `Plan ${cloud.plans.length + 1}`); if (n?.trim()) run(() => cloud.create(n.trim())); }}>New plan</Button>
+          <Button variant="secondary" size="md" onClick={() => { const n = prompt("Rename plan", active?.name ?? ""); if (n?.trim()) run(() => cloud.rename(n.trim())); }}>Rename</Button>
+          <Button variant="secondary" size="md" onClick={() => setHist(true)}>History</Button>
+          <Button variant="danger" size="md" onClick={() => { if (confirm(`Delete “${active?.name}” and its history?`)) run(cloud.remove); }}>Delete</Button>
           <span role="status" aria-live="polite" className="px-2 text-sm text-ink-2">{LABEL[cloud.status]}</span>
         </div>
       )}
@@ -74,11 +75,11 @@ function History({ id, onClose, onRestore }: { id: string; onClose: () => void; 
           {q.data?.map((v) => (
             <li key={v.version} className="flex items-center justify-between gap-3 rounded-2xl bg-canvas px-4 py-2.5">
               <span className="text-sm"><b>{new Date(v.saved_at).toLocaleString()}</b><br />{v.courses} course{v.courses === 1 ? "" : "s"}</span>
-              <button onClick={() => onRestore(v.version)} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold">Restore</button>
+              <Button variant="secondary" size="sm" onClick={() => onRestore(v.version)}>Restore</Button>
             </li>
           ))}
         </ul>
-        <button onClick={onClose} className="mt-4 rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Close</button>
+        <Button variant="primary" size="lg" onClick={onClose} className="mt-4">Close</Button>
       </div>
     </div>
   );

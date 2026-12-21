@@ -89,6 +89,11 @@ def build_picks(ctx: Ctx, timing: str, min_grade: str | None, bundles: list[list
             notes.append(f"{e.code} is not in the catalog")
             continue
         picks.append(Pick(rep, [info.code], enrollment_credits(e, ctx.cat), e.status, [info]))
+        if info.repeatable:
+            # a course the catalog says may be repeated counts once per distinct term taken (ensembles, practica, lessons)
+            rest = sorted({x.term: x for x in es if x is not e and x.term != e.term}.values(), key=lambda x: x.term)
+            for k, x in enumerate(rest, 2):
+                picks.append(Pick(f"{rep}#{k}", [info.code], enrollment_credits(x, ctx.cat), x.status, [info]))
     return picks, notes
 
 

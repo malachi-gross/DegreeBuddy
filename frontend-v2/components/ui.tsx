@@ -48,8 +48,10 @@ const BTN = {
   accent: "bg-accent text-accent-ink hover:brightness-95",
   secondary: "bg-white text-ink hover:bg-white/70 shadow-card",
   ghost: "bg-ink/5 text-ink-3 hover:bg-ink/10",
+  soft: "bg-prog-1 text-ink hover:brightness-95",
+  danger: "bg-white text-warn-ink hover:bg-ink/5 shadow-card",
 } as const;
-const SIZE = { md: "px-4 py-2 text-sm", lg: "px-5 py-2.5" } as const;
+const SIZE = { sm: "px-3.5 py-1.5 text-sm", md: "px-4 py-2 text-sm", lg: "px-5 py-2.5" } as const;
 
 /** Single source for pill buttons. Pass href to render a link. */
 export function Button({ variant = "secondary", size = "md", className = "", href, ...rest }: {
