@@ -12,9 +12,13 @@ class PlanOptions:
     time_limit_s: float = 15.0
     elective_credits: float = 3.0     # size of one "free elective" placeholder
     light_cap: float = 15.0
+    max_credits: float | None = None  # student cap for every regular term (never below the term's own minimum)
+    light_seasons: tuple = ()         # term names (e.g. "spring") that get the light cap
 
     def __post_init__(self):
         if self.summers not in ("no", "avoid", "use"): raise ValueError("summers must be no|avoid|use")
         if self.load not in ("light", "balanced", "fast"): raise ValueError("load must be light|balanced|fast")
+        if self.max_credits is not None and not 6 <= self.max_credits <= 24: raise ValueError("max_credits must be between 6 and 24")
+        self.light_seasons = tuple(str(x).lower() for x in self.light_seasons)
         if not 1 <= self.regular_terms <= 20: raise ValueError("regular_terms out of range")
         self.time_limit_s = max(1.0, min(float(self.time_limit_s), 60.0))

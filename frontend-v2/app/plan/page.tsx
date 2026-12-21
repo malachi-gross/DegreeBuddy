@@ -176,7 +176,7 @@ export default function PlanPage() {
           onOpen={setDetail} onFill={(p) => setPicker({ term: nextTerm, suggest: p })} />
       </aside>
       {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
-      {autoOpen && <AutoPlan edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
+      {autoOpen && <AutoPlan seasons={seasons} edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
       {advisor && <AdvisorPanel school={school?.name ?? "their school"} onClose={() => setAdvisor(false)} context={[
         `School: ${school?.name}. Entry term: ${plan.entry.season} ${plan.entry.year}. Credits planned: ${total} of ${degree}.`,
         `Tracked programs: ${tracked.map((s) => names[s] ?? s).join("; ") || "none"}.`,

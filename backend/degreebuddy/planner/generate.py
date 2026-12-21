@@ -522,6 +522,12 @@ class _Model:
             cap = _iround(sl.spec.credit_max)
             if opt.load == "light" and not sl.spec.optional:
                 cap = min(cap, light)
+            if not sl.spec.optional:
+                if opt.max_credits is not None:
+                    cap = min(cap, _iround(opt.max_credits))
+                if sl.spec.name in opt.light_seasons:
+                    cap = min(cap, light)
+                cap = max(cap, _iround(sl.spec.credit_min))     # a preference never makes a term smaller than full-time
             cap = max(cap, self.fixed_cr.get(t, 0))
             free_term = t >= self.first_free and not (sl.spec.optional and opt.summers == "no")
             if free_term and deg:

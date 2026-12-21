@@ -5,12 +5,12 @@ Longer background lives in `STATUS.md`.
 
 ## Next session (start here)
 Done in the DegreeBuddy session: rename (package, env vars with fallbacks, CSRF header, localStorage migration), brand (wordmark, home header and hero, school header lockup), audit modal and share dialog restyle, quick add-to-plan on catalog cards and sample-plan rows, sample plan as term grid, calendar (.ics) export, course import (paste transcript), AI advisor panel + `/advisor` API (needs `ANTHROPIC_API_KEY`; untested against the live API, covered by unit tests with a fake client).
+Also done: dark mode (tokens in `globals.css`, toggle in the header, `data-theme` set before first paint), planner preferences (`max_credits`, `light_seasons` in `PlanOptions`, UI in the Auto-plan dialog; 3 new planner tests).
 Still to do, in order:
-1. Dark mode (needs a token pass: many components use `bg-white` / `text-white` directly, so a plain variable swap breaks buttons).
-2. Planner preferences (max credits per term, light spring) in `planner/generate.py` + `AutoPlan.tsx`.
-3. "What if I switch majors" comparison.
-4. Header avatar chip; plan toolbar wraps awkwardly at 1440 (Clear on its own row); 768 px pass on every page; full click-through QA of both schools.
-5. Live test of the advisor with a real key.
+1. "What if I switch majors" comparison.
+2. Header avatar chip; plan toolbar wraps at 1440 (Clear on its own row); 768 px pass on every page; full click-through QA of both schools.
+3. Live test of the advisor with a real key.
+4. Run the planner tests with a Python that has `ortools` (the anaconda python skips them silently: use the venv in the scratchpad or `pip install ortools`).
 
 ## UI
 Identity direction chosen: school-first (the school's color, name and monogram carry the page; "by DegreeBuddy" is a small credit). See `UI_REVIEW.md` for the review and the mockups' rationale.

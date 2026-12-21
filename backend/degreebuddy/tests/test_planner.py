@@ -278,3 +278,31 @@ def test_mutually_exclusive_courses_are_not_both_planned():
         res = generate_plan(cat_of(CODES, REQS, prog), student(), ["p"])
         assert res.status in ("ok", "verified_with_gaps"), (res.status, res.message)
         assert "BBB 100" not in {i.code for i in res.items}, [i.code for i in res.items]
+
+
+def _loads(res, cat):
+    out = {}
+    for i in res.items:
+        out[i.term] = out.get(i.term, 0) + i.credits
+    return out
+
+
+def test_student_credit_cap_applies_to_every_regular_term():
+    cat = cat_of(CODES, REQS, PROG, degree_credits=60)
+    res = generate_plan(cat, student(), ["p"], PlanOptions(max_credits=14, regular_terms=8))
+    assert res.status in ("ok", "verified_with_gaps")
+    assert all(v <= 14 for v in _loads(res, cat).values())
+
+
+def test_light_season_caps_only_that_season():
+    cat = cat_of(CODES, REQS, PROG, degree_credits=96)
+    res = generate_plan(cat, student(), ["p"], PlanOptions(light_seasons=("spring",), regular_terms=8))
+    assert res.status in ("ok", "verified_with_gaps")
+    loads = _loads(res, cat)
+    spring = [t for t in loads if t % 2 == 1]       # 2026-fall start: odd regular terms are spring
+    assert spring and all(loads[t] <= 15 for t in spring)
+
+
+def test_option_validation():
+    with pytest.raises(ValueError):
+        PlanOptions(max_credits=2)

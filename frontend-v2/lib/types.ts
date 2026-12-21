@@ -59,7 +59,7 @@ export interface GeneratedPlan {
   status: "ok" | "verified_with_gaps" | "failed_verification" | "infeasible" | "error";
   message: string; items: PlanItem[]; terms_used: number; audits: Audit[]; issues: Issue[]; assumptions: string[]; skipped?: { code: string; reason: string }[]; stats: Record<string, unknown>;
 }
-export interface PlanOptions { regular_terms: number; summers: "no" | "avoid" | "use"; load: "light" | "balanced" | "fast"; lock_planned: boolean }
+export interface PlanOptions { regular_terms: number; summers: "no" | "avoid" | "use"; load: "light" | "balanced" | "fast"; lock_planned: boolean; max_credits?: number | null; light_seasons?: ("fall" | "spring" | "winter")[] }
 export interface School {
   slug: string;
   name: string;

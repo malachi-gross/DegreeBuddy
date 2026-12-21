@@ -22,8 +22,8 @@ function Choice<T extends string>({ name, value, onChange, options }: { name: st
   );
 }
 
-export default function AutoPlan({ edition, plan, programs, names, onPreview, onClose }: {
-  edition: number; plan: Plan; programs: string[]; names: Record<string, string>; onPreview: (r: GeneratedPlan, o: PlanOptions) => void; onClose: () => void;
+export default function AutoPlan({ edition, plan, programs, names, seasons, onPreview, onClose }: {
+  edition: number; seasons: string[]; plan: Plan; programs: string[]; names: Record<string, string>; onPreview: (r: GeneratedPlan, o: PlanOptions) => void; onClose: () => void;
 }) {
   const [opt, setOpt] = useState<PlanOptions>(DEFAULTS);
   useEffect(() => { const h = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [onClose]);
@@ -57,6 +57,19 @@ export default function AutoPlan({ edition, plan, programs, names, onPreview, on
               { v: "balanced", label: "Balanced", hint: "Even loads across the terms you have." },
               { v: "light", label: "Lighter", hint: "No more than 15 credits in a regular term." },
               { v: "fast", label: "Fastest", hint: "Fewest terms, heavier loads up front." }]} />
+            <fieldset className="space-y-2 rounded-lg border-2 border-ink/15 p-3.5">
+              <legend className="px-1 text-sm font-semibold">Your preferences <span className="font-normal text-ink-2">(optional)</span></legend>
+              <div className="flex items-center justify-between gap-3 text-sm font-semibold">Most credits in any term
+                <Select label="Most credits in any term" value={opt.max_credits ?? 0} onChange={(n) => setOpt({ ...opt, max_credits: n || null })}
+                  options={[{ value: 0, label: "No limit set" }, ...[12, 13, 14, 15, 16, 17].map((n) => ({ value: n, label: `${n} credits` }))]} />
+              </div>
+              {seasons.filter((s) => s !== "summer").map((s) => (
+                <Checkbox key={s} checked={opt.light_seasons?.includes(s as "fall") ?? false}
+                  onChange={(v) => setOpt({ ...opt, light_seasons: v ? [...(opt.light_seasons ?? []), s as "fall"] : (opt.light_seasons ?? []).filter((x) => x !== s) })}>
+                  Keep {s} terms light <span className="text-xs text-ink-2">(15 credits or fewer)</span>
+                </Checkbox>
+              ))}
+            </fieldset>
             <Checkbox checked={opt.lock_planned} onChange={(v) => setOpt({ ...opt, lock_planned: v })}>Keep the courses I have already placed in future terms</Checkbox>
             {run.error && <p role="alert" className="rounded-2xl bg-bad-bg px-3.5 py-2.5 text-sm text-warn-ink">{(run.error as Error).message}</p>}
             <button onClick={() => run.mutate()} disabled={run.isPending} className="w-full rounded-md bg-ink py-3 font-semibold text-on-ink disabled:opacity-60">{run.isPending ? "Planning… this can take up to 20 seconds" : "Generate plan"}</button>
