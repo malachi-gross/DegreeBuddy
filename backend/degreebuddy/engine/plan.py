@@ -48,7 +48,16 @@ def _requisite_message(code: str, why: dict) -> str:
     return f"{code}: " + "; ".join(parts) if parts else f"{code}: requisites not met"
 
 
+GRADE_PREFIX = "grade:"          # a confirmed entry "grade:COMP 210:C" = "I got at least a C in COMP 210"
+
+
 def _unknown_message(code: str, r, why: dict) -> str:
+    if why.get("grades") and not why["unchecked"]:
+        names = [g["code"] for g in why["grades"]]
+        who = ", ".join(names[:-1]) + f" and {names[-1]}" if len(names) > 1 else names[0]
+        mins = {g["min_grade"] for g in why["grades"]}
+        need = f"the minimum grade ({mins.pop()} or better)" if len(mins) == 1 else "the minimum grades"
+        return f"{code}: add your grade for {who} to confirm {'they meet' if len(names) > 1 else 'it meets'} {need}"
     if why["unchecked"]:
         return f"{code}: part of the requisite can't be checked automatically (“{'”, “'.join(o['text'] for o in why['unchecked'][:2])}”); confirm it yourself"
     return f"{code}: requisites cannot be fully checked ({'; '.join(r.notes) or r.text})"
@@ -65,8 +74,16 @@ def _with_override(cat: CatalogView, student: StudentRecord, e: Enrollment) -> S
         used = next((x for x in student.enrollments if taken and cat.rep(x.code) == cat.rep(taken) and x is not e), None)
         extra.append(Enrollment(need, used.term if used else -1, used.status if used else "completed", used.grade if used else None, None,
                                 used.source if used else "by_exam"))
-    prof = dataclasses.replace(student.profile, waivers=student.profile.waivers | {t.lower() for t in ov.confirmed})
-    return dataclasses.replace(student, enrollments=[*student.enrollments, *extra], profile=prof)
+    claimed = {}
+    for t in ov.confirmed:
+        if t.startswith(GRADE_PREFIX):
+            code, _, grade = t[len(GRADE_PREFIX):].rpartition(":")
+            if code and grade:
+                claimed[cat.rep(code)] = grade
+    kept = [dataclasses.replace(x, grade=claimed[cat.rep(x.code)]) if x.status == "completed" and x.grade is None and cat.rep(x.code) in claimed else x
+            for x in student.enrollments]
+    prof = dataclasses.replace(student.profile, waivers=student.profile.waivers | {t.lower() for t in ov.confirmed if not t.startswith(GRADE_PREFIX)})
+    return dataclasses.replace(student, enrollments=[*kept, *extra], profile=prof)
 
 
 def _requisite_issues(cat: CatalogView, student: StudentRecord, e: Enrollment, issues: list[Issue]) -> None:

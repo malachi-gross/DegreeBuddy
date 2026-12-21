@@ -7,12 +7,12 @@ import { api } from "@/lib/api";
 import type { ReqNode } from "@/lib/types";
 
 /** Where a required course stands in the student's plan (only when there is a plan to compare with). */
-export type ReqState = "met" | "planned_earlier" | "not_in_plan" | "same_term" | "later" | "grade_low" | "not_in_catalog";
+export type ReqState = "met" | "planned_earlier" | "not_in_plan" | "same_term" | "later" | "grade_low" | "grade_unknown" | "not_in_catalog";
 export interface RNode { type: string; code?: string; text?: string; kind?: string; n?: number; min_grade?: string | null; timing?: string; children?: RNode[]; state?: ReqState }
 
 const STATE_LABEL: Record<ReqState, string> = {
   met: "Done", planned_earlier: "Planned earlier", not_in_plan: "Not in your plan", same_term: "Same term, needs to be earlier",
-  later: "Planned too late", grade_low: "Grade too low", not_in_catalog: "Not in the current catalog",
+  later: "Planned too late", grade_low: "Grade too low", grade_unknown: "In your plan, add your grade", not_in_catalog: "Not in the current catalog",
 };
 const STATE_BAD: ReqState[] = ["not_in_plan", "same_term", "later", "grade_low"];
 
@@ -109,7 +109,7 @@ export function fromResult(r: Res, why?: Why): RNode {
   const walk = (x: Res): RNode => {
     if (x.type === "course") {
       const code = x.needs?.codes?.[0] ?? x.text ?? "";
-      const state: ReqState = x.status === "satisfied" ? (x.basis === "planned" ? "planned_earlier" : "met") : reasons.get(code) ?? "not_in_plan";
+      const state: ReqState = x.status === "satisfied" ? (x.basis === "planned" ? "planned_earlier" : "met") : x.status === "unknown" && x.basis ? "grade_unknown" : reasons.get(code) ?? "not_in_plan";
       return { type: "course", code, min_grade: x.needs?.min_grade, timing: x.needs?.timing, state };
     }
     if (x.type === "condition") return { type: "condition", kind: x.needs?.kind, text: x.text };

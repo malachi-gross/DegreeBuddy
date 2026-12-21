@@ -6,6 +6,7 @@ The evaluation tree says *that* something is unmet; this says what the student c
   later         it is planned after that term
   grade_low     it was taken, but below the required grade
   not_in_catalog  the rule names a course this catalog does not have
+`grades` lists taken courses whose grade is missing, so a minimum grade could not be checked.
 Conditions we can never check (permission, standing, ...) go in `unchecked`, never in `missing`.
 """
 from __future__ import annotations
@@ -60,6 +61,18 @@ def _option(cat, student, r: NodeResult, term, own) -> dict | None:
     return None
 
 
+def _grades_needed(result: NodeResult) -> list[dict]:
+    """Courses the student has taken (or is taking) that would count, if only we knew the grade met the minimum."""
+    out: list[dict] = []
+    for leaf in _leaves(result):
+        if leaf.type == "course" and leaf.status == Status.UNKNOWN and leaf.basis == "completed" and leaf.codes \
+                and any("cannot be compared" in n for n in leaf.notes):
+            g = {"code": leaf.codes[0], "min_grade": (leaf.needs or {}).get("min_grade")}
+            if g["min_grade"] and g not in out:
+                out.append(g)
+    return out
+
+
 def explain_requisites(cat: CatalogView, student: StudentRecord, code: str, term: int, result: NodeResult) -> dict:
     """{"missing": [{"need": "all"|"one"|"n", "n"?, "options": [...]}], "unchecked": [...]} for one planned course."""
     own = cat.rep(code)
@@ -105,4 +118,4 @@ def explain_requisites(cat: CatalogView, student: StudentRecord, code: str, term
             elif o and r.status in _LIVE:
                 add("all", [o])
     walk(result)
-    return {"missing": missing, "unchecked": unchecked}
+    return {"missing": missing, "unchecked": unchecked, "grades": _grades_needed(result)}

@@ -281,3 +281,17 @@ def test_override_dismiss_hides_the_error_but_keeps_a_note():
     clean = cat_with({"AAA 200": req(course("AAA 100"))})
     fine = Enrollment("AAA 200", 1, "planned", override=Override(dismissed=True))
     assert not [i for i in validate_plan(clean, StudentRecord([fine, Enrollment("AAA 100", 0, "completed", "A")], StudentProfile())) if i.kind.startswith("requisite")]     # nothing to override: no note
+
+
+def test_missing_grade_is_asked_for_and_can_be_confirmed():
+    cat = cat_with({"AAA 200": req(course("AAA 100", min_grade="C"))})
+    plain = StudentRecord([Enrollment("AAA 200", 1, "planned"), Enrollment("AAA 100", 0, "completed")], StudentProfile())
+    i = _issue(cat, plain, "AAA 200")
+    assert i.kind == "requisite_unknown" and i.detail["missing"] == []
+    assert i.detail["grades"] == [{"code": "AAA 100", "min_grade": "C"}]
+    assert i.message == "AAA 200: add your grade for AAA 100 to confirm it meets the minimum grade (C or better)"
+    e = Enrollment("AAA 200", 1, "planned", override=Override(confirmed=("grade:AAA 100:C",)))
+    sure = StudentRecord([e, Enrollment("AAA 100", 0, "completed")], StudentProfile())
+    assert [(x.kind, x.detail["how"]) for x in validate_plan(cat, sure) if x.code == "AAA 200"] == [("requisite_overridden", "covered")]
+    low = StudentRecord([e, Enrollment("AAA 100", 0, "completed", "D")], StudentProfile())     # a grade the student entered still wins
+    assert [x.kind for x in validate_plan(cat, low) if x.code == "AAA 200"] == ["requisite"]

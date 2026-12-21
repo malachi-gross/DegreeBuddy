@@ -147,3 +147,6 @@ Top of the plan page slimmed: one toolbar (Auto-plan, Import, "Starts Fall 2026"
 - Degree progress is now a full-width banner (percent, labelled bar, requirement chips that open the audit at that section, Next up with "+", program tabs, Hide remembered per browser, collapsed by default on phones). The old side card and phone "View audit" button are gone.
 - Board terms are grouped by academic year (summers become a third column).
 - Not yet checked: tablet width and light mode on phone for the banner; screen-reader pass on the tabs and chips; chip-to-section scroll in the audit modal was only type-checked, not clicked through.
+
+## Missing grades on requisites
+- A taken course with no grade now shows "In your plan, add your grade" (not "Not in your plan") and the warning says which grades to add. "I got a C or better in X" confirms it (stored as an override entry `grade:CODE:MIN`; a grade you enter yourself still wins). Open: a way to enter the actual grade on a board course would clear these for good; the audit does not use this confirmation.

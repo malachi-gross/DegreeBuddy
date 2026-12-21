@@ -10,8 +10,10 @@ import type { CourseOverride, Issue, Slot } from "@/lib/types";
 
 interface Opt { kind: string; code?: string; why?: ReqState; at_term?: number; min_grade?: string | null; grade?: string | null; text?: string }
 interface Missing { need: "all" | "one" | "n"; n?: number; options: Opt[] }
-interface Detail { missing?: Missing[]; unchecked?: { text: string }[]; requisites?: Parameters<typeof fromResult>[0]; override?: CourseOverride; how?: "covered" | "dismissed" }
+interface Detail { grades?: { code: string; min_grade: string }[]; missing?: Missing[]; unchecked?: { text: string }[]; requisites?: Parameters<typeof fromResult>[0]; override?: CourseOverride; how?: "covered" | "dismissed" }
 
+const GRADE = "grade:";
+const isGrade = (t: string) => t.startsWith(GRADE);
 const list = (xs: string[]) => xs.length > 1 ? `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}` : xs[0] ?? "";
 
 interface Props {
@@ -64,12 +66,18 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, on
   if (!earlier && lines.length) lines.push("This is your first term. If you've already taken it, add it under Credit before college.");
   const cant = (d.unchecked ?? []).map((u) => u.text).filter(Boolean);
   if (cant.length) lines.push(`${isError ? "Also, " : ""}${isError ? "p" : "P"}art of this can't be checked automatically: “${cant.slice(0, 2).join("”, “")}”. Confirm it yourself.`);
+  const grades = d.grades ?? [];
+  if (grades.length && !cant.length && !lines.length) {
+    const mins = [...new Set(grades.map((g) => g.min_grade))];
+    lines.push(`Add your grade for ${list(grades.map((g) => g.code)).replace(" or ", " and ")} to check ${mins.length === 1 ? `the ${mins[0]} or better` : "the minimum grade"} this course needs.`);
+  }
   if (!lines.length) lines.push(isError ? "Some requisites aren't met yet." : issue.message);
 
   const tree = d.requisites ? fromResult(d.requisites, d as never) : null;
   const Icon = isError ? AlertTriangle : Info;
   const ov = d.override ?? null;
-  const conditions = [...new Set([...(d.unchecked ?? []).map((u) => u.text), ...(ov?.confirmed ?? [])].filter(Boolean))];
+  const conditions = [...new Set([...(d.unchecked ?? []).map((u) => u.text), ...(ov?.confirmed ?? [])].filter((t) => t && !isGrade(t)))];
+  const confirmGrades = () => onOverride?.(issue.code!, { confirmed: [...(ov?.confirmed ?? []), ...grades.map((g) => `${GRADE}${g.code}:${g.min_grade}`)], substitutes: ov?.substitutes ?? [], dismissed: ov?.dismissed ?? false, note: ov?.note ?? null });
   const groups = (d.missing ?? []).map((m) => {
     const cs = m.options.filter((o) => o.kind === "course" && o.code);
     const usable = cs.filter((o) => o.why !== "not_in_catalog");
@@ -79,11 +87,11 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, on
   const needs = [...groups, ...(ov?.substitutes ?? []).filter((x) => !groups.some((g) => g.need === x.need)).map((x) => ({ need: x.need, label: x.need }))];
   const panel = editing && onOverride && (
     <OverridePanel course={issue.code ?? ""} conditions={conditions} needs={needs} candidates={candidates.filter((c) => c.code !== issue.code)} initial={ov}
-      onSave={(o) => { onOverride(issue.code!, o); setEditing(false); }} onCancel={() => setEditing(false)} />
+      onSave={(o) => { onOverride(issue.code!, { ...o, confirmed: [...o.confirmed, ...(ov?.confirmed ?? []).filter(isGrade)] }); setEditing(false); }} onCancel={() => setEditing(false)} />
   );
   if (issue.kind === "requisite_overridden" && ov) {
     const parts = [
-      ...ov.confirmed.map((t) => `you confirmed “${t}”`),
+      ...ov.confirmed.map((t) => isGrade(t) ? `you confirmed a ${t.split(":")[2]} or better in ${t.split(":")[1]}` : `you confirmed “${t}”`),
       ...ov.substitutes.map((x) => x.taken ? `${x.taken} counts in place of ${x.need}` : `your department accepted something else for ${x.need}`),
       ...(ov.dismissed && d.how === "dismissed" ? ["warning dismissed"] : []),
     ];
@@ -109,6 +117,9 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, on
               className="inline-flex items-center gap-1 rounded-md border-2 border-ink/30 bg-surface px-2 py-1 text-[12px] font-bold text-ink hover:bg-tint disabled:opacity-50"><Plus size={12} aria-hidden />{a.text}</button>
           ))}
         </div>
+      )}
+      {onOverride && !editing && grades.length > 0 && (
+        <div className="pl-[19px]"><button onClick={confirmGrades} className="mt-1.5 inline-flex items-center gap-1 rounded-md border-2 border-ink/30 bg-surface px-2 py-1 text-[12px] font-bold text-ink hover:bg-tint"><ShieldCheck size={13} aria-hidden />{`I got a ${[...new Set(grades.map((g) => g.min_grade))].join(" / ")} or better in ${list(grades.map((g) => g.code)).replace(" or ", " and ")}`}</button></div>
       )}
       {onOverride && !editing && (
         <div className="pl-[19px]"><button onClick={() => setEditing(true)} className="mt-1 inline-flex items-center gap-1 text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline"><ShieldCheck size={13} aria-hidden />{ov ? "Edit my override" : "I have this covered"}</button></div>
