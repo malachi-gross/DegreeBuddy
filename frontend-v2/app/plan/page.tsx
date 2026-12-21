@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Bot, CalendarPlus, ClipboardPaste, Eraser, Printer, Sparkles, X } from "lucide-react";
+import { Bot, CalendarPlus, GitCompareArrows, ClipboardPaste, Eraser, Printer, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSchool } from "../providers";
 import AdvisorPanel from "@/components/AdvisorPanel";
@@ -9,6 +9,7 @@ import Detail from "@/components/audit/Detail";
 import Summary from "@/components/audit/Summary";
 import Board, { type Tag } from "@/components/Board";
 import ImportDialog from "@/components/ImportDialog";
+import WhatIf from "@/components/WhatIf";
 import Onboarding from "@/components/Onboarding";
 import { Button, PlanSkeleton } from "@/components/ui";
 import CoursePicker from "@/components/CoursePicker";
@@ -37,6 +38,7 @@ export default function PlanPage() {
   const [detail, setDetail] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [advisor, setAdvisor] = useState(false);
+  const [whatIf, setWhatIf] = useState(false);
   const [autoOpen, setAutoOpen] = useState(false);
   const [leftOut, setLeftOut] = useState<{ code: string; reason: string }[]>([]);   // requirements the last accepted auto-plan could not schedule
   const [preview, setPreview] = useState<{ result: GeneratedPlan; opt: PlanOptions } | null>(null);
@@ -139,6 +141,7 @@ export default function PlanPage() {
             <span className="px-2 text-sm font-bold tabular-nums text-ink-2">{total} / {degree} credits</span>
             {audits.length > 0 && <Button variant="soft" size="md" onClick={() => setDetail(audits[0].slug)} className="lg:hidden">View audit</Button>}
             <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
+            <Button variant="secondary" disabled={!plan.courses.length} onClick={() => setWhatIf(true)} title="Compare how your courses count toward other majors"><GitCompareArrows size={14} aria-hidden /><span className="max-sm:sr-only">What if</span></Button>
             <Button variant="soft" onClick={() => setAdvisor(true)} title="Ask questions about your plan"><Bot size={14} aria-hidden /><span className="max-sm:sr-only">Ask buddy</span></Button>
             <Button variant="secondary" onClick={() => setImporting(true)} title="Paste a transcript or course list"><ClipboardPaste size={14} aria-hidden /><span className="max-sm:sr-only">Import</span></Button>
             <Button variant="secondary" disabled={!plan.courses.length} onClick={() => downloadIcs(`${school?.slug ?? "degree"}-plan`, planToIcs(slots, plan.courses))} title="Download the plan as a calendar file (.ics) for Google, Apple or Outlook Calendar"><CalendarPlus size={14} aria-hidden /><span className="max-sm:sr-only">Calendar</span></Button>
@@ -177,6 +180,7 @@ export default function PlanPage() {
       </aside>
       {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
       {autoOpen && <AutoPlan seasons={seasons} edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
+      {whatIf && student && <WhatIf edition={edition} student={student} programs={programs.data ?? []} tracked={tracked} trackedAudits={audit.data?.audits ?? []} names={names} onTrack={toggleProgram} onClose={() => setWhatIf(false)} />}
       {advisor && <AdvisorPanel school={school?.name ?? "their school"} onClose={() => setAdvisor(false)} context={[
         `School: ${school?.name}. Entry term: ${plan.entry.season} ${plan.entry.year}. Credits planned: ${total} of ${degree}.`,
         `Tracked programs: ${tracked.map((s) => names[s] ?? s).join("; ") || "none"}.`,
