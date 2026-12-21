@@ -4,29 +4,32 @@ Add items as we find them; delete or move to "Done" when finished. Quick, relate
 Longer background lives in `STATUS.md`.
 
 ## Next session (start here)
-Done in the DegreeBuddy session: rename (package, env vars with fallbacks, CSRF header, localStorage migration), brand (wordmark, home header and hero, school header lockup), audit modal and share dialog restyle, quick add-to-plan on catalog cards and sample-plan rows, sample plan as term grid, calendar (.ics) export, course import (paste transcript), AI advisor panel + `/advisor` API (needs `ANTHROPIC_API_KEY`; untested against the live API, covered by unit tests with a fake client).
-Also done: dark mode (tokens in `globals.css`, toggle in the header, `data-theme` set before first paint), planner preferences (`max_credits`, `light_seasons` in `PlanOptions`, UI in the Auto-plan dialog; 3 new planner tests).
-Also done: "What if I switch" comparison (`components/WhatIf.tsx`), header avatar chip, favicon, plan toolbar in two rows. Automated sweep (`unc` and `ncsu`, 1440/768/390, light and dark, 8 pages each): no horizontal overflow, no JS errors, no failed requests.
+Done in the DegreeBuddy session: rename (package, env vars with fallbacks, CSRF header, localStorage migration), audit modal and share dialog restyle, quick add-to-plan on catalog cards and sample-plan rows, sample plan as term grid, calendar (.ics) export, course import (paste transcript), AI advisor panel + `/advisor` API (needs `ANTHROPIC_API_KEY`; untested against the live API, covered by unit tests with a fake client), dark mode (tokens in `globals.css`, header toggle, `data-theme` set before first paint), planner preferences (`max_credits`, `light_seasons`), "What if I switch" comparison (`components/WhatIf.tsx`), header avatar chip and favicon, plan toolbar in two rows.
+Brand and landing (this session, chosen from mockups): logo is the waypoint D (`WaypointD` in `components/Brand.tsx`), wordmark reads `[D]egreeBuddy`; favicon `app/icon.svg`; share image `app/opengraph-image.tsx`; school header is school logo | divider | wordmark on the school color (no school name or subtitle); landing page is a centered hero with a themed product picture, the school grid (big colored header cards, search box past 6 schools, scales to 10+), and a trust line. UNC text on the accent is now white (3:1, the large-text bar; the theme test uses 3.0). The header shows nothing until the school loads (no flash). Mockups live in the artifact "DegreeBuddy brand mockups".
 Still to do, in order:
 1. Live test of the advisor with a real key.
-2. Not covered by the sweep: signed-in flows in NC State, drag-and-drop on a phone, print preview in dark mode, the share view page (`/s/<token>`) in dark.
+2. Not covered by the QA sweep: signed-in flows in NC State, drag-and-drop on a phone, print preview in dark mode, the share view page (`/s/<token>`) in dark. The new landing page and header have not been checked at 768 px or in dark at 390; `npm run build` has not been re-run since the redesign.
 3. Run the planner tests with a Python that has `ortools` (the anaconda python skips them silently: use the venv in the scratchpad or `pip install ortools`).
+4. Theme sync: a school's theme is a snapshot stored in the database (`school.config`), so editing `schools/*/config.py` does nothing until the DB is updated (I did it by hand for the UNC white text). Add a small command that refreshes the snapshot from the config.
+5. School nickname in the theme data (e.g. "Tar Heel"), if the landing headline should use it; today it uses the short name.
+6. Landing grid with real data for each new school (majors count, logo) as they are added; the mockup's other eight schools were placeholders.
+7. Dev note: after editing components, Next's dev server (Turbopack) can serve stale HTML and cause a hydration error that drops `data-theme`; restarting `npm run dev` clears it. Not a production issue.
 
 ## UI
 Identity direction chosen: school-first (the school's color, name and monogram carry the page; "by DegreeBuddy" is a small credit). See `UI_REVIEW.md` for the review and the mockups' rationale.
 - [x] Phase 1-3 done: school theme as config data (accent, deep, on_accent, tint, short_name, monogram; contrast-tested), Zilla Slab + Public Sans, custom Select/Checkbox/Radio (Radix Select), new button hierarchy, flat 2px-ink look, school-colored header, one dismissible preview strip, independence disclaimer footer, phone header fixed
-- [ ] Phase 4, page rework. DONE: plan board (compact rows, folded free electives, icon status menu, legend, consistent dialogs). DONE: catalog filters (level, requirement it counts toward) with plain-language Gen Ed labels from school config. DONE: programs grouped by degree with concentrations, program detail header and requirement list. TODO: quick add-to-plan from catalog cards (course page already has it), sample plan as a term grid, audit modal and share dialog polish (home page with school choice and sign-in refresh are done)
+- [x] Phase 4, page rework. DONE: plan board (compact rows, folded free electives, icon status menu, legend, consistent dialogs). DONE: catalog filters (level, requirement it counts toward) with plain-language Gen Ed labels from school config. DONE: programs grouped by degree with concentrations, program detail header and requirement list. DONE: quick add-to-plan, sample plan as a term grid, audit modal and share dialog polish, home page
 - [x] Program color palette on the board: school accent, then fixed colors; legend shows them
 - [ ] Name: "DegreeBuddy" not checked for existing products or trademarks
 - [ ] School logos (Wikimedia Commons SVGs: UNC interlocking NC (recolored white), NC State block S) are in use; you are handling permission. Revisit before any public launch
-- [ ] Mockups never covered phone layouts for the home page or dark mode
+- [x] Home page and header checked at 390 and 1440, light and dark (768 still to check)
 - [x] Tag legend on the plan board
-- [ ] Header polish: accent gradient, avatar chip for the signed-in user
-- [ ] Dark mode (CSS tokens)
+- [x] Header polish: accent gradient, avatar chip for the signed-in user, school logo | divider | DegreeBuddy wordmark
+- [x] Dark mode (CSS tokens)
 - [x] Catalog department filter (new `/editions/{id}/subjects`)
 - [x] Catalog filters: level and requirement-it-counts-toward (done); credit-count filter still missing
 - [x] Pill buttons converted to `Button` (icon-only close buttons, tabs and toggle tiles intentionally left)
-- [ ] Add-to-plan from program sample-plan rows and catalog cards (course page already has it)
+- [x] Add-to-plan from program sample-plan rows and catalog cards
 - [ ] Re-check every page at 390 / 768 / 1440 after each UI change (use real device emulation, not plain `--window-size`)
 
 ## Data / product
@@ -38,20 +41,25 @@ Identity direction chosen: school-first (the school's color, name and monogram c
 - [ ] API `CatalogCache` is never invalidated; the API must be restarted after loading rules (add invalidation or a reload endpoint)
 
 ## Product features
-- [ ] ICS (calendar) export of a plan. Share links (`/s/<token>`, read-only snapshots, 90-day expiry, revocable) and print / Save as PDF are done.
+- [x] ICS (calendar) export of a plan (done). Share links (`/s/<token>`, read-only snapshots, 90-day expiry, revocable) and print / Save as PDF are done.
 - [ ] Share links: signed-out students cannot create one (needs an account); no cleanup job for expired shares yet
 - [ ] Production mailer for sign-in emails. Decision: use Resend (later; needs an API key and a verified sending domain)
-- [ ] AI advisor chat (needs LLM key). Open design question: how much of the plan and audit the model may see
+- [x] AI advisor chat built (needs `ANTHROPIC_API_KEY`; live test pending). Open design question: how much of the plan and audit the model may see
 - [x] UNC Summer I/II split: not needed. DegreeBuddy plans by year, not by course section, so summer is one term.
 - [x] Second school: NC State loaded as a proof of the adapter abstraction, see "Second school" below
 
 ## Product gaps (not yet scheduled)
-- [ ] Planner has no "what if I switch majors" comparison and no per-term preferences (light spring, no 8am, max credits per term)
+- [x] "What if I switch majors" comparison, credit cap per term and light seasons are done. Still missing: "no 8am" (needs section times)
 - [ ] No transfer-credit or AP equivalency lookup; students enter those courses by hand
 - [ ] No advisor or admin view of student plans
 - [ ] No publish gate for the draft edition (the UI shows a "Developer preview" banner on draft editions)
 - [ ] No deploy setup (hosting, environments, secrets, CI)
 - [ ] 4 programs still without rules (see Data / product)
+
+## Brand and launch
+- [ ] Name: "DegreeBuddy" not checked for existing products or trademarks (degreebuddy.com is bought)
+- [ ] Point degreebuddy.com at the deployment; set `NEXT_PUBLIC_SITE_URL` (used for the share image's absolute URL)
+- [ ] Share image and favicon only checked in headless Chrome; check a real link preview after deploy
 
 ## Hygiene
 - [x] `npm run build` passes (run from a copy in the scratchpad so the dev server's `.next` is untouched; do the same next time)
