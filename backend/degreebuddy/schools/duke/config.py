@@ -22,7 +22,8 @@ DUKE = SchoolConfig(
     theme={"accent": "#012169", "deep": "#001A57", "on_accent": "#FFFFFF", "tint": "#E8ECF5", "short_name": "Duke", "monogram": "D"},
     email_domains=("duke.edu",),
     # Duke counts COURSE UNITS: a standard course is 1.0, a degree is 34 units, a full load is 4 to 5 courses
-    engine={"term_credit_limits": [3, 5], "degree_credits": 34,
+    engine={"term_credit_limits": [3, 5], "degree_credits": 34, "elective_credits": 1.0, "light_cap": 4.0, "default_course_credits": 1.0,
+            "max_credit_choices": [3, 3.5, 4, 4.5], "unit_label": "units",
             "terms": [{"name": "fall", "offset": 0, "credit_min": 3, "credit_max": 5},
                       {"name": "spring", "offset": 1, "credit_min": 3, "credit_max": 5},
                       {"name": "summer", "offset": 1, "optional": True, "credit_min": 0, "credit_max": 2, "kind": "summer"}]},

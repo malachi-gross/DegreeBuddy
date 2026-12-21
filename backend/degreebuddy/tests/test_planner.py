@@ -305,4 +305,7 @@ def test_light_season_caps_only_that_season():
 
 def test_option_validation():
     with pytest.raises(ValueError):
-        PlanOptions(max_credits=2)
+        PlanOptions(max_credits=0.5)
+    with pytest.raises(ValueError):
+        PlanOptions(max_credits=30)
+    assert PlanOptions(max_credits=4).max_credits == 4      # unit-based schools (Duke) have small term caps

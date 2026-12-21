@@ -17,7 +17,7 @@ from degreebuddy.engine.pool import match_selector
 from degreebuddy.engine import (CatalogView, EngineConfig, Enrollment, StudentProfile, StudentRecord, audit_program, check_requisites, validate_plan)
 from degreebuddy.engine.student import TermInfo
 
-CODE = re.compile(r"^[A-Z]{1,10} \d{2,4}[A-Z]{0,2}$")
+CODE = re.compile(r"^[A-Z&]{1,10} \d{2,4}[A-Z]{0,3}$")
 
 
 class EnrollmentIn(BaseModel):
@@ -88,7 +88,7 @@ class PlanOptionsIn(BaseModel):
     summers: Literal["no", "avoid", "use"] = "avoid"
     load: Literal["light", "balanced", "fast"] = "balanced"
     lock_planned: bool = True
-    max_credits: float | None = Field(default=None, ge=6, le=24)
+    max_credits: float | None = Field(default=None, ge=1, le=24)
     light_seasons: list[Literal["fall", "spring", "winter"]] = Field(default_factory=list, max_length=3)
     time_limit_s: float = Field(default=15.0, ge=1, le=30)
 

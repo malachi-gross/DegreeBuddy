@@ -16,6 +16,10 @@ class EngineConfig:
     default_course_credits: float = 3.0
     terms: tuple[TermSpec, ...] = DEFAULT_TERMS                            # the academic-year pattern (any school)
     degree_credits: float | None = None                                    # total credits to graduate (planner fills the gap with free electives)
+    elective_credits: float = 3.0                                          # size of one free-elective placeholder the planner adds (Duke: 1.0 unit)
+    light_cap: float = 15.0                                                # most credits in a regular term for a "light" plan
+    max_credit_choices: tuple[float, ...] = (12, 13, 14, 15, 16, 17)       # "most credits in any term" choices offered to students
+    unit_label: str = "credits"                                            # what the school calls them ("units" at Duke)
 
     @classmethod
     def from_dict(cls, d: dict | None) -> "EngineConfig":
@@ -29,11 +33,16 @@ class EngineConfig:
         if "default_course_credits" in d: kw["default_course_credits"] = float(d["default_course_credits"])
         if d.get("terms"): kw["terms"] = tuple(TermSpec.from_dict(t) for t in d["terms"])
         if d.get("degree_credits") is not None: kw["degree_credits"] = float(d["degree_credits"])
+        if d.get("elective_credits") is not None: kw["elective_credits"] = float(d["elective_credits"])
+        if d.get("light_cap") is not None: kw["light_cap"] = float(d["light_cap"])
+        if d.get("max_credit_choices"): kw["max_credit_choices"] = tuple(float(x) for x in d["max_credit_choices"])
+        if d.get("unit_label"): kw["unit_label"] = str(d["unit_label"])
         return cls(**kw)
 
     def public(self) -> dict:
         """What the frontend may need to know about this school's calendar."""
-        return {"terms": [t.to_dict() for t in self.terms], "degree_credits": self.degree_credits}
+        return {"terms": [t.to_dict() for t in self.terms], "degree_credits": self.degree_credits, "light_cap": self.light_cap,
+                "max_credit_choices": list(self.max_credit_choices), "unit_label": self.unit_label}
 
     def meets_min(self, grade: str | None, minimum: str | None) -> bool | None:
         """True/False if decidable, None if not (no grade yet, or a pass/fail grade against a letter minimum)."""

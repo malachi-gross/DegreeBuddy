@@ -507,7 +507,8 @@ class _Model:
 
     def finish(self):
         m, opt, cat = self.m, self.opt, self.cat
-        el_cr = _iround(opt.elective_credits)
+        self.elective_credits = opt.elective_credits if opt.elective_credits is not None else cat.cfg.elective_credits
+        el_cr = _iround(self.elective_credits)
         # the school default, or more if a tracked program states a higher total (e.g. "the degree program requires 124 hours")
         stated = max((c.value for r in self.rules.values() for c in r.constraints if c.kind == "min_total_credits" and c.value), default=0)
         total = max(cat.cfg.degree_credits or 0, stated)
@@ -515,7 +516,7 @@ class _Model:
         self.e = {}
         self.load = {}
         self.used = {}
-        light = _iround(opt.light_cap)
+        light = _iround(opt.light_cap if opt.light_cap is not None else cat.cfg.light_cap)
         for t, sl in enumerate(self.slots):
             if t < self.first_free and not self.fixed_cr.get(t):
                 continue
@@ -700,7 +701,7 @@ def generate_plan(cat: CatalogView, student: StudentRecord, programs: list[str],
     for t, ev in M.e.items():
         n = M.solver.Value(ev)
         for _ in range(n):
-            items.append(PlannedItem(None, "Free elective", opt.elective_credits, t, "free_elective"))
+            items.append(PlannedItem(None, "Free elective", M.elective_credits, t, "free_elective"))
     items.sort(key=lambda i: (i.term, i.code or "~"))
     res.items = items
     res.terms_used = len({i.term for i in items if not M.slots[i.term].spec.optional})
