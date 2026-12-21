@@ -1,5 +1,6 @@
 "use client";
 import { Button } from "./ui";
+import ShareDialog from "./ShareDialog";
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -12,16 +13,17 @@ const LABEL = { local: "", loading: "Loading…", saved: "Saved", saving: "Savin
 /** Plan switcher, save status and the import / conflict banners for a signed-in student. Signed-out students get a quiet nudge. */
 export default function PlanBar({ cloud }: { cloud: Cloud }) {
   const [hist, setHist] = useState(false);
+  const [share, setShare] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const run = (f: () => Promise<unknown>) => f().then(() => setErr(null)).catch((e) => setErr(e instanceof Error ? e.message : "Something went wrong."));
 
   if (!cloud.signedIn) {
-    return <p className="mb-3 rounded-2xl bg-white px-4 py-2 text-sm text-ink-2">Your plan is saved only in this browser. <Link href="/signin" className="font-semibold text-ink underline">Sign in</Link> to keep it in your account.</p>;
+    return <p className="mb-3 rounded-2xl bg-white px-4 py-2 text-sm text-ink-2 print:hidden">Your plan is saved only in this browser. <Link href="/signin" className="font-semibold text-ink underline">Sign in</Link> to keep it in your account and share it with a link.</p>;
   }
   const active = cloud.plans.find((p) => p.id === cloud.activeId);
 
   return (
-    <div className="mb-4 space-y-2">
+    <div className="mb-4 space-y-2 print:hidden">
       {cloud.importOffer && (
         <div role="region" aria-label="Import your plan" className="rounded-[22px] bg-white p-4">
           <p className="font-semibold">Save the plan from this browser to your account?</p>
@@ -52,11 +54,13 @@ export default function PlanBar({ cloud }: { cloud: Cloud }) {
           <Button variant="secondary" size="md" onClick={() => { const n = prompt("Name for the new plan", `Plan ${cloud.plans.length + 1}`); if (n?.trim()) run(() => cloud.create(n.trim())); }}>New plan</Button>
           <Button variant="secondary" size="md" onClick={() => { const n = prompt("Rename plan", active?.name ?? ""); if (n?.trim()) run(() => cloud.rename(n.trim())); }}>Rename</Button>
           <Button variant="secondary" size="md" onClick={() => setHist(true)}>History</Button>
+          <Button variant="secondary" size="md" onClick={() => setShare(true)} disabled={!cloud.activeId || cloud.status === "saving" || cloud.status === "conflict"}>Share</Button>
           <Button variant="danger" size="md" onClick={() => { if (confirm(`Delete “${active?.name}” and its history?`)) run(cloud.remove); }}>Delete</Button>
           <span role="status" aria-live="polite" className="px-2 text-sm text-ink-2">{LABEL[cloud.status]}</span>
         </div>
       )}
       {err && <p role="alert" className="text-sm text-warn-ink">{err}</p>}
+      {share && cloud.activeId && <ShareDialog planId={cloud.activeId} onClose={() => setShare(false)} />}
       {hist && cloud.activeId && <History id={cloud.activeId} onClose={() => setHist(false)} onRestore={(v) => run(async () => { await cloud.restore(v); setHist(false); })} />}
     </div>
   );

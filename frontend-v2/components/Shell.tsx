@@ -20,7 +20,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const isOn = (href: string) => path === href || path.startsWith(href + "/");
   return (
     <div className="flex min-h-screen min-w-0 flex-col overflow-x-clip">
-      <header className="flex items-center gap-3 px-4 py-3 sm:px-8 sm:py-4">
+      <header className="flex items-center print:hidden gap-3 px-4 py-3 sm:px-8 sm:py-4">
         <Link href="/plan" className="flex shrink-0 items-center gap-2.5 text-xl font-bold">
           <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
             <rect width="30" height="30" rx="10" fill="var(--color-accent)" />
@@ -42,14 +42,14 @@ export default function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
       {draft && (
-        <div role="status" className="mx-4 mb-2 flex items-start gap-3 rounded-2xl bg-[#fff1e4] px-4 py-2 text-sm sm:mx-8">
+        <div role="status" className="mx-4 mb-2 print:hidden flex items-start gap-3 rounded-2xl bg-[#fff1e4] px-4 py-2 text-sm sm:mx-8">
           <p className="flex-1">Developer preview: this catalog edition has not been reviewed or published yet, so some requirements may be wrong or incomplete.</p>
           <button onClick={() => setDismissed(true)} aria-label="Dismiss notice" className="mt-0.5 rounded-full p-0.5 hover:bg-white/70"><X size={16} /></button>
         </div>
       )}
       {error && <div role="alert" className="mx-4 rounded-2xl bg-white px-4 py-3 text-warn-ink sm:mx-8">{error}</div>}
       <div className="min-w-0 flex-1 px-4 pb-24 sm:px-8 md:pb-10">{children}</div>
-      <nav aria-label="Main (mobile)" className="fixed inset-x-3 bottom-3 z-30 flex justify-around rounded-full bg-white/95 p-1.5 shadow-[0_8px_30px_rgba(20,38,74,0.18)] backdrop-blur md:hidden">
+      <nav aria-label="Main (mobile)" className="print:hidden fixed inset-x-3 bottom-3 z-30 flex justify-around rounded-full bg-white/95 p-1.5 shadow-[0_8px_30px_rgba(20,38,74,0.18)] backdrop-blur md:hidden">
         {NAV.map((n) => (
           <Link key={n.href} href={n.href} aria-current={isOn(n.href) ? "page" : undefined}
             className={`flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[11px] font-semibold ${isOn(n.href) ? "bg-accent text-accent-ink" : "text-ink-2"}`}>

@@ -208,3 +208,51 @@ def test_cors_allows_only_the_app_origin_with_credentials(env):
     assert ok.headers.get("access-control-allow-origin") == "http://localhost:3000" and ok.headers.get("access-control-allow-credentials") == "true"
     bad = c.options("/plans", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "x-pathfinder-csrf"})
     assert "access-control-allow-origin" not in bad.headers
+
+
+def test_share_link_is_read_only_revocable_and_private(env):
+    app, factory, mail = env
+    c, _ = sign_in(app, mail)
+    p = c.post("/plans", json={"name": "Plan A", "data": PLAN}, headers=H).json()
+    assert c.post("/shares", json={"plan_id": p["id"]}).status_code == 403                    # CSRF header required
+    sh = c.post("/shares", json={"plan_id": p["id"]}, headers=H)
+    assert sh.status_code == 201
+    token, sid = sh.json()["token"], sh.json()["id"]
+    anon = client(app)
+    got = anon.get(f"/shared/{token}")
+    assert got.status_code == 200 and got.headers["cache-control"] == "no-store"
+    body = got.json()
+    assert body["name"] == "Plan A" and body["data"]["programs"] == ["cs-major"] and "ann@demo.edu" not in got.text
+    with factory() as s:
+        from pathfinder.db.models import SharedPlan
+        row = s.query(SharedPlan).one()
+        assert token not in row.token_hash and row.token_hash == service.h(token)           # only the hash is stored
+    # a snapshot: later edits do not leak into the link
+    c.put(f"/plans/{p['id']}", json={"base_version": 1, "name": "Renamed"}, headers=H)
+    assert anon.get(f"/shared/{token}").json()["name"] == "Plan A"
+    # others can neither share nor revoke this user's things
+    other, _ = sign_in(app, mail, "bob@demo.edu")
+    assert other.post("/shares", json={"plan_id": p["id"]}, headers=H).status_code == 404
+    assert other.delete(f"/shares/{sid}", headers=H).status_code == 404
+    assert other.get("/shares").json() == []
+    assert anon.get("/shares").status_code == 401 and anon.post("/shares", json={"plan_id": p["id"]}, headers=H).status_code == 401
+    # unknown / malformed tokens look the same as revoked ones
+    assert anon.get("/shared/short").status_code == 404 and anon.get("/shared/" + "x" * 40).status_code == 404
+    assert c.delete(f"/shares/{sid}", headers=H).status_code == 200
+    assert anon.get(f"/shared/{token}").status_code == 404
+
+
+def test_share_expires_and_dies_with_the_account(env):
+    app, factory, mail = env
+    c, _ = sign_in(app, mail)
+    p = c.post("/plans", json={"name": "Plan A", "data": PLAN}, headers=H).json()
+    t1 = c.post("/shares", json={"plan_id": p["id"], "days": 1}, headers=H).json()["token"]
+    t2 = c.post("/shares", json={"plan_id": p["id"]}, headers=H).json()["token"]
+    from pathfinder.db.models import SharedPlan
+    with factory() as s:
+        row = s.query(SharedPlan).filter_by(token_hash=service.h(t1)).one()
+        row.expires_at = service.now() - timedelta(minutes=1); s.commit()
+    anon = client(app)
+    assert anon.get(f"/shared/{t1}").status_code == 404 and anon.get(f"/shared/{t2}").status_code == 200
+    assert c.delete("/me", headers=H).status_code == 200
+    assert anon.get(f"/shared/{t2}").status_code == 404

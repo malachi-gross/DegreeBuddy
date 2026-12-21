@@ -238,3 +238,18 @@ class PlanVersion(Base):
     name: Mapped[str] = mapped_column(String(80))
     data: Mapped[dict] = mapped_column(JsonType, default=dict)
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SharedPlan(Base):
+    """A read-only snapshot of a plan, reachable by an unguessable link. Only a hash of the token is stored, so the table
+    cannot be used to rebuild links. The owner's email is never copied here; deleting the account deletes its shares."""
+    __tablename__ = "shared_plan"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), index=True)
+    school_id: Mapped[int] = mapped_column(ForeignKey("school.id"))
+    edition_id: Mapped[int | None] = mapped_column(ForeignKey("catalog_edition.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(80))
+    data: Mapped[dict] = mapped_column(JsonType, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

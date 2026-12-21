@@ -14,6 +14,7 @@ from pathfinder.db.models import CatalogEdition, Course, CourseAlias, Program, R
 from pathfinder.db.session import make_engine, make_session_factory
 from pathfinder.engine.config import EngineConfig
 from pathfinder.api.account_routes import build_router as build_account_router
+from pathfinder.api.share_routes import build_router as build_share_router
 from pathfinder.api.student_routes import CatalogCache, build_router, servable
 
 
@@ -40,6 +41,7 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None) -> Fast
 
     app.include_router(build_router(db, CatalogCache()))
     app.include_router(build_account_router(db, mailer))
+    app.include_router(build_share_router(db))
 
     @app.get("/health")
     def health():

@@ -1,4 +1,4 @@
-import type { Calendar, Me, PlanData, PlanMeta, PlanFull, PlanVersionMeta, GeneratedPlan, PlanOptions, PoolFilter, Audit, CourseDetail, CourseSummary, Issue, NodeResult, ProgramDetail, ProgramSummary, School, StudentIn } from "./types";
+import type { Calendar, Me, PlanData, PlanMeta, PlanFull, PlanVersionMeta, GeneratedPlan, PlanOptions, PoolFilter, Audit, CourseDetail, CourseSummary, Issue, NodeResult, ProgramDetail, ProgramSummary, School, SharedPlanOut, ShareMeta, StudentIn } from "./types";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -53,5 +53,9 @@ export const api = {
   savePlan: (id: string, base_version: number, patch: { name?: string; data?: PlanData }) => send<PlanFull>("PUT", `/plans/${id}`, { base_version, ...patch }),
   deletePlan: (id: string) => send<unknown>("DELETE", `/plans/${id}`),
   planVersions: (id: string) => call<PlanVersionMeta[]>(`/plans/${id}/versions`),
+  createShare: (plan_id: string, days = 90) => post<ShareMeta & { token: string }>("/shares", { plan_id, days }),
+  shares: () => call<ShareMeta[]>("/shares"),
+  revokeShare: (id: number) => send<unknown>("DELETE", `/shares/${id}`),
+  sharedPlan: (token: string) => call<SharedPlanOut>(`/shared/${encodeURIComponent(token)}`),
   restorePlan: (id: string, base_version: number, version: number) => post<PlanFull>(`/plans/${id}/restore`, { base_version, version }),
 };

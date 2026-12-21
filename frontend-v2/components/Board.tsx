@@ -32,7 +32,7 @@ function CourseCard({ c, tag, warnings, onRemove, onStatus, overlay, suggested }
         )}
         <span className="ml-auto" />
         {onRemove && !suggested && (
-          <button onClick={onRemove} aria-label={`Remove ${c.code}`} className="rounded-full p-0.5 opacity-60 hover:bg-white/70 hover:opacity-100 focus-visible:opacity-100">
+          <button onClick={onRemove} aria-label={`Remove ${c.code}`} className="print:hidden rounded-full p-0.5 opacity-60 hover:bg-white/70 hover:opacity-100 focus-visible:opacity-100">
             <X size={15} />
           </button>
         )}
@@ -85,14 +85,14 @@ function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, l
         <div className="flex shrink-0 items-center gap-2">
           <span className={`text-[13px] ${heavy ? "font-semibold text-warn-ink" : "text-ink-2"}`}>{credits}{cap ? ` / ${cap}` : ""} cr{heavy ? " · heavy" : ""}</span>
           {empty && !locked && (
-            <button onClick={onAdd} aria-label={`Add course to ${label}`} className="grid h-8 w-8 place-items-center rounded-full bg-ink/5 text-ink-3 hover:bg-ink/10"><Plus size={16} aria-hidden /></button>
+            <button onClick={onAdd} aria-label={`Add course to ${label}`} className="print:hidden grid h-8 w-8 place-items-center rounded-full bg-ink/5 text-ink-3 hover:bg-ink/10"><Plus size={16} aria-hidden /></button>
           )}
         </div>
       </div>
       {cap !== undefined && !empty && <div aria-hidden className="mx-1.5 h-1.5 rounded-full bg-ink/[0.07]"><div className={`h-1.5 rounded-full ${heavy ? "bg-bad" : "bg-accent"}`} style={{ width: `${pct}%` }} /></div>}
       {!empty && <div className={wide ? "grid gap-2 sm:grid-cols-2 lg:grid-cols-4" : "flex flex-col gap-2"}>{children}</div>}
       {!locked && !empty && (
-        <button onClick={onAdd} className="rounded-[18px] bg-ink/5 py-2.5 text-sm font-semibold text-ink-3 hover:bg-ink/10">
+        <button onClick={onAdd} className="print:hidden rounded-[18px] bg-ink/5 py-2.5 text-sm font-semibold text-ink-3 hover:bg-ink/10">
           <Plus size={15} className="mr-1 inline" aria-hidden />Add course
         </button>
       )}

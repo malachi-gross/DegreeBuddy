@@ -90,3 +90,6 @@ export interface PlanData {
 export interface PlanMeta { id: string; name: string; version: number; edition_id: number | null; catalog_label: string; created_at: string; updated_at: string }
 export interface PlanFull extends PlanMeta { data: PlanData }
 export interface PlanVersionMeta { version: number; name: string; saved_at: string; courses: number }
+
+export interface ShareMeta { id: number; name: string; created_at: string; expires_at: string | null }
+export interface SharedPlanOut { name: string; data: PlanData; edition_id: number | null; school: string | null; school_name: string | null; shared_at: string }

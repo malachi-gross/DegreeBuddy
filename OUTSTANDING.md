@@ -22,7 +22,8 @@ Longer background lives in `STATUS.md`.
 - [ ] API `CatalogCache` is never invalidated; the API must be restarted after loading rules (add invalidation or a reload endpoint)
 
 ## Product features
-- [ ] Share link, PDF/ICS export
+- [ ] ICS (calendar) export of a plan. Share links (`/s/<token>`, read-only snapshots, 90-day expiry, revocable) and print / Save as PDF are done.
+- [ ] Share links: signed-out students cannot create one (needs an account); no cleanup job for expired shares yet
 - [ ] Production mailer for sign-in emails
 - [ ] AI advisor chat (needs LLM key)
 - [ ] UNC Summer I/II split

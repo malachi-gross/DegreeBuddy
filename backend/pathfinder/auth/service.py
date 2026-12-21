@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, update
 from sqlalchemy.orm import Session
-from pathfinder.db.models import AuthSession, LoginToken, School, User
+from pathfinder.db.models import AuthSession, LoginToken, School, SharedPlan, User
 
 LINK_MINUTES = 15
 SESSION_DAYS = 30
@@ -127,5 +127,6 @@ def revoke_all(s: Session, user: User) -> None:
 def delete_account(s: Session, user: User) -> None:
     """Removes the user, their sessions, every saved plan (and its history), and their sign-in link records."""
     s.query(LoginToken).filter_by(email=user.email).delete()
+    s.query(SharedPlan).filter_by(user_id=user.id).delete()
     s.delete(user)
     s.commit()

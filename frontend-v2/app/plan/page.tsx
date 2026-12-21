@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles, X } from "lucide-react";
+import { Printer, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSchool } from "../providers";
 import AutoPlan from "@/components/AutoPlan";
@@ -124,7 +124,7 @@ export default function PlanPage() {
                 unchecked ? `No prerequisite problems found, but ${unchecked} course${unchecked > 1 ? "s" : ""} could not be fully checked.` : "No prerequisite problems found."}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
             <label className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-card">Starting
               <select aria-label="Entry term" value={plan.entry.season} onChange={(e) => setEntry({ ...plan.entry, season: e.target.value })} className="bg-transparent capitalize">
                 {seasons.map((n) => <option key={n} value={n}>{n}</option>)}
@@ -137,6 +137,7 @@ export default function PlanPage() {
             <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold">{total} / {degree} credits</span>
             {audits.length > 0 && <Button variant="soft" size="md" onClick={() => setDetail(audits[0].slug)} className="lg:hidden">View audit</Button>}
             <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
+            <Button variant="secondary" onClick={() => window.print()} title="Opens the print dialog; choose Save as PDF"><Printer size={14} aria-hidden />Print</Button>
             <Button variant="ghost" onClick={() => { if (confirm("Clear your whole plan?")) reset(); }}>Clear</Button>
           </div>
         </div>
