@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Bot, Ellipsis, GitCompareArrows, ClipboardPaste, Eraser, Printer, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { Bot, Ellipsis, GitCompareArrows, ClipboardPaste, Eraser, Printer, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSchool } from "../providers";
@@ -18,6 +18,7 @@ import { api } from "@/lib/api";
 import { nextSteps, tallyAudit } from "@/lib/audit";
 import PlanBar from "@/components/PlanBar";
 import { Menu, Popover } from "@/components/Menu";
+import DecisionsPanel, { DecisionsContext, decisionCount } from "@/components/DecisionsPanel";
 import { cohortOf, toStudent, usePlan, visibleSlots, type PlannedCourse } from "@/lib/plan";
 import type { Audit, GeneratedPlan, NodeResult, PlanOptions, PoolRequest, StudentIn } from "@/lib/types";
 import { Select, Checkbox } from "@/components/controls";
@@ -34,9 +35,11 @@ function useDebounced<T>(v: T, ms = 350): T {
 
 export default function PlanPage() {
   const { school, edition } = useSchool();
-  const { plan: saved, addCourse, removeCourse, moveCourse, setStatus, setEntry, setShowSummers, replaceCourses, setOverride, setGradeFloors, reset, cloud, toggleProgram } = usePlan(school?.slug, edition);
+  const { plan: saved, addCourse, removeCourse, moveCourse, setStatus, setEntry, setShowSummers, replaceCourses, setOverride, setGradeFloors, clearGradeFloor, reset, cloud, toggleProgram } = usePlan(school?.slug, edition);
   const [picker, setPicker] = useState<{ term: number; suggest?: PoolRequest } | null>(null);
   const [detail, setDetail] = useState<{ slug: string; section?: string } | null>(null);
+  const [decisionsOpen, setDecisionsOpen] = useState(false);
+  const [focusCode, setFocusCode] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [advisor, setAdvisor] = useState(false);
   const [whatIf, setWhatIf] = useState(false);
@@ -155,6 +158,7 @@ export default function PlanPage() {
               <Menu label="More actions" button={<><Ellipsis size={16} aria-hidden /><span className="max-sm:sr-only">More</span></>} items={[
                 { label: "What if…", icon: <GitCompareArrows size={14} />, onClick: () => setWhatIf(true), disabled: !plan.courses.length, title: "Compare how your courses count toward other majors" },
                 { label: "Ask buddy", icon: <Bot size={14} />, onClick: () => setAdvisor(true), title: "Ask questions about your plan" },
+                ...(decisionCount(plan.courses) ? [{ label: `Your decisions (${decisionCount(plan.courses)})`, icon: <ShieldCheck size={14} />, onClick: () => setDecisionsOpen(true), title: "Overrides and grade confirmations you've saved" }] : []),
                 { label: "Print or save as PDF", icon: <Printer size={14} />, onClick: () => window.print() },
                 { label: "Clear plan…", icon: <Eraser size={14} />, onClick: () => { if (confirm("Clear your whole plan?")) reset(); }, danger: true, divider: true },
               ]} />
@@ -193,8 +197,10 @@ export default function PlanPage() {
             <button onClick={() => setLeftOut([])} aria-label="Dismiss" className="rounded-md p-0.5 hover:bg-surface/70"><X size={16} /></button>
           </div>
         )}
-        <UnitContext.Provider value={unit}><Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} onAddCourse={addCourse} onOverride={setOverride} onConfirmGrades={setGradeFloors} /></UnitContext.Provider>
+        <DecisionsContext.Provider value={{ focus: focusCode, openAll: () => setDecisionsOpen(true), edit: (c) => { setDecisionsOpen(false); setFocusCode(c); }, clearFocus: () => setFocusCode(null) }}><UnitContext.Provider value={unit}><Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} onAddCourse={addCourse} onOverride={setOverride} onConfirmGrades={setGradeFloors} /></UnitContext.Provider></DecisionsContext.Provider>
       </main>
+      {decisionsOpen && <DecisionsPanel courses={plan.courses} onClose={() => setDecisionsOpen(false)} onEdit={(c) => { setDecisionsOpen(false); setFocusCode(c); }}
+        onUndo={(c) => setOverride(c, null)} onClearGrade={clearGradeFloor} />}
       {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail.slug} section={detail.section} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
       {autoOpen && <AutoPlan unit={unit} lightCap={calendar.data.light_cap ?? 15} maxChoices={calendar.data.max_credit_choices ?? [12, 13, 14, 15, 16, 17]} seasons={seasons} edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
       {whatIf && student && <WhatIf edition={edition} student={student} programs={programs.data ?? []} tracked={tracked} trackedAudits={audit.data?.audits ?? []} names={names} onTrack={toggleProgram} onClose={() => setWhatIf(false)} />}

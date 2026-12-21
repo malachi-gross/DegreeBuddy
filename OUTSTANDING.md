@@ -152,3 +152,6 @@ Top of the plan page slimmed: one toolbar (Auto-plan, Import, "Starts Fall 2026"
 - A taken course with no grade reads "In your plan, add your grade". "I got a C or better in X" is remembered on X itself (`grade_floor`, local and account plans, stripped from shared plans), so it counts for every course that needs it. A higher minimum (B) asks again. A grade entered by the student always wins. No grade picker on purpose.
 - The overridden note is now one "Covered by you" line, details collapsed.
 - Open: the degree audit ignores `grade_floor`; carry it through import and copying a shared plan.
+
+## Your decisions panel
+- More menu → "Your decisions (n)" lists every override, dismissal and grade confirmation, with Edit (jumps to the course and opens its editor) and Undo; "Covered by you" has an "All my decisions" link. Not yet checked: screen reader pass, dark mode, signed-in plans.

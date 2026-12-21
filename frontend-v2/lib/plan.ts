@@ -147,6 +147,7 @@ export function usePlan(school: string | undefined, edition?: number | null) {
     setStatus: (code: string, status: PlannedCourse["status"]) => update((p) => ({ ...p, courses: p.courses.map((c) => c.code === code ? { ...c, status } : c) })),
     setOverride: (code: string, override: CourseOverride | null) => update((p) => ({ ...p, courses: p.courses.map((c) => { if (c.code !== code) return c; const { override: _old, ...rest } = c; void _old; return override ? { ...rest, override } : rest; }) })),
     setGradeFloors: (items: { code: string; grade: string }[]) => update((p) => ({ ...p, courses: p.courses.map((c) => { const g = items.find((i) => i.code === c.code); return g ? { ...c, grade_floor: g.grade } : c; }) })),
+    clearGradeFloor: (code: string) => update((p) => ({ ...p, courses: p.courses.map((c) => { if (c.code !== code) return c; const { grade_floor: _g, ...rest } = c; void _g; return rest; }) })),
     toggleProgram: (slug: string) => update((p) => ({ ...p, programs: p.programs.includes(slug) ? p.programs.filter((s) => s !== slug) : [...p.programs, slug] })),
     setEntry: (entry: Entry) => update((p) => ({ ...p, entry })),
     setShowSummers: (showSummers: boolean) => update((p) => ({ ...p, showSummers })),

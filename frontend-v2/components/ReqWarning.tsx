@@ -1,11 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, ChevronRight, Info, Plus, ShieldCheck } from "lucide-react";
 import { useSchool } from "@/app/providers";
 import Requisites, { fromResult, type ReqState } from "@/components/Requisites";
 import { api } from "@/lib/api";
 import type { PlannedCourse } from "@/lib/plan";
 import OverridePanel, { type Candidate } from "@/components/OverridePanel";
+import { overrideParts, useDecisions } from "@/components/DecisionsPanel";
 import type { CourseOverride, Issue, Slot } from "@/lib/types";
 
 interface Opt { kind: string; code?: string; why?: ReqState; at_term?: number; min_grade?: string | null; grade?: string | null; text?: string }
@@ -29,6 +30,13 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, on
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const decisions = useDecisions();
+  const ref = useRef<HTMLDivElement>(null);
+  const focused = !!decisions && decisions.focus === issue.code;
+  useEffect(() => {
+    if (!focused) return;
+    setOpen(true); setEditing(true); ref.current?.scrollIntoView({ block: "center", behavior: "smooth" }); decisions?.clearFocus();
+  }, [focused, decisions]);
   const d = (issue.detail ?? {}) as Detail;
   const label = (t: number) => t < 0 ? "college" : slots.find((s) => s.ordinal === t)?.label ?? "another term";
   const here = label(term);
@@ -89,13 +97,9 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, on
       onSave={(o) => { onOverride(issue.code!, o); setEditing(false); }} onCancel={() => setEditing(false)} />
   );
   if (issue.kind === "requisite_overridden" && ov) {
-    const parts = [
-      ...ov.confirmed.map((t) => `you confirmed “${t}”`),
-      ...ov.substitutes.map((x) => x.taken ? `${x.taken} counts in place of ${x.need}` : `your department accepted something else for ${x.need}`),
-      ...(ov.dismissed && d.how === "dismissed" ? ["warning dismissed"] : []),
-    ];
+    const parts = overrideParts(ov, d.how === "dismissed");
     return (
-      <div role="note" className="mt-1.5 rounded border-l-4 border-ink/30 bg-surface px-2 py-1 text-xs leading-snug text-ink-2">
+      <div ref={ref} role="note" className="mt-1.5 rounded border-l-4 border-ink/30 bg-surface px-2 py-1 text-xs leading-snug text-ink-2">
         <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-1.5 text-left font-semibold hover:text-ink">
           <ShieldCheck size={13} className="shrink-0" aria-hidden /><span className="flex-1">Covered by you</span>
           {open ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}<span className="sr-only">Details</span>
@@ -106,6 +110,7 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, on
             <div className="mt-1 flex flex-wrap items-center gap-3">
               {onOverride && <button onClick={() => setEditing(!editing)} aria-expanded={editing} className="text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline">Edit</button>}
               {onOverride && <button onClick={() => onOverride(issue.code!, null)} className="text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline">Undo</button>}
+              {decisions && <button onClick={decisions.openAll} className="text-[12px] font-bold underline-offset-2 hover:text-ink hover:underline">All my decisions</button>}
             </div>
             {panel}
             {tree && <div className="mt-1.5 text-ink"><Requisites root={tree} /></div>}
@@ -115,7 +120,7 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, on
     );
   }
   return (
-    <div role={isError ? "alert" : "note"} className={`mt-1.5 rounded border-l-4 bg-surface px-2 py-1.5 text-xs leading-snug ${isError ? "border-bad text-warn-ink" : "border-unk text-ink-2"}`}>
+    <div ref={ref} role={isError ? "alert" : "note"} className={`mt-1.5 rounded border-l-4 bg-surface px-2 py-1.5 text-xs leading-snug ${isError ? "border-bad text-warn-ink" : "border-unk text-ink-2"}`}>
       {lines.map((l, i) => <p key={i} className="flex gap-1.5 font-medium">{i === 0 && <Icon size={13} className="mt-px shrink-0" aria-hidden />}<span className={i === 0 ? "" : "pl-[19px]"}>{l}</span></p>)}
       {actions.length > 0 && (
         <div className="mt-1.5 flex flex-wrap gap-1.5 pl-[19px]">
