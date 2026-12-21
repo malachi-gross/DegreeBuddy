@@ -47,6 +47,9 @@ html, body { background: var(--color-page); color: var(--color-ink); }
 body { font-family: var(--font-sans); font-size: 15px; }
 h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.005em; }
 :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; border-radius: 6px; }
+/* A bare input that sits inside a bordered box (search fields): the box shows the focus ring once, not the input inside it. */
+input[class*="bg-transparent"]:focus-visible { outline: none; }
+:has(> input[class*="bg-transparent"]:focus-visible) { outline: 3px solid var(--color-ink); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* Dark theme: layout.tsx sets data-theme="light|dark" before first paint (stored choice, else the system setting). Screen only, so printing stays on white. */
@@ -87,3 +90,8 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.005em; }
   a { color: inherit; text-decoration: none; }
   select { appearance: none; border: 0; background: transparent; }
 }
+
+/* Landing hero: shows the school being previewed without changing the site's chosen school (page.tsx sets --h-* on the hero). */
+.hero-theme { --color-accent: var(--h-accent); --color-accent-ink: var(--h-ink); --color-deep: var(--h-deep); --color-tint: var(--h-tint); }
+[data-theme="dark"] .hero-theme { --color-tint: color-mix(in srgb, var(--h-accent) 20%, #181c26); --color-canvas: color-mix(in srgb, var(--h-accent) 9%, #11151d); }
+@keyframes marquee { to { transform: translateX(-50%); } }
