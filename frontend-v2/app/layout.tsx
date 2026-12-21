@@ -6,7 +6,7 @@ import Shell from "@/components/Shell";
 
 const body = Public_Sans({ subsets: ["latin"], variable: "--font-body", weight: ["400", "500", "600", "700", "800"] });
 const slab = Zilla_Slab({ subsets: ["latin"], variable: "--font-slab", weight: ["500", "600", "700"] });
-export const metadata: Metadata = { title: "DegreeBuddy", description: "Plan your degree, check every requirement." };
+export const metadata: Metadata = { metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://degreebuddy.com"), title: "DegreeBuddy", description: "Plan your degree, check every requirement." };
 
 // Runs before first paint so a dark-mode student never sees a white flash.
 const THEME_SCRIPT = `try{var t=localStorage.getItem("degreebuddy.theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}`;

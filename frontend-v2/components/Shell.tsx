@@ -61,8 +61,8 @@ export default function Shell({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-            <Link href="/" aria-label="DegreeBuddy home" className="hidden rounded-lg bg-white px-3 py-2 shadow-sm lg:block"><Wordmark size={26} tint={theme.deep} /></Link>
-            <Link href="/" aria-label="DegreeBuddy home" className="rounded-lg lg:hidden"><BrandMark size={34} light tint={theme.deep} /></Link>
+            <Link href="/" aria-label="DegreeBuddy home" className="hidden rounded-lg bg-white px-3 py-2 shadow-sm lg:block"><Wordmark size={26} tint={theme.accent} /></Link>
+            <Link href="/" aria-label="DegreeBuddy home" className="rounded-lg lg:hidden"><BrandMark size={34} light tint={theme.accent} /></Link>
             {canSwitch && school && (
               <Select tone="band" label="Change school" iconOnlyOnPhone className="max-w-[8.5rem]" value={school.slug} onChange={chooseSchool}
                 options={schools.map((s) => ({ value: s.slug, label: s.theme.short_name ?? s.name, hint: s.theme.short_name ? s.name : undefined }))} />
