@@ -192,3 +192,42 @@ def test_select_with_zero_minimum_is_trivially_met_and_does_not_crash():
     cat = cat_with(programs={"p": p})
     r = audit_program(cat, S(), "p")
     assert r.sections[0].result.status in (Status.SATISFIED, Status.UNKNOWN)
+
+
+# ------------------------------------------------ requisite explanations
+def _issue(cat, st, code):
+    return next(i for i in validate_plan(cat, st) if i.code == code and i.kind in ("requisite", "requisite_unknown"))
+
+
+def test_explain_missing_course_not_in_plan():
+    i = _issue(cat_with({"AAA 200": req(course("AAA 100"))}), S(("AAA 200", 1, "planned")), "AAA 200")
+    m = i.detail["missing"]
+    assert m == [{"need": "all", "options": [{"kind": "course", "code": "AAA 100", "title": "AAA 100", "min_grade": None, "timing": "before", "why": "not_in_plan"}]}]
+    assert i.message == "AAA 200: AAA 100 is not in your plan yet"
+
+
+def test_explain_same_term_and_later_term():
+    cat = cat_with({"AAA 200": req(course("AAA 100"))})
+    same = _issue(cat, S(("AAA 200", 1, "planned"), ("AAA 100", 1, "planned")), "AAA 200")
+    assert same.detail["missing"][0]["options"][0]["why"] == "same_term" and "same term" in same.message
+    late = _issue(cat, S(("AAA 200", 1, "planned"), ("AAA 100", 3, "planned")), "AAA 200")
+    o = late.detail["missing"][0]["options"][0]
+    assert o["why"] == "later" and o["at_term"] == 3 and "too late" in late.message
+
+
+def test_explain_grade_too_low_and_not_in_catalog():
+    cat = cat_with({"AAA 200": req({"type": "all_of", "children": [course("AAA 100", min_grade="C"), course("ZZZ 999")]})})
+    i = _issue(cat, S(("AAA 100", 0, "completed", "D"), ("AAA 200", 1, "planned")), "AAA 200")
+    why = {o["code"]: o["why"] for m in i.detail["missing"] for o in m["options"]}
+    assert why == {"AAA 100": "grade_low", "ZZZ 999": "not_in_catalog"}
+
+
+def test_explain_alternatives_and_uncheckable_conditions():
+    cond = {"type": "condition", "kind": "permission", "text": "Permission of instructor"}
+    cat = cat_with({"AAA 300": req({"type": "all_of", "children": [{"type": "any_of", "children": [course("AAA 100"), course("AAA 101")]}, cond]})})
+    i = _issue(cat, S(("AAA 300", 1, "planned")), "AAA 300")
+    m = i.detail["missing"]
+    assert m[0]["need"] == "one" and [o["code"] for o in m[0]["options"]] == ["AAA 100", "AAA 101"]
+    assert i.detail["unchecked"] == [{"kind": "condition", "ckind": "permission", "text": "Permission of instructor"}]
+    only = _issue(cat, S(("AAA 100", 0, "completed", "A"), ("AAA 300", 1, "planned")), "AAA 300")
+    assert only.kind == "requisite_unknown" and only.detail["missing"] == [] and "Permission of instructor" in only.message
