@@ -24,7 +24,7 @@ Longer background lives in `STATUS.md`.
 ## Product features
 - [ ] ICS (calendar) export of a plan. Share links (`/s/<token>`, read-only snapshots, 90-day expiry, revocable) and print / Save as PDF are done.
 - [ ] Share links: signed-out students cannot create one (needs an account); no cleanup job for expired shares yet
-- [ ] Production mailer for sign-in emails
+- [ ] Production mailer for sign-in emails. Decision: use Resend (later; needs an API key and a verified sending domain)
 - [ ] AI advisor chat (needs LLM key)
 - [ ] UNC Summer I/II split
 - [ ] Second school to prove the adapter abstraction
