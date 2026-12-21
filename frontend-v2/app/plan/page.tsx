@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Printer, Sparkles, X } from "lucide-react";
+import { Eraser, Printer, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSchool } from "../providers";
 import AutoPlan from "@/components/AutoPlan";
@@ -16,8 +16,9 @@ import { cohortOf, toStudent, usePlan, visibleSlots, type PlannedCourse } from "
 import type { Audit, GeneratedPlan, NodeResult, PlanOptions, PoolRequest, StudentIn } from "@/lib/types";
 import { Select, Checkbox } from "@/components/controls";
 
-const PALETTE = ["var(--color-prog-1)", "#ffe3cb", "#e8e2f6", "#fde7ef"];
-const GEN = "#d3f0e0", FREE = "#eef1f6";
+// Solid colors that mark which program a course counts toward: the school's own color first, then three fixed companions.
+const PALETTE = ["var(--color-accent)", "#d9822b", "#7a5fd0", "#c2456f"];
+const GEN = "var(--color-deep)", FREE = "#9aa3b2";
 
 function useDebounced<T>(v: T, ms = 350): T {
   const [d, setD] = useState(v);
@@ -90,9 +91,9 @@ export default function PlanPage() {
     });
     return (code: string): Tag => {
       const i = owner.get(code);
-      if (i === undefined) return { label: "Elective", bg: FREE };
+      if (i === undefined) return { label: "Elective", color: FREE };
       const slug = order[i];
-      return genEd.includes(slug) ? { label: "Gen Ed", bg: GEN } : { label: (names[slug] ?? slug).split(",")[0].replace(/ (Major|Minor)$/, "").slice(0, 24), bg: PALETTE[tracked.indexOf(slug) % PALETTE.length] };
+      return genEd.includes(slug) ? { label: "Gen Ed", color: GEN } : { label: (names[slug] ?? slug).split(",")[0].replace(/ (Major|Minor)$/, "").slice(0, 24), color: PALETTE[tracked.indexOf(slug) % PALETTE.length] };
     };
   }, [audit.data, order, genEd, names, tracked]);
 
@@ -132,8 +133,8 @@ export default function PlanPage() {
             <span className="px-2 text-sm font-bold tabular-nums text-ink-2">{total} / {degree} credits</span>
             {audits.length > 0 && <Button variant="soft" size="md" onClick={() => setDetail(audits[0].slug)} className="lg:hidden">View audit</Button>}
             <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
-            <Button variant="secondary" onClick={() => window.print()} title="Opens the print dialog; choose Save as PDF"><Printer size={14} aria-hidden />Print</Button>
-            <Button variant="ghost" onClick={() => { if (confirm("Clear your whole plan?")) reset(); }}>Clear</Button>
+            <Button variant="secondary" onClick={() => window.print()} title="Opens the print dialog; choose Save as PDF"><Printer size={14} aria-hidden /><span className="max-sm:sr-only">Print</span></Button>
+            <Button variant="ghost" onClick={() => { if (confirm("Clear your whole plan?")) reset(); }}><Eraser size={14} aria-hidden className="sm:hidden" /><span className="max-sm:sr-only">Clear</span></Button>
           </div>
         </div>
         {preview && (
@@ -164,7 +165,6 @@ export default function PlanPage() {
       <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
         <Summary audits={audits} names={names} tracked={tracked} loading={audit.isFetching} error={audit.error ? "Could not check requirements right now." : null}
           onOpen={setDetail} onFill={(p) => setPicker({ term: nextTerm, suggest: p })} />
-        <p className="px-2 text-xs text-ink-2">{cloud.signedIn ? "Your plan is saved to your account." : "Your plan is saved only in this browser."} Results are computed from the catalog and are not an official degree audit; confirm with your advisor.</p>
       </aside>
       {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
       {autoOpen && <AutoPlan edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}

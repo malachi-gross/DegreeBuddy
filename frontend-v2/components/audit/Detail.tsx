@@ -52,7 +52,7 @@ export default function Detail({ audits, names, kinds, initial, onClose, onFill 
   const t = tallyAudit(a);
   return (
     <div className="fixed inset-0 z-40 bg-ink/40 p-2 sm:p-5" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={`Full audit: ${names[a.slug] ?? a.slug}`} className="mx-auto flex h-full max-w-6xl flex-col rounded-xl bg-canvas shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label={`Full audit: ${names[a.slug] ?? a.slug}`} className="mx-auto flex h-full max-w-6xl flex-col rounded-xl bg-canvas border-2 border-ink shadow-pop">
         <div className="flex flex-wrap items-center gap-2 px-5 pt-4 sm:px-7">
           <div role="tablist" aria-label="Programs" className="flex min-w-0 flex-1 flex-wrap gap-1 rounded-md bg-white p-1.5">
             {audits.map((x) => <button key={x.slug} role="tab" aria-selected={x.slug === a.slug} onClick={() => setSlug(x.slug)}

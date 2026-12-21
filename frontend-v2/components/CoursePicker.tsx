@@ -27,7 +27,7 @@ export default function CoursePicker({ edition, term: initialTerm, slots, have, 
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-[8vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={suggest ? `Courses for ${suggest.title}` : "Add a course"} className="flex max-h-[80vh] w-full max-w-xl flex-col gap-3 rounded-xl bg-white p-5 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label={suggest ? `Courses for ${suggest.title}` : "Add a course"} className="flex max-h-[80vh] w-full max-w-xl flex-col gap-3 rounded-xl bg-white p-5 border-2 border-ink shadow-pop">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">{suggest ? "Courses that count here" : "Add a course"}</h2>

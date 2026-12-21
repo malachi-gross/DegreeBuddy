@@ -19,7 +19,7 @@ export default function PlanBar({ cloud }: { cloud: Cloud }) {
   const run = (f: () => Promise<unknown>) => f().then(() => setErr(null)).catch((e) => setErr(e instanceof Error ? e.message : "Something went wrong."));
 
   if (!cloud.signedIn) {
-    return <p className="mb-3 rounded-2xl bg-white px-4 py-2 text-sm text-ink-2 print:hidden">Your plan is saved only in this browser. <Link href="/signin" className="font-semibold text-ink underline">Sign in</Link> to keep it in your account and share it with a link.</p>;
+    return <p className="mb-4 rounded-r-md border-l-4 border-accent bg-tint px-3 py-2 text-sm text-ink-2 print:hidden">Your plan is saved only in this browser. <Link href="/signin" className="font-semibold text-ink underline">Sign in</Link> to keep it in your account and share it with a link.</p>;
   }
   const active = cloud.plans.find((p) => p.id === cloud.activeId);
 
@@ -67,7 +67,7 @@ function History({ id, onClose, onRestore }: { id: string; onClose: () => void; 
   const q = useQuery({ queryKey: ["versions", id], queryFn: () => api.planVersions(id), gcTime: 0 });
   return (
     <div role="dialog" aria-modal="true" aria-label="Plan history" className="fixed inset-0 z-30 grid place-items-center bg-ink/30 p-4" onClick={onClose}>
-      <div className="max-h-[80vh] w-full max-w-md overflow-auto rounded-xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[80vh] w-full max-w-md overflow-auto rounded-xl border-2 border-ink bg-white p-5 shadow-pop" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-xl font-bold">Plan history</h2>
         <p className="text-sm text-ink-2">The last 20 saves. Restoring keeps the current plan in history too.</p>
         <ul className="mt-3 space-y-2">

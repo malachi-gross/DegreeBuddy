@@ -10,22 +10,24 @@ export interface Option<T extends string | number> { value: T; label: string; hi
 const EMPTY = "__empty__";          // Radix treats "" as "nothing selected", so an empty-string option travels under this key
 const keyOf = (v: string | number) => (String(v) === "" ? EMPTY : String(v));
 
-export function Select<T extends string | number>({ value, onChange, options, label, prefix, tone = "field", className = "", disabled, iconOnlyOnPhone }: {
+export function Select<T extends string | number>({ value, onChange, options, label, prefix, tone = "field", className = "", disabled, iconOnlyOnPhone, icon }: {
   value: T; onChange: (v: T) => void; options: Option<T>[]; label: string; prefix?: ReactNode; tone?: "field" | "band"; className?: string; disabled?: boolean;
-  iconOnlyOnPhone?: boolean;      // below the sm breakpoint show a switch icon instead of the selected value (the value is already on screen elsewhere)
+  iconOnlyOnPhone?: boolean;
+  icon?: ReactNode;               // draw only this icon in the trigger (the value stays available to screen readers)      // below the sm breakpoint show a switch icon instead of the selected value (the value is already on screen elsewhere)
 }) {
   const byKey = new Map(options.map((o) => [keyOf(o.value), o.value]));
-  const trigger = tone === "band"
+  const trigger = icon ? "border-transparent bg-transparent text-ink hover:bg-ink/10" : tone === "band"
     ? "border-accent-ink/40 bg-transparent text-accent-ink hover:bg-accent-ink/10"
     : "border-ink bg-white text-ink hover:bg-tint";
   return (
     <RadixSelect.Root value={keyOf(value)} onValueChange={(k) => onChange(byKey.get(k) as T)} disabled={disabled}>
       <RadixSelect.Trigger aria-label={label}
         className={`inline-flex min-w-0 items-center gap-2 rounded-md border-2 px-3 py-1.5 text-sm font-bold transition-colors disabled:opacity-40 data-[placeholder]:text-ink-2 ${trigger} ${className}`}>
+        {icon && <span aria-hidden className="grid place-items-center">{icon}</span>}
         {iconOnlyOnPhone && <ArrowLeftRight size={16} aria-hidden className="sm:hidden" />}
         {prefix && <span className="shrink-0 text-xs font-bold uppercase tracking-wide opacity-70">{prefix}</span>}
-        <span className={`min-w-0 truncate ${iconOnlyOnPhone ? "max-sm:hidden" : ""}`}><RadixSelect.Value /></span>
-        <RadixSelect.Icon className={`shrink-0 ${iconOnlyOnPhone ? "max-sm:hidden" : ""}`}><ChevronDown size={15} aria-hidden /></RadixSelect.Icon>
+        <span className={`min-w-0 truncate ${icon ? "sr-only" : iconOnlyOnPhone ? "max-sm:hidden" : ""}`}><RadixSelect.Value /></span>
+        <RadixSelect.Icon className={`shrink-0 ${icon ? "hidden" : iconOnlyOnPhone ? "max-sm:hidden" : ""}`}><ChevronDown size={15} aria-hidden /></RadixSelect.Icon>
       </RadixSelect.Trigger>
       <RadixSelect.Portal>
         <RadixSelect.Content position="popper" sideOffset={6} align="start" collisionPadding={12}

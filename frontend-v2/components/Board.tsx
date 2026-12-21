@@ -1,13 +1,13 @@
 "use client";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
-import { GripVertical, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleCheck, Circle, Clock, GripVertical, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { Plan, PlannedCourse } from "@/lib/plan";
 import type { Issue, Slot } from "@/lib/types";
 import { Select } from "@/components/controls";
 
-export interface Tag { label: string; bg: string }
+export interface Tag { label: string; color: string }     // color: a solid CSS color that marks the program (or Gen Ed / elective) a course counts toward
 interface Props {
   plan: Plan;
   slots: Slot[];                                  // the terms to draw (already trimmed)
@@ -20,39 +20,54 @@ interface Props {
   onStatus: (code: string, s: PlannedCourse["status"]) => void;
 }
 
-function CourseCard({ c, tag, warnings, onRemove, onStatus, overlay, suggested }: { c: PlannedCourse; tag: Tag; warnings: Issue[]; onRemove?: () => void; onStatus?: (s: PlannedCourse["status"]) => void; overlay?: boolean; suggested?: boolean }) {
+const FREE_TAG: Tag = { label: "Elective", color: "#9aa3b2" };     // same label and color as courses that count toward no program
+const STATUS_ICON = { planned: <Circle size={15} />, in_progress: <Clock size={15} />, completed: <CircleCheck size={15} /> } as const;
+
+function CourseRow({ c, tag, warnings, onRemove, onStatus, overlay, suggested }: { c: PlannedCourse; tag: Tag; warnings: Issue[]; onRemove?: () => void; onStatus?: (s: PlannedCourse["status"]) => void; overlay?: boolean; suggested?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: c.code, disabled: overlay || suggested });
   const errs = warnings.filter((w) => w.severity === "error");
+  const name = c.placeholder ? "Free elective" : c.code;
   return (
-    <article ref={overlay ? undefined : setNodeRef} style={{ background: tag.bg, opacity: isDragging ? 0.35 : 1 }}
-      className={`group flex flex-col gap-1 rounded-xl px-3.5 py-3 shadow-card transition-shadow hover:shadow-pop ${errs.length ? "ring-2 ring-bad" : ""} ${overlay ? "shadow-xl" : ""} ${suggested ? "outline-dashed outline-2 -outline-offset-2 outline-ink/40" : ""}`}>
-      <div className="flex items-center justify-between gap-2">
-        {suggested ? <span className="shrink-0 whitespace-nowrap text-[15px] font-bold">{c.placeholder ? "Elective" : c.code}</span> : (
-          <button {...listeners} {...attributes} aria-label={`Move ${c.placeholder ? "free elective" : c.code}. Press space to pick up, arrow keys to move, space to drop.`}
-            className="flex shrink-0 cursor-grab touch-none items-center gap-0.5 whitespace-nowrap text-left text-[15px] font-bold active:cursor-grabbing"><GripVertical size={14} className="-ml-1 opacity-40 group-hover:opacity-80" aria-hidden />{c.placeholder ? "Elective" : c.code}</button>
+    <article ref={overlay ? undefined : setNodeRef} style={{ opacity: isDragging ? 0.35 : 1, borderLeftColor: tag.color }} title={tag.label}
+      className={`group relative border-l-[5px] px-3 py-2 ${overlay ? "rounded-md border-2 border-ink bg-white shadow-pop" : "border-t border-t-ink/15 first:border-t-0"} ${errs.length ? "bg-[#fdf2f0]" : "bg-white"} ${suggested ? "outline-dashed outline-2 -outline-offset-2 outline-ink/40" : ""}`}>
+      <div className="flex items-center gap-1.5">
+        {suggested ? <span className="whitespace-nowrap text-[14px] font-extrabold">{name}</span> : (
+          <button {...listeners} {...attributes} aria-label={`Move ${name}. Press space to pick up, arrow keys to move, space to drop.`}
+            className="flex min-w-0 cursor-grab touch-none items-center gap-0.5 whitespace-nowrap text-left text-[14px] font-extrabold active:cursor-grabbing"><GripVertical size={13} className="-ml-1.5 shrink-0 opacity-30 group-hover:opacity-80" aria-hidden />{name}</button>
         )}
-        <span className="ml-auto" />
+        <span className="ml-auto whitespace-nowrap text-xs font-bold tabular-nums text-ink-2">{c.credits} cr{c.term < 0 ? " · earned" : ""}</span>
+        {c.term >= 0 && onStatus && !suggested && !c.placeholder && (
+          <Select label={`Status of ${c.code}`} value={c.status} onChange={onStatus} icon={STATUS_ICON[c.status]} className={`!p-1 ${c.status === "planned" ? "text-ink-2" : c.status === "completed" ? "!text-ok" : "!text-part"}`}
+            options={[{ value: "planned", label: "Planned" }, { value: "in_progress", label: "In progress" }, { value: "completed", label: "Done" }]} />
+        )}
         {onRemove && !suggested && (
-          <button onClick={onRemove} aria-label={`Remove ${c.code}`} className="print:hidden rounded-md p-0.5 opacity-60 hover:bg-white/70 hover:opacity-100 focus-visible:opacity-100">
-            <X size={15} />
+          <button onClick={onRemove} aria-label={`Remove ${name}`} className="print:hidden -mr-1 rounded p-0.5 opacity-0 hover:bg-ink/10 focus-visible:opacity-100 group-hover:opacity-60 group-hover:hover:opacity-100 [@media(hover:none)]:opacity-60">
+            <X size={14} />
           </button>
         )}
       </div>
-      <span className="w-fit max-w-full truncate rounded-md bg-white/70 px-2.5 py-0.5 text-[11px] font-semibold" title={tag.label}>{tag.label}</span>
-      {c.placeholder ? <span className="text-sm leading-snug">{c.title}</span> : <Link href={`/catalog/${encodeURIComponent(c.code)}`} className="text-sm leading-snug hover:underline">{c.title}</Link>}
-      <div className="flex items-center justify-between text-xs text-ink-3">
-        <span>{c.credits} credits{c.term < 0 ? " · earned" : ""}</span>
-        {c.term >= 0 && onStatus && !suggested && !c.placeholder && (
-          <Select label={`Status of ${c.code}`} value={c.status} onChange={onStatus} className="!border-ink/30 !px-2 !py-0.5 !text-xs"
-            options={[{ value: "planned", label: "Planned" }, { value: "in_progress", label: "In progress" }, { value: "completed", label: "Done" }]} />
-        )}
-      </div>
+      {c.placeholder ? null : <Link href={`/catalog/${encodeURIComponent(c.code)}`} className="block text-[13px] leading-snug text-ink-2 hover:text-ink hover:underline">{c.title}</Link>}
       {warnings.map((w, i) => (
-        <div key={i} role={w.severity === "error" ? "alert" : "note"} className="mt-1 rounded-xl bg-white px-2.5 py-1.5 text-xs font-medium leading-snug text-warn-ink">
+        <div key={i} role={w.severity === "error" ? "alert" : "note"} className="mt-1.5 rounded border-l-4 border-bad bg-white px-2 py-1 text-xs font-medium leading-snug text-warn-ink">
           {w.severity === "error" ? requisiteHint(w) : w.message}
         </div>
       ))}
     </article>
+  );
+}
+
+/** Free-elective placeholders in one term, folded into a single line; open it to move or remove them one by one. */
+function FreeGroup({ items, render }: { items: PlannedCourse[]; render: (c: PlannedCourse) => React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const cr = items.reduce((x, c) => x + c.credits, 0);
+  return (
+    <div className="border-t border-t-ink/15 first:border-t-0">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-1.5 border-l-[5px] px-3 py-2 text-left text-[13px] font-bold text-ink-2 hover:bg-tint" style={{ borderLeftColor: FREE_TAG.color }}>
+        {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+        <span>Free electives{items.length > 1 ? ` · ${items.length} slots` : ""}</span><span className="ml-auto tabular-nums">{cr} cr</span>
+      </button>
+      {open && <div className="border-t border-t-ink/15">{items.map(render)}</div>}
+    </div>
   );
 }
 
@@ -75,25 +90,39 @@ function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, l
   const { setNodeRef, isOver } = useDroppable({ id: `t:${term}`, disabled: locked });
   const heavy = term >= 0 && cap !== undefined && credits > cap;
   const pct = cap ? Math.min(100, Math.round((credits / cap) * 100)) : 0;
+  if (wide && empty) {      // nothing here yet: a slim line instead of a full card
+    return (
+      <section ref={setNodeRef} aria-label={label} className={`flex items-center justify-between gap-3 rounded-lg border-2 border-dashed border-ink/40 px-3 py-2 md:col-span-2 xl:col-span-4 ${isOver ? "shadow-[0_0_0_4px_var(--color-accent)]" : ""}`}>
+        <h2 className="min-w-0 font-display text-base font-bold leading-snug text-ink-2">{label}</h2>
+        {!locked && <button onClick={onAdd} aria-label={`Add course to ${label}`} className="print:hidden flex shrink-0 items-center gap-1 rounded px-2 py-1 text-[13px] font-bold text-ink-2 hover:bg-tint hover:text-ink"><Plus size={14} aria-hidden />Add</button>}
+      </section>
+    );
+  }
   return (
-    <section ref={setNodeRef} aria-label={label} className={`flex min-w-0 flex-col gap-2 rounded-xl p-3 transition-all ${isOver ? "bg-white shadow-[0_0_0_2px_var(--color-accent)]" : extra ? "bg-[#fff6ea]/80" : "bg-white/65"} ${wide ? "md:col-span-2 xl:col-span-4" : ""}`}>
-      <div className="flex items-center justify-between gap-2 px-1.5 pt-1">
-        <h2 className="min-w-0 text-base font-semibold leading-snug">{label}</h2>
-        <div className="flex shrink-0 items-center gap-2">
-          <span className={`text-[13px] ${heavy ? "font-semibold text-warn-ink" : "text-ink-2"}`}>{credits}{cap ? ` / ${cap}` : ""} cr{heavy ? " · heavy" : ""}</span>
-          {empty && !locked && (
-            <button onClick={onAdd} aria-label={`Add course to ${label}`} className="print:hidden grid h-8 w-8 place-items-center rounded-md bg-ink/5 text-ink-3 hover:bg-ink/10"><Plus size={16} aria-hidden /></button>
-          )}
+    <section ref={setNodeRef} aria-label={label} className={`flex min-w-0 flex-col overflow-hidden rounded-lg border-2 border-ink bg-white transition-shadow ${isOver ? "shadow-[0_0_0_4px_var(--color-accent)]" : ""} ${extra ? "border-dashed" : ""} ${wide ? "md:col-span-2 xl:col-span-4" : ""}`}>
+      <header className={`px-3 pb-2 pt-2 text-white ${extra ? "bg-ink-2" : "bg-deep"}`}>
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="min-w-0 font-display text-lg font-bold leading-snug">{label}</h2>
+          <span className={`shrink-0 text-xs font-bold uppercase tracking-wide tabular-nums ${heavy ? "text-[#ffc9bd]" : "opacity-85"}`}>{credits}{cap ? ` / ${cap}` : ""} cr{heavy ? " · heavy" : ""}</span>
         </div>
-      </div>
-      {cap !== undefined && !empty && <div aria-hidden className="mx-1.5 h-1.5 rounded-md bg-ink/[0.07]"><div className={`h-1.5 rounded-md ${heavy ? "bg-bad" : "bg-accent"}`} style={{ width: `${pct}%` }} /></div>}
-      {!empty && <div className={wide ? "grid gap-2 sm:grid-cols-2 lg:grid-cols-4" : "flex flex-col gap-2"}>{children}</div>}
-      {!locked && !empty && (
-        <button onClick={onAdd} className="print:hidden rounded-xl bg-ink/5 py-2.5 text-sm font-semibold text-ink-3 hover:bg-ink/10">
-          <Plus size={15} className="mr-1 inline" aria-hidden />Add course
+        {cap !== undefined && <div aria-hidden className="mt-1.5 h-1.5 rounded-sm bg-white/25"><div className={`h-full rounded-sm ${heavy ? "bg-[#ff8a75]" : "bg-accent"}`} style={{ width: `${pct}%` }} /></div>}
+      </header>
+      {!empty && <div className={wide ? "grid sm:grid-cols-2 lg:grid-cols-4" : ""}>{children}</div>}
+      {!locked && (
+        <button onClick={onAdd} aria-label={`Add course to ${label}`} className="print:hidden flex items-center gap-1.5 border-t border-t-ink/15 bg-canvas px-3 py-2 text-left text-[13px] font-bold text-ink-2 hover:bg-tint hover:text-ink">
+          <Plus size={14} aria-hidden />Add course
         </button>
       )}
     </section>
+  );
+}
+
+function Legend({ tags }: { tags: Tag[] }) {
+  if (!tags.length) return null;
+  return (
+    <ul aria-label="What the colors mean" className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold text-ink-2 print:hidden">
+      {tags.map((t) => <li key={t.label} className="flex items-center gap-1.5"><span aria-hidden className="inline-block h-3.5 w-1.5 rounded-sm" style={{ background: t.color }} />{t.label}</li>)}
+    </ul>
   );
 }
 
@@ -114,24 +143,32 @@ export default function Board({ plan, slots, suggested, tagFor, issues, onMove, 
     if (plan.courses.find((c) => c.code === code)?.term !== term) { onMove(code, term); setLive(`${code} moved to ${term < 0 ? "before college" : slots.find((x) => x.ordinal === term)?.label ?? "another term"}`); }
   }
   const dragged = plan.courses.find((c) => c.code === active);
-  const render = (t: number) => by(t).map((c) => <CourseCard key={c.code} c={c} tag={c.placeholder ? { label: "Free", bg: "#eef1f6" } : tagFor(c.code)} warnings={issuesFor(c)} suggested={suggested?.has(c.code)}
-    onRemove={() => onRemove(c.code)} onStatus={(st) => onStatus(c.code, st)} />);
+  const row = (c: PlannedCourse) => <CourseRow key={c.code} c={c} tag={c.placeholder ? FREE_TAG : tagFor(c.code)} warnings={issuesFor(c)} suggested={suggested?.has(c.code)}
+    onRemove={() => onRemove(c.code)} onStatus={(st) => onStatus(c.code, st)} />;
+  // real courses first, then the free-elective slots folded into one line
+  const render = (t: number) => {
+    const all = by(t), free = all.filter((c) => c.placeholder && !suggested?.has(c.code));
+    return <>{all.filter((c) => !free.includes(c)).map(row)}{free.length > 0 && <FreeGroup items={free} render={row} />}</>;
+  };
   const sum = (t: number) => by(t).reduce((x, c) => x + c.credits, 0);
   const shown = slots.filter((sl) => !sl.optional || plan.showSummers || by(sl.ordinal).length > 0);
+  const legend: Tag[] = [];
+  for (const c of plan.courses) { const t = c.placeholder ? FREE_TAG : tagFor(c.code); if (!legend.some((l) => l.label === t.label)) legend.push(t); }
 
   return (
     <DndContext sensors={sensors} onDragStart={(e: DragStartEvent) => setActive(String(e.active.id))} onDragEnd={end} onDragCancel={() => setActive(null)}>
       <div className="sr-only" aria-live="polite">{live}</div>
+      <Legend tags={legend} />
       <div className="grid items-start gap-3.5 md:grid-cols-2 xl:grid-cols-4">
         <TermColumn term={-1} wide empty={by(-1).length === 0} label="Credit before college (AP, placement, transfer)" credits={sum(-1)} locked={locked} onAdd={() => onAdd(-1)}>{render(-1)}</TermColumn>
         {shown.map((sl) => (
           <TermColumn key={sl.ordinal} empty={by(sl.ordinal).length === 0 && loadIssues(sl.ordinal).length === 0} term={sl.ordinal} label={sl.label} credits={sum(sl.ordinal)} cap={sl.credit_max} extra={sl.optional} locked={locked} onAdd={() => onAdd(sl.ordinal)}>
             {render(sl.ordinal)}
-            {loadIssues(sl.ordinal).map((i, k) => <p key={k} className="px-1.5 text-xs text-warn-ink">{i.message}</p>)}
+            {loadIssues(sl.ordinal).map((i, k) => <p key={k} className="border-t border-t-ink/15 px-3 py-1.5 text-xs text-warn-ink">{i.message}</p>)}
           </TermColumn>
         ))}
       </div>
-      <DragOverlay>{dragged ? <CourseCard c={dragged} tag={dragged.placeholder ? { label: "Free", bg: "#eef1f6" } : tagFor(dragged.code)} warnings={[]} overlay /> : null}</DragOverlay>
+      <DragOverlay>{dragged ? <CourseRow c={dragged} tag={dragged.placeholder ? FREE_TAG : tagFor(dragged.code)} warnings={[]} overlay /> : null}</DragOverlay>
     </DndContext>
   );
 }

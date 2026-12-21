@@ -23,7 +23,7 @@ export default function ShareDialog({ planId, onClose }: { planId: string; onClo
   return (
     <div role="dialog" aria-modal="true" aria-label="Share your plan" className="fixed inset-0 z-30 grid place-items-center bg-ink/30 p-4 print:hidden" onClick={onClose}
       onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
-      <div className="max-h-[85vh] w-full max-w-md overflow-auto rounded-xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[85vh] w-full max-w-md overflow-auto rounded-xl border-2 border-ink bg-white p-5 shadow-pop" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-xl font-bold">Share your plan</h2>
           <button onClick={onClose} aria-label="Close" autoFocus className="rounded-md p-1 hover:bg-canvas"><X size={18} /></button>

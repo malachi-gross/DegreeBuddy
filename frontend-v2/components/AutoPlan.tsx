@@ -34,7 +34,7 @@ export default function AutoPlan({ edition, plan, programs, names, onPreview, on
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 pt-[6vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="Auto-plan" className="w-full max-w-xl space-y-4 rounded-xl bg-white p-5 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label="Auto-plan" className="w-full max-w-xl space-y-4 rounded-xl bg-white p-5 border-2 border-ink shadow-pop">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-xl font-semibold"><Sparkles size={18} aria-hidden />Auto-plan</h2>
