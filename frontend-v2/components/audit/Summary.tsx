@@ -15,7 +15,7 @@ export default function Summary({ audits, names, tracked, loading, error, onOpen
   return (
     <Card>
       <h2 className="mb-3.5 text-lg font-semibold">Degree progress</h2>
-      {tracked.length === 0 && <p className="mb-3 rounded-lg border-2 border-part bg-[#fff1e4] px-3.5 py-3 text-sm">Pick a major or minor on the <Link className="font-semibold underline" href="/programs">Programs</Link> page to see what is left.</p>}
+      {tracked.length === 0 && <p className="mb-3 rounded-lg border-2 border-part bg-warn-bg px-3.5 py-3 text-sm">Pick a major or minor on the <Link className="font-semibold underline" href="/programs">Programs</Link> page to see what is left.</p>}
       {error && <p role="alert" className="mb-3 text-sm text-warn-ink">{error}</p>}
       {loading && audits.length === 0 && <p className="text-sm text-ink-2">Checking your plan…</p>}
       <div className="space-y-5">
@@ -39,7 +39,7 @@ export default function Summary({ audits, names, tracked, loading, error, onOpen
                   ))}
                 </ol>
               )}
-              <button onClick={() => onOpen(a.slug)} className="mt-3 inline-flex items-center gap-1 rounded-lg border-2 border-ink bg-white px-3.5 py-1.5 text-sm font-bold hover:bg-tint">
+              <button onClick={() => onOpen(a.slug)} className="mt-3 inline-flex items-center gap-1 rounded-lg border-2 border-ink bg-surface px-3.5 py-1.5 text-sm font-bold hover:bg-tint">
                 Full audit <ArrowRight size={14} aria-hidden />
               </button>
             </div>

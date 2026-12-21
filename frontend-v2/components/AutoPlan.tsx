@@ -34,7 +34,7 @@ export default function AutoPlan({ edition, plan, programs, names, onPreview, on
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 pt-[6vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="Auto-plan" className="w-full max-w-xl space-y-4 rounded-xl bg-white p-5 border-2 border-ink shadow-pop">
+      <div role="dialog" aria-modal="true" aria-label="Auto-plan" className="w-full max-w-xl space-y-4 rounded-xl bg-surface p-5 border-2 border-ink shadow-pop">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-xl font-semibold"><Sparkles size={18} aria-hidden />Auto-plan</h2>
@@ -58,14 +58,14 @@ export default function AutoPlan({ edition, plan, programs, names, onPreview, on
               { v: "light", label: "Lighter", hint: "No more than 15 credits in a regular term." },
               { v: "fast", label: "Fastest", hint: "Fewest terms, heavier loads up front." }]} />
             <Checkbox checked={opt.lock_planned} onChange={(v) => setOpt({ ...opt, lock_planned: v })}>Keep the courses I have already placed in future terms</Checkbox>
-            {run.error && <p role="alert" className="rounded-2xl bg-[#fbe0db] px-3.5 py-2.5 text-sm text-warn-ink">{(run.error as Error).message}</p>}
-            <button onClick={() => run.mutate()} disabled={run.isPending} className="w-full rounded-md bg-ink py-3 font-semibold text-white disabled:opacity-60">{run.isPending ? "Planning… this can take up to 20 seconds" : "Generate plan"}</button>
+            {run.error && <p role="alert" className="rounded-2xl bg-bad-bg px-3.5 py-2.5 text-sm text-warn-ink">{(run.error as Error).message}</p>}
+            <button onClick={() => run.mutate()} disabled={run.isPending} className="w-full rounded-md bg-ink py-3 font-semibold text-on-ink disabled:opacity-60">{run.isPending ? "Planning… this can take up to 20 seconds" : "Generate plan"}</button>
           </>
         )}
 
         {r && (
           <div className="space-y-3">
-            <p role={usable ? "status" : "alert"} className={`rounded-2xl px-3.5 py-3 text-sm ${usable ? "bg-gen" : "bg-[#fbe0db] text-warn-ink"}`}>
+            <p role={usable ? "status" : "alert"} className={`rounded-2xl px-3.5 py-3 text-sm ${usable ? "bg-gen" : "bg-bad-bg text-warn-ink"}`}>
               <strong>{usable ? "Plan ready." : r.status === "infeasible" ? "No plan fits." : "Plan not trusted."}</strong> {r.message}
             </p>
             {usable && <p className="text-sm">{r.items.filter((i) => i.kind === "course").length} courses and {r.items.filter((i) => i.kind === "free_elective").length} free-elective slots over {r.terms_used} regular terms.</p>}
@@ -76,7 +76,7 @@ export default function AutoPlan({ edition, plan, programs, names, onPreview, on
             )}
             <p className="text-xs text-ink-2">The catalog does not say which terms a course is offered, so check the schedule of classes before you register.</p>
             <div className="flex gap-2">
-              {usable && <button onClick={() => onPreview(r, opt)} className="flex-1 rounded-md bg-ink py-3 font-semibold text-white">Preview on the board</button>}
+              {usable && <button onClick={() => onPreview(r, opt)} className="flex-1 rounded-md bg-ink py-3 font-semibold text-on-ink">Preview on the board</button>}
               <button onClick={() => run.reset()} className="flex-1 rounded-md bg-canvas py-3 font-semibold">Change options</button>
             </div>
           </div>

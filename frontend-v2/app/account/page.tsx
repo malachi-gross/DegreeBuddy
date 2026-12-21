@@ -16,7 +16,7 @@ export default function Account() {
   const gone = () => { qc.setQueryData(["me"], null); qc.removeQueries({ queryKey: ["plans"] }); router.push("/plan"); };
 
   if (me.isLoading) return null;
-  if (!me.data) return <main className="mx-auto max-w-lg pt-8"><Card><p>You are not signed in.</p><Link href="/signin" className="mt-3 inline-block rounded-md bg-ink px-5 py-2.5 font-semibold text-white">Sign in</Link></Card></main>;
+  if (!me.data) return <main className="mx-auto max-w-lg pt-8"><Card><p>You are not signed in.</p><Link href="/signin" className="mt-3 inline-block rounded-md bg-ink px-5 py-2.5 font-semibold text-on-ink">Sign in</Link></Card></main>;
 
   return (
     <main className="mx-auto max-w-lg space-y-4 pt-8">

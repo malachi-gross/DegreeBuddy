@@ -59,11 +59,11 @@ export default function ImportDialog({ edition, slots, have, onImport, onClose }
   };
   return (
     <div role="dialog" aria-modal="true" aria-label="Import courses" className="fixed inset-0 z-30 grid place-items-center bg-ink/40 p-4 print:hidden" onClick={onClose} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <div className="max-h-[90vh] w-full max-w-xl overflow-auto rounded-xl border-2 border-ink bg-white shadow-pop" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[90vh] w-full max-w-xl overflow-auto rounded-xl border-2 border-ink bg-surface shadow-pop" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start gap-3 border-b-2 border-ink bg-tint px-5 py-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg border-2 border-ink bg-white"><ClipboardPaste size={18} aria-hidden /></span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg border-2 border-ink bg-surface"><ClipboardPaste size={18} aria-hidden /></span>
           <div className="flex-1"><h2 className="text-xl font-bold leading-tight">Import courses</h2><p className="mt-0.5 text-sm text-ink-2">Paste your transcript, a schedule or a list of course codes. We find the codes and match them to the catalog.</p></div>
-          <button onClick={onClose} aria-label="Close" className="rounded-md border-2 border-transparent p-1.5 hover:border-ink hover:bg-white"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Close" className="rounded-md border-2 border-transparent p-1.5 hover:border-ink hover:bg-surface"><X size={18} /></button>
         </div>
         <div className="space-y-4 p-5">
           <label className="block"><span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-ink-2">Paste here</span>
@@ -82,7 +82,7 @@ export default function ImportDialog({ edition, slots, have, onImport, onClose }
                 {state.found.length > 0 && <ul className="mt-2 grid gap-x-4 gap-y-0.5 text-sm sm:grid-cols-2">{state.found.map((f) => <li key={f.code}><b>{f.code}</b> <span className="text-ink-2">{f.title}</span></li>)}</ul>}
               </div>
               {state.dupes.length > 0 && <p className="text-sm text-ink-2">Already in your plan: {state.dupes.join(", ")}.</p>}
-              {state.missing.length > 0 && <p className="flex items-start gap-2 rounded-lg border-2 border-part bg-[#fff1e4] px-4 py-2.5 text-sm"><TriangleAlert size={16} aria-hidden className="mt-0.5 shrink-0" /><span>Not in this catalog, so skipped: {state.missing.join(", ")}.</span></p>}
+              {state.missing.length > 0 && <p className="flex items-start gap-2 rounded-lg border-2 border-part bg-warn-bg px-4 py-2.5 text-sm"><TriangleAlert size={16} aria-hidden className="mt-0.5 shrink-0" /><span>Not in this catalog, so skipped: {state.missing.join(", ")}.</span></p>}
               <Button variant="primary" size="lg" onClick={add} disabled={!state.found.length}>Add {state.found.length} to my plan</Button>
             </div>
           )}

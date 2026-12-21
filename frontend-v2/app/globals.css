@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
 /* C1 soft-pastel tokens. Accent is overridden per school at runtime (--accent). */
 @theme {
   --font-sans: var(--font-body), system-ui, sans-serif;
@@ -10,7 +12,14 @@
   --color-ink: #16181d;
   --color-ink-2: #4a505c;
   --color-ink-3: #3a4150;
-  --color-card: #ffffff;
+  --color-card: var(--color-surface);
+  --color-surface: #ffffff;
+  --color-page: #ffffff;
+  --color-on-ink: #ffffff;
+  --color-link: var(--color-deep);
+  --color-warn-bg: #fff1e4;
+  --color-bad-bg: #fbe0db;
+  --color-bad-tint: #fdf2f0;
   --color-accent: var(--accent, #4b9cd3);
   --color-accent-ink: var(--accent-ink, #0b2b40);
   --color-deep: var(--deep, #13294b);
@@ -33,11 +42,41 @@
   --shadow-pop: 0 0 0 2px var(--color-ink), 5px 5px 0 var(--color-accent);
 }
 
-html, body { background: #fff; color: var(--color-ink); }
+html { color-scheme: light; }
+html, body { background: var(--color-page); color: var(--color-ink); }
 body { font-family: var(--font-sans); font-size: 15px; }
 h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.005em; }
 :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Dark theme: layout.tsx sets data-theme="light|dark" before first paint (stored choice, else the system setting). Screen only, so printing stays on white. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-page: #0e1117;
+    --color-surface: #181c26;
+    --color-ink: #e9ecf2;
+    --color-ink-2: #a9b2c2;
+    --color-ink-3: #c3cad6;
+    --color-on-ink: #0e1117;
+    --color-tint: color-mix(in srgb, var(--accent, #4b9cd3) 20%, #181c26);
+    --color-canvas: color-mix(in srgb, var(--accent, #4b9cd3) 9%, #11151d);
+    --color-link: color-mix(in srgb, var(--accent, #4b9cd3) 75%, white);
+    --color-prog-1: color-mix(in srgb, var(--accent, #4b9cd3) 32%, #181c26);
+    --color-prog-2: #4a3626;
+    --color-prog-3: #342f58;
+    --color-gen: #1f4636;
+    --color-free: #262c3a;
+    --color-warn-ink: #ffb4a6;
+    --color-warn-bg: #4a2f1c;
+    --color-bad-bg: #4d2621;
+    --color-bad-tint: #2c1b1c;
+    --color-ok: #58c08c;
+    --color-part: #f0a053;
+    --color-bad: #ee7b68;
+    --color-unk: #a592ee;
+  }
+}
 
 /* Print / "Save as PDF": plain white page, no controls, cards and columns never split across pages. */
 @media print {

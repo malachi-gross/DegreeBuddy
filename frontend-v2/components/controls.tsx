@@ -18,7 +18,7 @@ export function Select<T extends string | number>({ value, onChange, options, la
   const byKey = new Map(options.map((o) => [keyOf(o.value), o.value]));
   const trigger = icon ? "border-transparent bg-transparent text-ink hover:bg-ink/10" : tone === "band"
     ? "border-accent-ink/40 bg-transparent text-accent-ink hover:bg-accent-ink/10"
-    : "border-ink bg-white text-ink hover:bg-tint";
+    : "border-ink bg-surface text-ink hover:bg-tint";
   return (
     <RadixSelect.Root value={keyOf(value)} onValueChange={(k) => onChange(byKey.get(k) as T)} disabled={disabled}>
       <RadixSelect.Trigger aria-label={label}
@@ -31,7 +31,7 @@ export function Select<T extends string | number>({ value, onChange, options, la
       </RadixSelect.Trigger>
       <RadixSelect.Portal>
         <RadixSelect.Content position="popper" sideOffset={6} align="start" collisionPadding={12}
-          className="z-[100] max-h-[min(22rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-md border-2 border-ink bg-white text-ink shadow-[5px_5px_0_var(--color-accent)]">
+          className="z-[100] max-h-[min(22rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-md border-2 border-ink bg-surface text-ink shadow-[5px_5px_0_var(--color-accent)]">
           <RadixSelect.Viewport className="p-1">
             {options.map((o) => (
               <RadixSelect.Item key={keyOf(o.value)} value={keyOf(o.value)}
@@ -52,7 +52,7 @@ export function Checkbox({ checked, onChange, children, className = "" }: { chec
   return (
     <label className={`inline-flex cursor-pointer items-center gap-2.5 text-sm font-semibold ${className}`}>
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
-      <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded border-2 border-ink bg-white text-white transition-colors peer-checked:bg-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink [&>svg]:opacity-0 peer-checked:[&>svg]:opacity-100">
+      <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded border-2 border-ink bg-surface text-on-ink transition-colors peer-checked:bg-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink [&>svg]:opacity-0 peer-checked:[&>svg]:opacity-100">
         <Check size={14} strokeWidth={3.5} />
       </span>
       {children}
@@ -65,7 +65,7 @@ export function RadioRow({ name, checked, onChange, children }: { name: string; 
   return (
     <label className={`flex cursor-pointer items-start gap-3 rounded-lg border-2 px-3.5 py-2.5 transition-colors ${checked ? "border-ink bg-tint" : "border-transparent bg-canvas hover:border-ink/40"}`}>
       <input type="radio" name={name} checked={checked} onChange={onChange} className="peer sr-only" />
-      <span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 border-ink bg-white [&>i]:scale-0 peer-checked:[&>i]:scale-100">
+      <span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 border-ink bg-surface [&>i]:scale-0 peer-checked:[&>i]:scale-100">
         <i className="block size-2.5 rounded-full bg-ink transition-transform" />
       </span>
       <span className="min-w-0">{children}</span>

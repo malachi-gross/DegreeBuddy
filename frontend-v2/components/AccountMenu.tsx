@@ -15,7 +15,7 @@ export default function AccountMenu() {
   return (
     <details className="relative">
       <summary className="block max-w-[9rem] cursor-pointer list-none truncate rounded-md border-2 border-accent-ink/40 px-3 py-1.5 text-sm font-bold hover:bg-accent-ink/10 sm:max-w-xs" aria-label="Account menu">{me.data.email}</summary>
-      <div className="absolute right-0 z-20 mt-2 w-56 rounded-md border-2 border-ink bg-white p-1 text-ink shadow-[5px_5px_0_var(--color-accent)]">
+      <div className="absolute right-0 z-20 mt-2 w-56 rounded-md border-2 border-ink bg-surface p-1 text-ink shadow-[5px_5px_0_var(--color-accent)]">
         <Link href="/account" className="block rounded px-3 py-2 text-sm font-semibold hover:bg-tint">Account</Link>
         <button onClick={out} className="block w-full rounded px-3 py-2 text-left text-sm font-semibold hover:bg-tint">Sign out</button>
       </div>

@@ -25,7 +25,7 @@ export default function AddToPlan({ code, title, credits }: { code: string; titl
   if (existing) {
     return (
       <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-        <span className="inline-flex items-center gap-1.5 rounded-md bg-white/80 px-3 py-1.5"><Check size={15} aria-hidden />In your plan · {labelOf(existing.term)}</span>
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-surface/80 px-3 py-1.5"><Check size={15} aria-hidden />In your plan · {labelOf(existing.term)}</span>
         <Link href="/plan" className="underline">View plan</Link>
         <button onClick={() => removeCourse(code)} className="underline">Remove</button>
       </div>
@@ -73,11 +73,11 @@ export function QuickAdd({ ctx, code, title, credits, suggest }: { ctx: QuickAdd
   return (
     <span className="relative inline-block" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
       <button disabled={!ready} aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}
-        className="inline-flex items-center gap-1 rounded-md border-2 border-ink bg-white px-2.5 py-0.5 text-xs font-bold hover:bg-tint disabled:opacity-40"><Plus size={13} aria-hidden />Add</button>
+        className="inline-flex items-center gap-1 rounded-md border-2 border-ink bg-surface px-2.5 py-0.5 text-xs font-bold hover:bg-tint disabled:opacity-40"><Plus size={13} aria-hidden />Add</button>
       {open && (
         <>
           <button aria-label="Close menu" tabIndex={-1} className="fixed inset-0 z-20 cursor-default" onClick={() => setOpen(false)} />
-          <ul role="menu" aria-label={`Add ${code} to`} className="absolute bottom-full right-0 z-30 mb-1 max-h-60 w-48 overflow-auto rounded-lg border-2 border-ink bg-white py-1 shadow-pop">
+          <ul role="menu" aria-label={`Add ${code} to`} className="absolute bottom-full right-0 z-30 mb-1 max-h-60 w-48 overflow-auto rounded-lg border-2 border-ink bg-surface py-1 shadow-pop">
             {slots.map((s) => (
               <li key={s.ordinal} role="none"><button role="menuitem" autoFocus={s.ordinal === (suggest ?? dflt)} onClick={() => add(s.ordinal)} className={`block w-full px-3 py-1.5 text-left text-sm hover:bg-tint ${s.ordinal === (suggest ?? dflt) ? "font-bold" : ""}`}>{s.label}</button></li>
             ))}

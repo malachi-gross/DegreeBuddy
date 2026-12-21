@@ -7,6 +7,7 @@ import { useSchool } from "@/app/providers";
 import { useMe } from "@/lib/auth";
 import AccountMenu from "./AccountMenu";
 import { BrandMark, Wordmark } from "./Brand";
+import ThemeToggle from "./ThemeToggle";
 import { Select } from "./controls";
 
 const NAV = [
@@ -37,7 +38,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         <header className="bg-[#14213d] text-white print:hidden">
           <div className="flex h-16 items-center gap-3 px-4 sm:h-[88px] sm:px-8">
             <Link href="/" aria-label="DegreeBuddy home"><Wordmark size={44} light className="[&>b]:text-[28px] sm:[&>b]:text-[34px]" /></Link>
-            <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3"><AccountMenu /></div>
+            <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3"><ThemeToggle /><AccountMenu /></div>
           </div>
           <div aria-hidden className="h-1.5 bg-gradient-to-r from-[#cc0000] via-white/80 to-[#4b9cd3]" />
         </header>
@@ -66,6 +67,7 @@ export default function Shell({ children }: { children: ReactNode }) {
               <Select tone="band" label="Change school" iconOnlyOnPhone className="max-w-[8.5rem]" value={school.slug} onChange={chooseSchool}
                 options={schools.map((s) => ({ value: s.slug, label: s.theme.short_name ?? s.name, hint: s.theme.short_name ? s.name : undefined }))} />
             )}
+            <ThemeToggle />
             <AccountMenu />
           </div>
         </div>
@@ -86,12 +88,12 @@ export default function Shell({ children }: { children: ReactNode }) {
           <button onClick={dismiss} aria-label="Dismiss notice" className="rounded p-0.5 hover:bg-ink/10"><X size={16} /></button>
         </div>
       )}
-      {error && <div role="alert" className="mx-4 mt-3 rounded-lg bg-white px-4 py-3 text-warn-ink shadow-card sm:mx-8">{error}</div>}
+      {error && <div role="alert" className="mx-4 mt-3 rounded-lg bg-surface px-4 py-3 text-warn-ink shadow-card sm:mx-8">{error}</div>}
       <div className="min-w-0 flex-1 px-4 pb-24 pt-6 sm:px-8 md:pb-10">{children}</div>
       <footer className="px-4 pb-24 text-xs text-ink-2 print:hidden sm:px-8 md:pb-8">
         DegreeBuddy is an independent planning tool and is not affiliated with or endorsed by {school?.name ?? "any school"}. Results are computed from the published catalog and are not an official degree audit; confirm with your advisor.
       </footer>
-      <nav aria-label="Main (mobile)" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t-2 border-ink bg-white p-1.5 print:hidden md:hidden">
+      <nav aria-label="Main (mobile)" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t-2 border-ink bg-surface p-1.5 print:hidden md:hidden">
         {NAV.map((n) => (
           <Link key={n.href} href={n.href} aria-current={isOn(n.href) ? "page" : undefined}
             className={`flex flex-1 flex-col items-center gap-0.5 rounded-md py-1.5 text-[11px] font-bold ${isOn(n.href) ? "bg-accent text-accent-ink" : "text-ink-2"}`}>

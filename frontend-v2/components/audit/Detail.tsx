@@ -13,7 +13,7 @@ function SectionCard({ s, onFill, defaultOpen }: { s: SectionResult; onFill: (p:
   const [open, setOpen] = useState(defaultOpen);
   const t = tally(s);
   return (
-    <section className="rounded-lg border-2 border-ink bg-white p-4">
+    <section className="rounded-lg border-2 border-ink bg-surface p-4">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
         <span><span className="text-base font-semibold">{s.name}</span>
           {s.credits_stated && <span className="ml-2 whitespace-nowrap text-xs text-ink-2">{s.credits_stated[1] && s.credits_stated[1] !== s.credits_stated[0] ? `${s.credits_stated[0]}–${s.credits_stated[1]}` : s.credits_stated[0]} credits</span>}</span>
@@ -28,7 +28,7 @@ function SectionCard({ s, onFill, defaultOpen }: { s: SectionResult; onFill: (p:
 function Tile({ s, onFill }: { s: SectionResult; onFill: (p: PoolRequest) => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <section className={`rounded-lg border-2 border-ink bg-white p-4 ${open ? "sm:col-span-2 lg:col-span-3" : ""}`}>
+    <section className={`rounded-lg border-2 border-ink bg-surface p-4 ${open ? "sm:col-span-2 lg:col-span-3" : ""}`}>
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="w-full text-left">
         <span className="flex items-start justify-between gap-2"><span className="font-semibold leading-snug">{s.name}</span><StatusChip status={s.status} /></span>
         <span className="mt-2.5 block"><SegBar t={tally(s)} label={`${s.name} progress`} /></span>
@@ -56,11 +56,11 @@ export default function Detail({ audits, names, kinds, initial, onClose, onFill 
     <div className="fixed inset-0 z-40 bg-ink/40 p-2 sm:p-5" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={`Full audit: ${names[a.slug] ?? a.slug}`} className="mx-auto flex h-full max-w-6xl flex-col rounded-xl bg-canvas border-2 border-ink shadow-pop">
         <div className="flex flex-wrap items-center gap-2 px-5 pt-4 sm:px-7">
-          <div role="tablist" aria-label="Programs" className="flex min-w-0 flex-1 flex-wrap gap-1 rounded-lg border-2 border-ink bg-white p-1.5">
+          <div role="tablist" aria-label="Programs" className="flex min-w-0 flex-1 flex-wrap gap-1 rounded-lg border-2 border-ink bg-surface p-1.5">
             {audits.map((x) => <button key={x.slug} role="tab" aria-selected={x.slug === a.slug} onClick={() => setSlug(x.slug)}
               className={`max-w-[16rem] truncate rounded-md px-3.5 py-1.5 text-sm font-semibold ${x.slug === a.slug ? "bg-accent text-accent-ink" : "text-ink-2 hover:bg-canvas"}`}>{names[x.slug] ?? x.slug}</button>)}
           </div>
-          <button onClick={onClose} aria-label="Close audit" className="rounded-lg border-2 border-ink bg-white p-2.5 hover:bg-tint"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Close audit" className="rounded-lg border-2 border-ink bg-surface p-2.5 hover:bg-tint"><X size={18} /></button>
         </div>
         <div className="flex-1 space-y-5 overflow-y-auto px-5 pb-6 pt-4 sm:px-7">
           <header>
@@ -70,10 +70,10 @@ export default function Detail({ audits, names, kinds, initial, onClose, onFill 
             {Object.entries(a.alternatives).map(([g, v]) => <p key={g} className="mt-1 text-sm text-ink-2">Best-fit option: <strong>{v.chosen}</strong>. Other options: {Object.entries(v.tracks).filter(([k]) => k !== v.chosen).map(([k, x]) => `${k} (${Math.round(x.percent)}%)`).join("; ") || "none"}</p>)}
           </header>
 
-          {unmet.length > 0 && <div role="alert" className="rounded-lg border-2 border-warn-ink bg-[#fbe0db] px-4 py-3 text-sm text-warn-ink"><strong>Program rules not met:</strong><ul className="list-disc pl-5">{unmet.map((c, i) => <li key={i}>{c.text}</li>)}</ul></div>}
+          {unmet.length > 0 && <div role="alert" className="rounded-lg border-2 border-warn-ink bg-bad-bg px-4 py-3 text-sm text-warn-ink"><strong>Program rules not met:</strong><ul className="list-disc pl-5">{unmet.map((c, i) => <li key={i}>{c.text}</li>)}</ul></div>}
 
           {steps.length > 0 && (
-            <section className="rounded-lg border-2 border-ink bg-white p-4">
+            <section className="rounded-lg border-2 border-ink bg-surface p-4">
               <h3 className="mb-2.5 text-lg font-bold">Next steps</h3>
               <ol className="space-y-1.5">{steps.slice(0, 8).map((s, i) => (
                 <li key={i} className="flex items-start gap-2 text-sm"><span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-ink" aria-hidden>{i + 1}</span>
@@ -90,7 +90,7 @@ export default function Detail({ audits, names, kinds, initial, onClose, onFill 
           {a.optional_sections.length > 0 && <p className="text-sm text-ink-2">Also in the catalog, not required: {a.optional_sections.map((s) => s.name).join("; ")}.</p>}
 
           {confirm.length > 0 && (
-            <details className="rounded-lg border-2 border-ink bg-white p-4">
+            <details className="rounded-lg border-2 border-ink bg-surface p-4">
               <summary className="cursor-pointer text-base font-semibold">Things to confirm with your advisor ({confirm.length})</summary>
               <p className="mt-1 text-xs text-ink-2">DegreeBuddy cannot check these automatically. It never counts them as done.</p>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{confirm.map((c, i) => <li key={i}>{c}</li>)}</ul>

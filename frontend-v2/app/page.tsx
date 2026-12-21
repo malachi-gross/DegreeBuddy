@@ -22,7 +22,7 @@ function SchoolCard({ s, hasPlan, onPick }: { s: School; hasPlan: boolean; onPic
   const majors = programs.data?.filter((p) => p.kind === "major" && p.has_rules).length;
   const dark = t.deep ?? "#16181D";
   return (
-    <button onClick={onPick} className="group flex flex-col overflow-hidden rounded-xl border-2 border-ink bg-white text-left shadow-pop transition-transform hover:-translate-y-0.5">
+    <button onClick={onPick} className="group flex flex-col overflow-hidden rounded-xl border-2 border-ink bg-surface text-left shadow-pop transition-transform hover:-translate-y-0.5">
       <span className="flex h-28 items-center px-6" style={{ background: t.accent, color: t.on_accent }}>
         {t.logo && t.logo_kind === "wordmark" ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -37,7 +37,7 @@ function SchoolCard({ s, hasPlan, onPick }: { s: School; hasPlan: boolean; onPic
       <span className="flex flex-1 flex-col gap-1 p-5">
         <b className="font-display text-2xl">{s.name}</b>
         <span className="text-sm text-ink-2">{majors != null ? `${majors} majors with full requirement audits` : "Loading programs…"}</span>
-        <span className="mt-3 inline-flex items-center gap-1.5 font-bold" style={{ color: dark }}>
+        <span className="mt-3 inline-flex items-center gap-1.5 font-bold text-[var(--lt)] dark:text-[var(--dk)]" style={{ "--lt": dark, "--dk": `color-mix(in srgb, ${t.accent} 55%, white)` } as React.CSSProperties}>
           {hasPlan ? "Open my plan" : `Plan at ${t.short_name ?? s.name}`}<ArrowRight size={16} aria-hidden className="transition-transform group-hover:translate-x-1" />
         </span>
       </span>
@@ -58,13 +58,13 @@ export default function Home() {
     <main className="mx-auto max-w-[1100px] pb-10">
       <section className="grid items-center gap-10 py-8 sm:py-14 lg:grid-cols-[1.15fr_1fr]">
         <div>
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-tint px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-deep">Your degree, mapped</p>
+          <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-tint px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-link">Your degree, mapped</p>
           <h1 className="text-4xl font-bold leading-[1.05] sm:text-6xl">Plan your whole degree, term by term.</h1>
           <p className="mt-5 max-w-[52ch] text-lg text-ink-2">DegreeBuddy reads your school’s catalog, checks every requirement for your major, and lays out a schedule that actually works. Free, no account needed to start.</p>
           <a href="#pick" className="mt-7 inline-flex items-center gap-2 rounded-lg bg-[#14213d] px-5 py-3 font-bold text-white shadow-pop transition-transform hover:-translate-y-0.5">Choose your school<ArrowRight size={16} aria-hidden /></a>
         </div>
-        <div aria-hidden className="rounded-xl border-2 border-ink bg-white p-5 shadow-pop">
-          <div className="flex items-center justify-between"><b className="font-display text-xl">Requirement check</b><span className="rounded bg-[#d3f0e0] px-2 py-0.5 text-xs font-bold">On track</span></div>
+        <div aria-hidden className="rounded-xl border-2 border-ink bg-surface p-5 shadow-pop">
+          <div className="flex items-center justify-between"><b className="font-display text-xl">Requirement check</b><span className="rounded bg-gen px-2 py-0.5 text-xs font-bold">On track</span></div>
           {[["Major core", 78, "var(--color-ok)"], ["General education", 55, "var(--color-part)"], ["Electives", 30, "var(--color-unk)"]].map(([l, v, c]) => (
             <div key={l as string} className="mt-4">
               <div className="mb-1 flex justify-between text-sm font-bold"><span>{l}</span><span className="text-ink-2">{v}%</span></div>

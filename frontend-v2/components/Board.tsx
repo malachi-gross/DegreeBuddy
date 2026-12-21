@@ -29,7 +29,7 @@ function CourseRow({ c, tag, warnings, onRemove, onStatus, overlay, suggested }:
   const name = c.placeholder ? "Free elective" : c.code;
   return (
     <article ref={overlay ? undefined : setNodeRef} style={{ opacity: isDragging ? 0.35 : 1, borderLeftColor: tag.color }} title={tag.label}
-      className={`group relative border-l-[5px] px-3 py-2 ${overlay ? "rounded-md border-2 border-ink bg-white shadow-pop" : "border-t border-t-ink/15 first:border-t-0"} ${errs.length ? "bg-[#fdf2f0]" : "bg-white"} ${suggested ? "outline-dashed outline-2 -outline-offset-2 outline-ink/40" : ""}`}>
+      className={`group relative border-l-[5px] px-3 py-2 ${overlay ? "rounded-md border-2 border-ink bg-surface shadow-pop" : "border-t border-t-ink/15 first:border-t-0"} ${errs.length ? "bg-bad-tint" : "bg-surface"} ${suggested ? "outline-dashed outline-2 -outline-offset-2 outline-ink/40" : ""}`}>
       <div className="flex items-center gap-1.5">
         {suggested ? <span className="whitespace-nowrap text-[14px] font-extrabold">{name}</span> : (
           <button {...listeners} {...attributes} aria-label={`Move ${name}. Press space to pick up, arrow keys to move, space to drop.`}
@@ -48,7 +48,7 @@ function CourseRow({ c, tag, warnings, onRemove, onStatus, overlay, suggested }:
       </div>
       {c.placeholder ? null : <Link href={`/catalog/${encodeURIComponent(c.code)}`} className="block text-[13px] leading-snug text-ink-2 hover:text-ink hover:underline">{c.title}</Link>}
       {warnings.map((w, i) => (
-        <div key={i} role={w.severity === "error" ? "alert" : "note"} className="mt-1.5 rounded border-l-4 border-bad bg-white px-2 py-1 text-xs font-medium leading-snug text-warn-ink">
+        <div key={i} role={w.severity === "error" ? "alert" : "note"} className="mt-1.5 rounded border-l-4 border-bad bg-surface px-2 py-1 text-xs font-medium leading-snug text-warn-ink">
           {w.severity === "error" ? requisiteHint(w) : w.message}
         </div>
       ))}
@@ -99,13 +99,13 @@ function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, l
     );
   }
   return (
-    <section ref={setNodeRef} aria-label={label} className={`flex min-w-0 flex-col overflow-hidden rounded-lg border-2 border-ink bg-white transition-shadow ${isOver ? "shadow-[0_0_0_4px_var(--color-accent)]" : ""} ${extra ? "border-dashed" : ""} ${wide ? "md:col-span-2 xl:col-span-4" : ""}`}>
-      <header className={`px-3 pb-2 pt-2 text-white ${extra ? "bg-ink-2" : "bg-deep"}`}>
+    <section ref={setNodeRef} aria-label={label} className={`flex min-w-0 flex-col overflow-hidden rounded-lg border-2 border-ink bg-surface transition-shadow ${isOver ? "shadow-[0_0_0_4px_var(--color-accent)]" : ""} ${extra ? "border-dashed" : ""} ${wide ? "md:col-span-2 xl:col-span-4" : ""}`}>
+      <header className={`px-3 pb-2 pt-2 text-white ${extra ? "bg-[#4a505c]" : "bg-deep"}`}>
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="min-w-0 font-display text-lg font-bold leading-snug">{label}</h2>
           <span className={`shrink-0 text-xs font-bold uppercase tracking-wide tabular-nums ${heavy ? "text-[#ffc9bd]" : "opacity-85"}`}>{credits}{cap ? ` / ${cap}` : ""} cr{heavy ? " · heavy" : ""}</span>
         </div>
-        {cap !== undefined && <div aria-hidden className="mt-1.5 h-1.5 rounded-sm bg-white/25"><div className={`h-full rounded-sm ${heavy ? "bg-[#ff8a75]" : "bg-accent"}`} style={{ width: `${pct}%` }} /></div>}
+        {cap !== undefined && <div aria-hidden className="mt-1.5 h-1.5 rounded-sm bg-surface/25"><div className={`h-full rounded-sm ${heavy ? "bg-[#ff8a75]" : "bg-accent"}`} style={{ width: `${pct}%` }} /></div>}
       </header>
       {!empty && <div className={wide ? "grid sm:grid-cols-2 lg:grid-cols-4" : ""}>{children}</div>}
       {!locked && (

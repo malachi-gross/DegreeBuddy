@@ -24,14 +24,14 @@ export default function ShareDialog({ planId, onClose }: { planId: string; onClo
   return (
     <div role="dialog" aria-modal="true" aria-label="Share your plan" className="fixed inset-0 z-30 grid place-items-center bg-ink/40 p-4 print:hidden" onClick={onClose}
       onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
-      <div className="max-h-[88vh] w-full max-w-lg overflow-auto rounded-xl border-2 border-ink bg-white shadow-pop" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[88vh] w-full max-w-lg overflow-auto rounded-xl border-2 border-ink bg-surface shadow-pop" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start gap-3 border-b-2 border-ink bg-tint px-5 py-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg border-2 border-ink bg-white"><Link2 size={18} aria-hidden /></span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg border-2 border-ink bg-surface"><Link2 size={18} aria-hidden /></span>
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold leading-tight">Share your plan</h2>
             <p className="mt-0.5 text-sm text-ink-2">A read-only link anyone can open. No account needed to view.</p>
           </div>
-          <button onClick={onClose} aria-label="Close" autoFocus className="rounded-md border-2 border-transparent p-1.5 hover:border-ink hover:bg-white"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Close" autoFocus className="rounded-md border-2 border-transparent p-1.5 hover:border-ink hover:bg-surface"><X size={18} /></button>
         </div>
         <div className="p-5">
           <ul className="space-y-1.5 text-sm text-ink-2">

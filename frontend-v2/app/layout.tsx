@@ -8,9 +8,13 @@ const body = Public_Sans({ subsets: ["latin"], variable: "--font-body", weight: 
 const slab = Zilla_Slab({ subsets: ["latin"], variable: "--font-slab", weight: ["500", "600", "700"] });
 export const metadata: Metadata = { title: "DegreeBuddy", description: "Plan your degree, check every requirement." };
 
+// Runs before first paint so a dark-mode student never sees a white flash.
+const THEME_SCRIPT = `try{var t=localStorage.getItem("degreebuddy.theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${body.variable} ${slab.variable}`}>
+    <html lang="en" className={`${body.variable} ${slab.variable}`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
       <body className="min-h-screen antialiased">
         <Providers><Shell>{children}</Shell></Providers>
       </body>

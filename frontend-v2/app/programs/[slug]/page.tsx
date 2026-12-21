@@ -64,7 +64,7 @@ export default function ProgramPage({ params }: { params: Promise<{ slug: string
         const idx = nonSummer.indexOf(t);
         const suggest = idx >= 0 && !/year/i.test(t.term) ? quick.slots.filter((s) => !s.optional)[idx]?.ordinal : undefined;
         return (
-          <section key={t.term} className="overflow-hidden rounded-xl border-2 border-ink bg-white">
+          <section key={t.term} className="overflow-hidden rounded-xl border-2 border-ink bg-surface">
             <h3 className="flex items-baseline justify-between gap-2 border-b-2 border-ink bg-deep px-3.5 py-2 font-display text-lg font-bold text-white">
               <span>{t.term.replace(/ Hours$/, "").replace(/\s*\d+(\.\d+)?$/, "")}</span>{total && <span className="font-sans text-xs font-bold uppercase tracking-wide opacity-90">{total} cr</span>}
             </h3>

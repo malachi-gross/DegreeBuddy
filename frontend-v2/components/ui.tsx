@@ -4,7 +4,7 @@ import type { Status } from "@/lib/types";
 export const STATUS_STYLE: Record<Status, { bar: string; chip: string; label: string }> = {
   satisfied: { bar: "bg-ok", chip: "bg-gen text-ink", label: "Done" },
   partial: { bar: "bg-part", chip: "bg-prog-2 text-ink", label: "In progress" },
-  unsatisfied: { bar: "bg-bad", chip: "bg-[#fbe0db] text-warn-ink", label: "Not yet" },
+  unsatisfied: { bar: "bg-bad", chip: "bg-bad-bg text-warn-ink", label: "Not yet" },
   unknown: { bar: "bg-unk", chip: "bg-prog-3 text-ink", label: "Needs a look" },
   not_applicable: { bar: "bg-free", chip: "bg-free text-ink-2", label: "N/A" },
 };
@@ -17,14 +17,14 @@ export function StatusChip({ status }: { status: Status }) {
 export function Bar({ pct, status, label }: { pct: number; status: Status; label: string }) {
   const p = Math.max(0, Math.min(100, Math.round(pct)));
   return (
-    <div role="progressbar" aria-label={label} aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} className="h-4 overflow-hidden rounded-sm border-2 border-ink bg-white">
+    <div role="progressbar" aria-label={label} aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} className="h-4 overflow-hidden rounded-sm border-2 border-ink bg-surface">
       <div className={`h-full ${STATUS_STYLE[status].bar}`} style={{ width: `${p}%` }} />
     </div>
   );
 }
 
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <section className={`rounded-xl bg-white p-5 shadow-card ${className}`}>{children}</section>;
+  return <section className={`rounded-xl bg-surface p-5 shadow-card ${className}`}>{children}</section>;
 }
 
 export function Skeleton({ className = "" }: { className?: string }) {
@@ -44,12 +44,12 @@ export function PlanSkeleton() {
 }
 
 const BTN = {
-  primary: "border-2 border-ink bg-ink text-white hover:bg-ink/90",
+  primary: "border-2 border-ink bg-ink text-on-ink hover:bg-ink/90",
   accent: "border-2 border-ink bg-accent text-accent-ink hover:brightness-95",
-  secondary: "border-2 border-ink bg-white text-ink hover:bg-tint",
+  secondary: "border-2 border-ink bg-surface text-ink hover:bg-tint",
   ghost: "border-2 border-transparent text-ink-3 hover:border-ink/25 hover:bg-ink/5",
   soft: "border-2 border-transparent bg-tint text-ink hover:border-ink",
-  danger: "border-2 border-warn-ink bg-white text-warn-ink hover:bg-warn-ink/5",
+  danger: "border-2 border-warn-ink bg-surface text-warn-ink hover:bg-warn-ink/5",
 } as const;
 const SIZE = { sm: "px-3 py-1 text-sm", md: "px-4 py-1.5 text-sm", lg: "px-5 py-2.5" } as const;
 

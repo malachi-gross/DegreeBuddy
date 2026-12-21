@@ -34,7 +34,7 @@ export default function SignIn() {
             <p className="text-ink-2">Use your school email{domain ? ` (@${domain})` : ""}. We email you a one-time link, so there is no password.</p>
             <label className="block text-sm font-semibold">School email
               <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={domain ? `you@${domain}` : "you@school.edu"}
-                className="mt-1 w-full rounded-md border-2 border-ink bg-white px-4 py-3 text-base font-normal outline-none focus:shadow-pop" />
+                className="mt-1 w-full rounded-md border-2 border-ink bg-surface px-4 py-3 text-base font-normal outline-none focus:shadow-pop" />
             </label>
             {state.kind === "error" && <p role="alert" className="text-sm text-warn-ink">{state.msg}</p>}
             <Button variant="primary" size="lg" disabled={state.kind === "sending"}>{state.kind === "sending" ? "Sending…" : "Email me a link"}</Button>

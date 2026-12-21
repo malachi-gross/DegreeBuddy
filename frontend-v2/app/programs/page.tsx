@@ -60,12 +60,12 @@ export default function Programs() {
     <main className="mx-auto max-w-[1100px]">
       <PageHeader title="Programs" sub="Track a major or minor and the plan page audits every requirement as you add courses." />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div role="tablist" aria-label="Program type" className="flex flex-wrap gap-1 rounded-md bg-white p-1.5 shadow-card">
+        <div role="tablist" aria-label="Program type" className="flex flex-wrap gap-1 rounded-md bg-surface p-1.5 shadow-card">
           {kinds.map((k) => <button key={k} role="tab" aria-selected={k === kind} onClick={() => setKind(k)} className={`rounded-md px-4 py-1.5 text-sm font-semibold capitalize transition-colors ${k === kind ? "bg-accent text-accent-ink" : "text-ink-2 hover:bg-canvas"}`}>{label(k)} <span className="opacity-60">{count(k)}</span></button>)}
         </div>
-        <label className="flex min-w-48 flex-1 items-center gap-2 rounded-md bg-white px-4 py-2.5 shadow-card"><Search size={16} aria-hidden /><span className="sr-only">Filter programs</span>
+        <label className="flex min-w-48 flex-1 items-center gap-2 rounded-md bg-surface px-4 py-2.5 shadow-card"><Search size={16} aria-hidden /><span className="sr-only">Filter programs</span>
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Filter by name" className="min-w-0 flex-1 bg-transparent outline-none" /></label>
-        <span className="rounded-lg bg-white px-4 py-2 shadow-card"><Checkbox checked={onlyAudit} onChange={setOnlyAudit}>Audit available</Checkbox></span>
+        <span className="rounded-lg bg-surface px-4 py-2 shadow-card"><Checkbox checked={onlyAudit} onChange={setOnlyAudit}>Audit available</Checkbox></span>
       </div>
       {!res.data && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 9 }, (_, i) => <Skeleton key={i} className="h-28 rounded-3xl" />)}</div>}
       <ul className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -73,7 +73,7 @@ export default function Programs() {
           const mainOn = g.main && plan?.programs.includes(g.main.slug);
           const anyOn = mainOn || g.concs.some((c) => plan?.programs.includes(c.p.slug));
           return (
-            <li key={g.key} className={`flex flex-col gap-3 rounded-xl border-2 border-ink p-4 ${anyOn ? "bg-tint" : "bg-white"}`}>
+            <li key={g.key} className={`flex flex-col gap-3 rounded-xl border-2 border-ink p-4 ${anyOn ? "bg-tint" : "bg-surface"}`}>
               <div className="flex items-start justify-between gap-2">
                 <Link href={`/programs/${(g.main ?? g.concs[0].p).slug}`} className="font-display text-lg font-bold leading-snug hover:underline">{g.base}</Link>
                 {g.degree && <span className="shrink-0 rounded-md bg-deep px-2 py-0.5 text-xs font-bold text-white">{g.degree}</span>}

@@ -27,8 +27,8 @@ export default function CoursePage({ params }: { params: Promise<{ code: string 
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{c.code}</h1>
           <p className="mt-1 text-xl text-ink-3">{c.title}</p>
           <div className="mt-3 flex flex-wrap gap-2 text-sm font-semibold">
-            <span className="rounded-md bg-white/80 px-3 py-1">{c.credits[0] === c.credits[1] ? c.credits[0] : `${c.credits[0]}–${c.credits[1]}`} credits</span>
-            {c.grading && <span className="rounded-md bg-white/80 px-3 py-1">{c.grading}</span>}
+            <span className="rounded-md bg-surface/80 px-3 py-1">{c.credits[0] === c.credits[1] ? c.credits[0] : `${c.credits[0]}–${c.credits[1]}`} credits</span>
+            {c.grading && <span className="rounded-md bg-surface/80 px-3 py-1">{c.grading}</span>}
           </div>
           <div className="mt-4"><AddToPlan code={c.code} title={c.title} credits={c.credits[0]} /></div>
         </div>

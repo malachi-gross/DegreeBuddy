@@ -31,11 +31,11 @@ export default function AdvisorPanel({ context, school, onClose }: { context: st
   const signedIn = !!me.data, enabled = status.data?.enabled;
   return (
     <div role="dialog" aria-modal="true" aria-label="Ask the advisor" className="fixed inset-0 z-40 flex justify-end bg-ink/40 print:hidden" onClick={onClose} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <div className="flex h-full w-full max-w-md flex-col border-l-2 border-ink bg-white" onClick={(e) => e.stopPropagation()}>
+      <div className="flex h-full w-full max-w-md flex-col border-l-2 border-ink bg-surface" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start gap-3 border-b-2 border-ink bg-tint px-5 py-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg border-2 border-ink bg-white"><Bot size={18} aria-hidden /></span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg border-2 border-ink bg-surface"><Bot size={18} aria-hidden /></span>
           <div className="flex-1"><h2 className="text-xl font-bold leading-tight">Ask your buddy</h2><p className="mt-0.5 text-sm text-ink-2">Answers use your plan and requirement audit. Not an official advisor.</p></div>
-          <button onClick={onClose} aria-label="Close" autoFocus className="rounded-md border-2 border-transparent p-1.5 hover:border-ink hover:bg-white"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Close" autoFocus className="rounded-md border-2 border-transparent p-1.5 hover:border-ink hover:bg-surface"><X size={18} /></button>
         </div>
         <div className="flex-1 space-y-3 overflow-y-auto p-5" aria-live="polite">
           {!signedIn && !me.isLoading && <p className="rounded-lg border-2 border-ink/20 p-4 text-sm">Sign in to chat. <Link href="/signin" className="font-bold underline">Sign in</Link> keeps your plan in your account and lets the buddy see it.</p>}

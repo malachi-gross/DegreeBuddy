@@ -26,7 +26,7 @@ export default function PlanBar({ cloud }: { cloud: Cloud }) {
   return (
     <div className="mb-4 space-y-2 print:hidden">
       {cloud.importOffer && (
-        <div role="region" aria-label="Import your plan" className="rounded-xl bg-white p-4">
+        <div role="region" aria-label="Import your plan" className="rounded-xl bg-surface p-4">
           <p className="font-semibold">Save the plan from this browser to your account?</p>
           <p className="text-sm text-ink-2">It has {cloud.importOffer.courses.length} course{cloud.importOffer.courses.length === 1 ? "" : "s"} and {cloud.importOffer.programs.length} tracked program{cloud.importOffer.programs.length === 1 ? "" : "s"}.</p>
           <div className="mt-2 flex gap-2">
@@ -36,7 +36,7 @@ export default function PlanBar({ cloud }: { cloud: Cloud }) {
         </div>
       )}
       {cloud.status === "conflict" && (
-        <div role="alert" className="rounded-xl bg-[#fff1e4] p-4">
+        <div role="alert" className="rounded-xl bg-warn-bg p-4">
           <p className="font-semibold">This plan was changed somewhere else.</p>
           <p className="text-sm text-ink-2">Another tab or device saved a newer version. Choose which one to keep.</p>
           <div className="mt-2 flex gap-2">
@@ -67,7 +67,7 @@ function History({ id, onClose, onRestore }: { id: string; onClose: () => void; 
   const q = useQuery({ queryKey: ["versions", id], queryFn: () => api.planVersions(id), gcTime: 0 });
   return (
     <div role="dialog" aria-modal="true" aria-label="Plan history" className="fixed inset-0 z-30 grid place-items-center bg-ink/30 p-4" onClick={onClose}>
-      <div className="max-h-[80vh] w-full max-w-md overflow-auto rounded-xl border-2 border-ink bg-white p-5 shadow-pop" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[80vh] w-full max-w-md overflow-auto rounded-xl border-2 border-ink bg-surface p-5 shadow-pop" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-xl font-bold">Plan history</h2>
         <p className="text-sm text-ink-2">The last 20 saves. Restoring keeps the current plan in history too.</p>
         <ul className="mt-3 space-y-2">

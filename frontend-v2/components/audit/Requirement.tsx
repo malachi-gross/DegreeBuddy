@@ -12,10 +12,10 @@ function chipLook(n: NodeResult): { cls: string; icon: ReactNode; sr: string } {
   if (n.status === "satisfied" || (n.status === "partial" && n.basis)) {
     if (n.basis === "completed") return { cls: "bg-gen border-transparent", icon: <Check size={14} />, sr: "done" };
     if (n.basis === "in_progress") return { cls: "bg-prog-1 border-transparent", icon: <Clock size={14} />, sr: "in progress" };
-    if (planned) return { cls: "border-dashed border-ok bg-white", icon: <Clock size={14} />, sr: "planned" };
+    if (planned) return { cls: "border-dashed border-ok bg-surface", icon: <Clock size={14} />, sr: "planned" };
   }
   if (n.status === "unknown") return { cls: "bg-prog-3 border-transparent", icon: <CircleHelp size={14} />, sr: "needs a look" };
-  return { cls: "border-dashed border-ink/40 bg-white", icon: <CircleDashed size={14} />, sr: "still to do" };
+  return { cls: "border-dashed border-ink/40 bg-surface", icon: <CircleDashed size={14} />, sr: "still to do" };
 }
 
 function Chip({ n, onFill, title }: { n: NodeResult; onFill: Fill; title: string }) {

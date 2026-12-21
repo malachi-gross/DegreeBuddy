@@ -35,7 +35,7 @@ export default function Catalog() {
   return (
     <main className="mx-auto max-w-[1100px]">
       <PageHeader title="Course catalog" sub="Search every course by code, title or description. Open one to see its requisites." />
-      <label className="sticky top-2 z-10 mb-4 flex items-center gap-3 rounded-md bg-white px-5 py-3.5 shadow-pop">
+      <label className="sticky top-2 z-10 mb-4 flex items-center gap-3 rounded-md bg-surface px-5 py-3.5 shadow-pop">
         <Search size={18} aria-hidden /><span className="sr-only">Search courses</span>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Try “COMP 210”, “statistics” or “Africa”" className="min-w-0 flex-1 bg-transparent text-base outline-none" />
         <Select label="Department" className="max-w-40" value={subject} onChange={(v) => { setSubject(v); setPage(0); }}
@@ -46,7 +46,7 @@ export default function Catalog() {
         <span className="text-sm font-semibold text-ink-2">Level</span>
         {LEVELS.map(([n, label]) => (
           <button key={n} type="button" aria-pressed={level === n} onClick={() => { setLevel(level === n ? 0 : n); setPage(0); }}
-            className={`rounded-md border-2 border-ink px-3 py-1 text-sm font-semibold ${level === n ? "bg-deep text-white" : "bg-white hover:bg-tint"}`}>{label}</button>
+            className={`rounded-md border-2 border-ink px-3 py-1 text-sm font-semibold ${level === n ? "bg-deep text-white" : "bg-surface hover:bg-tint"}`}>{label}</button>
         ))}
         {(attrs.data?.length ?? 0) > 0 && (
           <Select label="Requirement it satisfies" prefix="Counts toward" className="max-w-full sm:ml-2" value={attr} onChange={(v) => { setAttr(v); setPage(0); }}
@@ -61,7 +61,7 @@ export default function Catalog() {
         {res.data?.items.map((c) => {
           const tags = tagKeys.flatMap((k) => c.attributes[k] ?? []).slice(0, 3);
           return (
-            <li key={c.code} className="relative flex h-full flex-col rounded-xl bg-white shadow-card transition hover:-translate-y-0.5 hover:shadow-pop">
+            <li key={c.code} className="relative flex h-full flex-col rounded-xl bg-surface shadow-card transition hover:-translate-y-0.5 hover:shadow-pop">
               <Link href={`/catalog/${encodeURIComponent(c.code)}`} className="flex flex-1 flex-col gap-2 p-4 pb-2">
                 <span className="flex items-center justify-between gap-2">
                   <span className="rounded-md bg-prog-1 px-3 py-1 text-sm font-bold">{c.code}</span>

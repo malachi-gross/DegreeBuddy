@@ -147,11 +147,11 @@ export default function PlanPage() {
           </div>
         </div>
         {preview && (
-          <div role="region" aria-label="Auto-plan preview" className="mb-4 space-y-2 rounded-xl bg-white p-4 outline-dashed outline-2 -outline-offset-4 outline-ink/30">
+          <div role="region" aria-label="Auto-plan preview" className="mb-4 space-y-2 rounded-xl bg-surface p-4 outline-dashed outline-2 -outline-offset-4 outline-ink/30">
             <p className="font-semibold">Previewing an auto-generated plan <span className="font-normal text-ink-2">· dashed cards are suggestions. Nothing is saved yet.</span></p>
             <p className="text-sm text-ink-2">{preview.result.message}</p>
             {!!preview.result.skipped?.length && (
-              <p role="note" className="rounded-2xl bg-[#fff1e4] px-3.5 py-2 text-sm">
+              <p role="note" className="rounded-2xl bg-warn-bg px-3.5 py-2 text-sm">
                 <strong>Not scheduled:</strong> {preview.result.skipped.map((s) => `${s.code} (${s.reason})`).join("; ")}. These stay as open items in your degree audit. Check them with your advisor.
               </p>
             )}
@@ -164,9 +164,9 @@ export default function PlanPage() {
         )}
         {tracked.length === 0 && plan.courses.length === 0 && programs.data && <Onboarding programs={programs.data} tracked={tracked} onToggle={toggleProgram} />}
         {leftOut.length > 0 && !preview && (
-          <div role="note" className="mb-4 flex items-start gap-3 rounded-2xl bg-[#fff1e4] px-4 py-3 text-sm">
+          <div role="note" className="mb-4 flex items-start gap-3 rounded-2xl bg-warn-bg px-4 py-3 text-sm">
             <p className="flex-1"><strong>Not scheduled by Auto-plan:</strong> {leftOut.map((s) => `${s.code} (${s.reason})`).join("; ")}. They remain open in your degree audit. Check them with your advisor.</p>
-            <button onClick={() => setLeftOut([])} aria-label="Dismiss" className="rounded-md p-0.5 hover:bg-white/70"><X size={16} /></button>
+            <button onClick={() => setLeftOut([])} aria-label="Dismiss" className="rounded-md p-0.5 hover:bg-surface/70"><X size={16} /></button>
           </div>
         )}
         <Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} />
