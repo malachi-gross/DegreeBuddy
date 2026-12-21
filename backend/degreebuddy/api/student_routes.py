@@ -17,7 +17,7 @@ from degreebuddy.engine.pool import match_selector
 from degreebuddy.engine import (CatalogView, EngineConfig, Enrollment, StudentProfile, StudentRecord, audit_program, check_requisites, validate_plan)
 from degreebuddy.engine.student import TermInfo
 
-CODE = re.compile(r"^[A-Z]{1,6} \d{2,4}[A-Z]{0,2}$")
+CODE = re.compile(r"^[A-Z]{1,10} \d{2,4}[A-Z]{0,2}$")
 
 
 class EnrollmentIn(BaseModel):

@@ -24,7 +24,7 @@ _BANNER_SEASON = {"01": "spring", "05": "summer", "08": "fall"}
 TERM_WORDS = {"FA", "FL", "SP", "SU", "SM", "WI", "FALL", "SPRING", "SUMMER", "WINTER", "TERM", "YEAR", "SEM", "SEMESTER", "AY", "FY", "CY", "SY"}
 STOP_SUBJECTS = {"PAGE", "PAGES", "TOTAL", "ROOM", "BLDG", "SECTION", "SEC", "CRN", "ID", "PO", "BOX", "SUITE", "HWY", "ROUTE", "FORM", "ISO", "LEVEL",
                  "GPA", "UNIT", "UNITS", "HOUR", "HOURS", "ITEM", "STEP", "PART", "NO", "VOL", "FIG", "TABLE", "RULE", "GRADE", "CREDIT", "CREDITS", "SSN", "PIN", "UID", "PID"}
-CODE_TEXT = re.compile(r"(?<![A-Za-z0-9])([A-Z]{1,6})[ \t]?[-.]?[ \t]?(\d{3,4}[A-Z]?)(?![A-Za-z0-9])")
+CODE_TEXT = re.compile(r"(?<![A-Za-z0-9])([A-Z]{1,10})[ \t]?[-.]?[ \t]?(\d{3,4}[A-Z]?)(?![A-Za-z0-9])")
 CODE_CELL = re.compile(r"^\s*([A-Za-z]{1,6})[ \t]?[-.]?[ \t]?(\d{3,4}[A-Za-z]?)\s*$")
 
 PASS_G = r"(?:[ABCD][+-]?|P|S|PS|CR|TR|TC|PASS|TRN|BE|PL|EX|CE)"
