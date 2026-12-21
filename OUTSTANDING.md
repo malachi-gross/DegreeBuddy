@@ -103,6 +103,13 @@ Leaks of UNC assumptions found and fixed by adding the second school: one-letter
 - [ ] Graduate-only (600+) NC State courses are dropped on load; decide if graduate planning is ever in scope
 - [ ] Duke was not tried (bulletins.duke.edu did not respond from this machine)
 
+## Third school: Duke (draft edition 4, dev database only)
+Duke's undergraduate bulletin is a Coursedog catalog: JSON from the bulletin's own data service, not CourseLeaf pages (`platforms/coursedog.py`, same headers the public page sends, 1.2 s apart, cached in `spike/data/duke/raw`, gitignored). `python -m degreebuddy.tools.load_duke [--fetch]` builds the draft edition from that JSON: 7,469 courses (units: a standard course is 1.0, a degree 34; Duke curriculum tags as `duke.curriculum`), 157 program pages (72 majors, 63 minors, 21 certificates, 1 other) plus the Trinity curriculum as the gen-ed framework. Config has the Duke blue theme and a monogram (no logo file yet).
+- [ ] Parse program rules for the 158 Duke documents (Sonnet subagents, `needs_review`), then run `plan_sweep --school duke`.
+- [ ] Course prerequisites are NOT in the bulk course list (every `requisites` field is empty). They probably need a per-course request (~7,500 calls); ask before doing that, or find another source.
+- [ ] Only 157 of the 316 active undergraduate programs have a requirements page (72 of 122 majors); missing ones are mostly Interdepartmental and Earth & Ocean Sciences. Many pages say "a comprehensive list of elective courses is available in the degree audit system" instead of listing them, so those electives cannot be audited. Pratt engineering and other school-specific pages not checked.
+- [ ] Credit units: check the audit, planner and plan board with 1.0-unit courses and a 34-unit degree (term limit 3 to 5 units set in the config); fix any hours-based assumption found. Duke logo and permission (same open question as the other schools). Pre-matriculation placeholder courses (CHEM 20, MATH 21) are in the catalog on purpose.
+
 ## Progress log
 - Programs: 156 parsed by Sonnet subagents (8 per agent), all schema-valid, loaded as `needs_review`/`auto`; audit sanity check ran on all 201 with no crashes; backup of rules tables taken before load (scratchpad `rules_backup_before_load.sql`).
 

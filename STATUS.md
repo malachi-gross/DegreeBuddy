@@ -57,3 +57,6 @@ See `OUTSTANDING.md`, "Next session". In short: audit modal and share dialog pol
 - Real-file tuning: the UNC "Tar Heel Tracker" audit PDF parses (two-column pages are read left then right; requirement text is flagged, not imported; exam credit (BE/PL/EX/CE) and transfer go to "Before college"). When the courses start earlier than the plan's first term, the dialog offers "Start my plan in <term>" and re-places the courses.
 - Limits: scanned PDFs and images (no OCR), legacy .xls/.doc; subject abbreviations that differ from the catalog's are not mapped.
 - Tests: `tests/test_importer.py` generates its sample files (reportlab, openpyxl, python-docx). New dependencies: pdfplumber, openpyxl, python-docx, python-multipart (reportlab for tests).
+
+## Duke (third school, draft)
+See OUTSTANDING.md, "Third school: Duke". Data comes from the bulletin's Coursedog JSON through `platforms/coursedog.py` and `tools/load_duke.py`; adapter and config in `schools/duke/`; tests in `tests/test_duke_adapter.py` (made-up data).

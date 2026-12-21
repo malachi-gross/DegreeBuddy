@@ -32,7 +32,7 @@ def adapter():
 
 
 def test_registered_next_to_unc():
-    assert {c.slug for c in all_schools()} == {"unc", "ncsu"}
+    assert {c.slug for c in all_schools()} == {"unc", "ncsu", "duke"}
     assert "ncsu.edu" in get_school("ncsu").email_domains
 
 
