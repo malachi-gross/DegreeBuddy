@@ -95,3 +95,13 @@ export interface PlanVersionMeta { version: number; name: string; saved_at: stri
 
 export interface ShareMeta { id: number; name: string; created_at: string; expires_at: string | null }
 export interface SharedPlanOut { name: string; data: PlanData; edition_id: number | null; school: string | null; school_name: string | null; shared_at: string }
+
+/** Course import: what the server found in dropped files, matched against the catalog. */
+export interface ImportRow {
+  id: number; code: string; as_written: string; match: { code: string; title: string; credits: number } | null; title: string | null;
+  term: { season: string; year: number; label: string } | null; grade: string | null; credits: number | null;
+  status: "completed" | "in_progress" | "planned" | "failed" | "withdrawn" | null; credit_source: "transfer" | "ap" | null;
+  include: boolean; flags: string[]; source: string; line: string;
+}
+export interface ImportFileNote { name: string; ok: boolean; message: string | null; code?: string; rows: number }
+export interface ImportResult { files: ImportFileNote[]; rows: ImportRow[] }

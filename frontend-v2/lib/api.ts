@@ -1,4 +1,4 @@
-import type { Calendar, Me, PlanData, PlanMeta, PlanFull, PlanVersionMeta, GeneratedPlan, PlanOptions, PoolFilter, Audit, CourseDetail, CourseSummary, Issue, NodeResult, ProgramDetail, ProgramSummary, School, SharedPlanOut, ShareMeta, StudentIn } from "./types";
+import type { ImportResult, Calendar, Me, PlanData, PlanMeta, PlanFull, PlanVersionMeta, GeneratedPlan, PlanOptions, PoolFilter, Audit, CourseDetail, CourseSummary, Issue, NodeResult, ProgramDetail, ProgramSummary, School, SharedPlanOut, ShareMeta, StudentIn } from "./types";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -17,6 +17,18 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   }
   return res.json() as Promise<T>;
 }
+/** Upload files for course import (multipart: no JSON content type, the browser sets the boundary). Files are not stored by the server. */
+async function upload<T>(path: string, files: File[]): Promise<T> {
+  const fd = new FormData();
+  files.forEach((f) => fd.append("files", f, f.name));
+  const res = await fetch(`${BASE}${path}`, { method: "POST", body: fd, credentials: "include", headers: { "X-DegreeBuddy-CSRF": "1" } });
+  if (!res.ok) {
+    let msg = res.statusText;
+    try { const j = await res.json(); msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch { /* keep statusText */ }
+    throw new ApiError(res.status, msg);
+  }
+  return res.json() as Promise<T>;
+}
 const send = <T,>(method: string, path: string, body?: unknown) => call<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
 const post = <T,>(path: string, body: unknown) => call<T>(path, { method: "POST", body: JSON.stringify(body) });
 
@@ -26,6 +38,7 @@ export const api = {
     call<{ total: number; items: CourseSummary[] }>(`/editions/${ed}/courses?${new URLSearchParams({ q, limit: String(limit), offset: String(offset), ...(subject ? { subject } : {}), ...(level ? { level: String(level) } : {}), ...(attr ? { attr } : {}) })}`),
   attributes: (ed: number) => call<{ value: string; count: number }[]>(`/editions/${ed}/attributes`),
   subjects: (ed: number) => call<{ subject: string; count: number }[]>(`/editions/${ed}/subjects`),
+  importFiles: (ed: number, files: File[]) => upload<ImportResult>(`/editions/${ed}/import`, files),
   course: (ed: number, code: string) => call<CourseDetail>(`/editions/${ed}/courses/${encodeURIComponent(code)}`),
   programs: (ed: number) => call<ProgramSummary[]>(`/editions/${ed}/programs`),
   program: (ed: number, slug: string) => call<ProgramDetail>(`/editions/${ed}/programs/${encodeURIComponent(slug)}`),

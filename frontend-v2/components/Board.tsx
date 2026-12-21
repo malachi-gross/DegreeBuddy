@@ -33,9 +33,9 @@ function CourseRow({ c, tag, warnings, onRemove, onStatus, overlay, suggested }:
       <div className="flex items-center gap-1.5">
         {suggested ? <span className="whitespace-nowrap text-[14px] font-extrabold">{name}</span> : (
           <button {...listeners} {...attributes} aria-label={`Move ${name}. Press space to pick up, arrow keys to move, space to drop.`}
-            className="flex min-w-0 cursor-grab touch-none items-center gap-0.5 whitespace-nowrap text-left text-[14px] font-extrabold active:cursor-grabbing"><GripVertical size={13} className="-ml-1.5 shrink-0 opacity-30 group-hover:opacity-80" aria-hidden />{name}</button>
+            className="flex min-w-0 cursor-grab touch-none items-center gap-0.5 overflow-hidden whitespace-nowrap text-left text-[14px] font-extrabold active:cursor-grabbing"><GripVertical size={13} className="-ml-1.5 shrink-0 opacity-30 group-hover:opacity-80" aria-hidden />{name}</button>
         )}
-        <span className="ml-auto whitespace-nowrap text-xs font-bold tabular-nums text-ink-2">{c.credits} cr{c.term < 0 ? " · earned" : ""}</span>
+        <span className="ml-auto shrink-0 whitespace-nowrap text-xs font-bold tabular-nums text-ink-2">{c.credits} cr</span>
         {c.term >= 0 && onStatus && !suggested && !c.placeholder && (
           <Select label={`Status of ${c.code}`} value={c.status} onChange={onStatus} icon={STATUS_ICON[c.status]} className={`!p-1 ${c.status === "planned" ? "text-ink-2" : c.status === "completed" ? "!text-ok" : "!text-part"}`}
             options={[{ value: "planned", label: "Planned" }, { value: "in_progress", label: "In progress" }, { value: "completed", label: "Done" }]} />

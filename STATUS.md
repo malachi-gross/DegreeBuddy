@@ -47,3 +47,12 @@ See `OUTSTANDING.md`, "Next session". In short: audit modal and share dialog pol
 - Parsed rules are consistent and schema-valid but not human-verified. Publishing needs a spot-check first.
 - Logos are Wikimedia Commons SVGs used with the owner handling permission; revisit before a public launch.
 - Ask the schools' catalog teams about bulk access before production.
+
+
+## Course import (drop a file, review, add)
+- UI: `components/ImportDialog.tsx`. Drop or choose up to 5 files (or "paste text instead", sent as a text file), then a review table: include checkbox, matched course, term, status, grade, flags; fix an unmatched code inline; bulk select; courses with no term go to a chosen default; terms before the plan starts go to "Before college".
+- API: `POST /editions/{id}/import` (`api/import_routes.py`), multipart `files`, works signed out, 30 files-requests per hour per IP (`DEGREEBUDDY_IMPORT_PER_HOUR`), 10 MB per file. Files are read in memory and never stored or logged. Returns rows already matched to the catalog (aliases and a trailing-letter fallback), so the client needs no per-course lookups.
+- Parser: `degreebuddy/importer/` (`extract.py` bytes -> lines/tables for PDF via pdfplumber, xlsx via openpyxl, docx via python-docx, csv/tsv, text with utf-8/utf-16/cp1252; `parse.py` finds terms (Fall 2026, FA26, 2026 Fall, 202508), codes, grades, credits, status words). Spreadsheets: header row detection (course, subject+number, term, year, grade, credits, status), a term per sheet, or four-year grids with terms as columns.
+- Evidence rules: a grade or term means "taken or planned". Rows only mentioned under "still needed" headings, as "one of several" options, or with no grade or term in a file that has them elsewhere start unchecked. Failed and withdrawn rows start unchecked. One row per course (completed beats planned).
+- Limits: scanned PDFs and images (no OCR), legacy .xls/.doc; subject abbreviations that differ from the catalog's are not mapped.
+- Tests: `tests/test_importer.py` generates its sample files (reportlab, openpyxl, python-docx). New dependencies: pdfplumber, openpyxl, python-docx, python-multipart (reportlab for tests).
