@@ -21,7 +21,7 @@ UNC = SchoolConfig(
         "HI-PERFORM": "Performance (high-impact)", "HI-LEARNTA": "Learning assistant (high-impact)", "HI-GENERAL": "High-impact experience", "HI-ABROAD": "Study abroad (high-impact)",
         "HI-COIL": "Global virtual exchange (high-impact)", "INTERDISCI": "Interdisciplinary", "LIFE-FIT": "Lifetime fitness", "FAD": "Foundations of American democracy",
     },
-    theme={"accent": "#4B9CD3", "deep": "#13294B", "on_accent": "#13294B", "tint": "#E8F2FA", "short_name": "UNC", "monogram": "U", "logo": "/schools/unc.svg", "logo_kind": "mark"},
+    theme={"accent": "#4B9CD3", "deep": "#13294B", "on_accent": "#FFFFFF", "tint": "#E8F2FA", "short_name": "UNC", "monogram": "U", "logo": "/schools/unc.svg", "logo_kind": "mark"},
     email_domains=("unc.edu",),
     engine={"honors_suffix": "H", "term_credit_limits": [12, 18], "degree_credits": 120,
             # UNC's summer has two sessions; modelled as one optional term for now
