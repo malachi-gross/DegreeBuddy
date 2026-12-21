@@ -7,6 +7,7 @@ import { useSchool } from "@/app/providers";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cohortOf, usePlan, visibleSlots } from "@/lib/plan";
+import { Select } from "@/components/controls";
 
 /** Pick a term and drop a catalog course into the saved plan. Shows where it already is if it is in the plan. */
 export default function AddToPlan({ code, title, credits }: { code: string; title: string; credits: number }) {
@@ -24,7 +25,7 @@ export default function AddToPlan({ code, title, credits }: { code: string; titl
   if (existing) {
     return (
       <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5"><Check size={15} aria-hidden />In your plan · {labelOf(existing.term)}</span>
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-white/80 px-3 py-1.5"><Check size={15} aria-hidden />In your plan · {labelOf(existing.term)}</span>
         <Link href="/plan" className="underline">View plan</Link>
         <button onClick={() => removeCourse(code)} className="underline">Remove</button>
       </div>
@@ -32,12 +33,7 @@ export default function AddToPlan({ code, title, credits }: { code: string; titl
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <label className="flex items-center gap-2 rounded-full bg-white/80 px-3.5 py-2 text-sm font-semibold">Term
-        <select aria-label="Term to add to" value={term ?? dflt} onChange={(e) => setTerm(Number(e.target.value))} className="bg-transparent">
-          <option value={-1}>Before college</option>
-          {slots.map((s) => <option key={s.ordinal} value={s.ordinal}>{s.label}</option>)}
-        </select>
-      </label>
+      <Select label="Term to add to" prefix="Term" value={term ?? dflt} onChange={setTerm} options={[{ value: -1, label: "Before college" }, ...slots.map((s) => ({ value: s.ordinal, label: s.label }))]} />
       <Button variant="primary" disabled={!cal.data}
         onClick={() => { const t = term ?? dflt; addCourse({ code, title, credits, term: t, status: t < 0 ? "completed" : "planned", source: t < 0 ? "by_exam" : "resident" }); }}>
         <Plus size={15} aria-hidden />Add to plan

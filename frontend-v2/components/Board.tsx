@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Plan, PlannedCourse } from "@/lib/plan";
 import type { Issue, Slot } from "@/lib/types";
+import { Select } from "@/components/controls";
 
 export interface Tag { label: string; bg: string }
 interface Props {
@@ -24,7 +25,7 @@ function CourseCard({ c, tag, warnings, onRemove, onStatus, overlay, suggested }
   const errs = warnings.filter((w) => w.severity === "error");
   return (
     <article ref={overlay ? undefined : setNodeRef} style={{ background: tag.bg, opacity: isDragging ? 0.35 : 1 }}
-      className={`group flex flex-col gap-1 rounded-[18px] px-3.5 py-3 shadow-card transition-shadow hover:shadow-pop ${errs.length ? "ring-2 ring-bad" : ""} ${overlay ? "shadow-xl" : ""} ${suggested ? "outline-dashed outline-2 -outline-offset-2 outline-ink/40" : ""}`}>
+      className={`group flex flex-col gap-1 rounded-xl px-3.5 py-3 shadow-card transition-shadow hover:shadow-pop ${errs.length ? "ring-2 ring-bad" : ""} ${overlay ? "shadow-xl" : ""} ${suggested ? "outline-dashed outline-2 -outline-offset-2 outline-ink/40" : ""}`}>
       <div className="flex items-center justify-between gap-2">
         {suggested ? <span className="shrink-0 whitespace-nowrap text-[15px] font-bold">{c.placeholder ? "Elective" : c.code}</span> : (
           <button {...listeners} {...attributes} aria-label={`Move ${c.placeholder ? "free elective" : c.code}. Press space to pick up, arrow keys to move, space to drop.`}
@@ -32,22 +33,18 @@ function CourseCard({ c, tag, warnings, onRemove, onStatus, overlay, suggested }
         )}
         <span className="ml-auto" />
         {onRemove && !suggested && (
-          <button onClick={onRemove} aria-label={`Remove ${c.code}`} className="print:hidden rounded-full p-0.5 opacity-60 hover:bg-white/70 hover:opacity-100 focus-visible:opacity-100">
+          <button onClick={onRemove} aria-label={`Remove ${c.code}`} className="print:hidden rounded-md p-0.5 opacity-60 hover:bg-white/70 hover:opacity-100 focus-visible:opacity-100">
             <X size={15} />
           </button>
         )}
       </div>
-      <span className="w-fit max-w-full truncate rounded-full bg-white/70 px-2.5 py-0.5 text-[11px] font-semibold" title={tag.label}>{tag.label}</span>
+      <span className="w-fit max-w-full truncate rounded-md bg-white/70 px-2.5 py-0.5 text-[11px] font-semibold" title={tag.label}>{tag.label}</span>
       {c.placeholder ? <span className="text-sm leading-snug">{c.title}</span> : <Link href={`/catalog/${encodeURIComponent(c.code)}`} className="text-sm leading-snug hover:underline">{c.title}</Link>}
       <div className="flex items-center justify-between text-xs text-ink-3">
         <span>{c.credits} credits{c.term < 0 ? " · earned" : ""}</span>
         {c.term >= 0 && onStatus && !suggested && !c.placeholder && (
-          <label className="flex items-center gap-1">
-            <span className="sr-only">Status of {c.code}</span>
-            <select value={c.status} onChange={(e) => onStatus(e.target.value as PlannedCourse["status"])} className="rounded-full bg-white/70 px-2 py-0.5 text-xs">
-              <option value="planned">Planned</option><option value="in_progress">In progress</option><option value="completed">Done</option>
-            </select>
-          </label>
+          <Select label={`Status of ${c.code}`} value={c.status} onChange={onStatus} className="!border-ink/30 !px-2 !py-0.5 !text-xs"
+            options={[{ value: "planned", label: "Planned" }, { value: "in_progress", label: "In progress" }, { value: "completed", label: "Done" }]} />
         )}
       </div>
       {warnings.map((w, i) => (
@@ -79,20 +76,20 @@ function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, l
   const heavy = term >= 0 && cap !== undefined && credits > cap;
   const pct = cap ? Math.min(100, Math.round((credits / cap) * 100)) : 0;
   return (
-    <section ref={setNodeRef} aria-label={label} className={`flex min-w-0 flex-col gap-2 rounded-[24px] p-3 transition-all ${isOver ? "bg-white shadow-[0_0_0_2px_var(--color-accent)]" : extra ? "bg-[#fff6ea]/80" : "bg-white/65"} ${wide ? "md:col-span-2 xl:col-span-4" : ""}`}>
+    <section ref={setNodeRef} aria-label={label} className={`flex min-w-0 flex-col gap-2 rounded-xl p-3 transition-all ${isOver ? "bg-white shadow-[0_0_0_2px_var(--color-accent)]" : extra ? "bg-[#fff6ea]/80" : "bg-white/65"} ${wide ? "md:col-span-2 xl:col-span-4" : ""}`}>
       <div className="flex items-center justify-between gap-2 px-1.5 pt-1">
         <h2 className="min-w-0 text-base font-semibold leading-snug">{label}</h2>
         <div className="flex shrink-0 items-center gap-2">
           <span className={`text-[13px] ${heavy ? "font-semibold text-warn-ink" : "text-ink-2"}`}>{credits}{cap ? ` / ${cap}` : ""} cr{heavy ? " · heavy" : ""}</span>
           {empty && !locked && (
-            <button onClick={onAdd} aria-label={`Add course to ${label}`} className="print:hidden grid h-8 w-8 place-items-center rounded-full bg-ink/5 text-ink-3 hover:bg-ink/10"><Plus size={16} aria-hidden /></button>
+            <button onClick={onAdd} aria-label={`Add course to ${label}`} className="print:hidden grid h-8 w-8 place-items-center rounded-md bg-ink/5 text-ink-3 hover:bg-ink/10"><Plus size={16} aria-hidden /></button>
           )}
         </div>
       </div>
-      {cap !== undefined && !empty && <div aria-hidden className="mx-1.5 h-1.5 rounded-full bg-ink/[0.07]"><div className={`h-1.5 rounded-full ${heavy ? "bg-bad" : "bg-accent"}`} style={{ width: `${pct}%` }} /></div>}
+      {cap !== undefined && !empty && <div aria-hidden className="mx-1.5 h-1.5 rounded-md bg-ink/[0.07]"><div className={`h-1.5 rounded-md ${heavy ? "bg-bad" : "bg-accent"}`} style={{ width: `${pct}%` }} /></div>}
       {!empty && <div className={wide ? "grid gap-2 sm:grid-cols-2 lg:grid-cols-4" : "flex flex-col gap-2"}>{children}</div>}
       {!locked && !empty && (
-        <button onClick={onAdd} className="print:hidden rounded-[18px] bg-ink/5 py-2.5 text-sm font-semibold text-ink-3 hover:bg-ink/10">
+        <button onClick={onAdd} className="print:hidden rounded-xl bg-ink/5 py-2.5 text-sm font-semibold text-ink-3 hover:bg-ink/10">
           <Plus size={15} className="mr-1 inline" aria-hidden />Add course
         </button>
       )}

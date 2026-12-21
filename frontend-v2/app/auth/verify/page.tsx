@@ -26,7 +26,7 @@ function Verify() {
 
   return error ? (
     <Card><h1 className="text-2xl font-bold">Sign-in link didn’t work</h1><p role="alert" className="mt-2 text-ink-2">{error} Links expire after 15 minutes and work once.</p>
-      <Link href="/signin" className="mt-4 inline-block rounded-full bg-ink px-5 py-2.5 font-semibold text-white">Get a new link</Link></Card>
+      <Link href="/signin" className="mt-4 inline-block rounded-md bg-ink px-5 py-2.5 font-semibold text-white">Get a new link</Link></Card>
   ) : <Card><p role="status" className="font-semibold">Signing you in…</p></Card>;
 }
 

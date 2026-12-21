@@ -16,7 +16,7 @@ export default function CoursePage({ params }: { params: Promise<{ code: string 
   const q = useQuery({ queryKey: ["course", edition, decoded], queryFn: () => api.course(edition!, decoded), enabled: edition != null, retry: false });
   if (q.error) return <main className="mx-auto max-w-3xl"><Card><p>Course not found.</p><Link href="/catalog" className="font-semibold underline">Back to the catalog</Link></Card></main>;
   const c = q.data;
-  if (!c) return <main className="mx-auto max-w-3xl space-y-4"><Skeleton className="h-48 rounded-[26px]" /><Skeleton className="h-32 rounded-[26px]" /></main>;
+  if (!c) return <main className="mx-auto max-w-3xl space-y-4"><Skeleton className="h-48 rounded-xl" /><Skeleton className="h-32 rounded-xl" /></main>;
   const root = c.requisites?.rules.root;
   return (
     <main className="mx-auto max-w-3xl space-y-4">
@@ -26,8 +26,8 @@ export default function CoursePage({ params }: { params: Promise<{ code: string 
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{c.code}</h1>
           <p className="mt-1 text-xl text-ink-3">{c.title}</p>
           <div className="mt-3 flex flex-wrap gap-2 text-sm font-semibold">
-            <span className="rounded-full bg-white/80 px-3 py-1">{c.credits[0] === c.credits[1] ? c.credits[0] : `${c.credits[0]}–${c.credits[1]}`} credits</span>
-            {c.grading && <span className="rounded-full bg-white/80 px-3 py-1">{c.grading}</span>}
+            <span className="rounded-md bg-white/80 px-3 py-1">{c.credits[0] === c.credits[1] ? c.credits[0] : `${c.credits[0]}–${c.credits[1]}`} credits</span>
+            {c.grading && <span className="rounded-md bg-white/80 px-3 py-1">{c.grading}</span>}
           </div>
           <div className="mt-4"><AddToPlan code={c.code} title={c.title} credits={c.credits[0]} /></div>
         </div>
@@ -35,7 +35,7 @@ export default function CoursePage({ params }: { params: Promise<{ code: string 
         {c.aliases.length > 0 && <p className="mt-1 text-sm text-ink-2">Also listed as {c.aliases.map((a) => a.code).join(", ")}</p>}
         <p className="mt-4 leading-relaxed">{c.description}</p>
         {Object.entries(c.attributes).some(([, v]) => v.length) && (
-          <div className="mt-4 flex flex-wrap gap-2">{Object.values(c.attributes).flat().map((t) => <span key={t} className="rounded-full bg-gen px-3 py-1 text-xs font-semibold">{t}</span>)}</div>
+          <div className="mt-4 flex flex-wrap gap-2">{Object.values(c.attributes).flat().map((t) => <span key={t} className="rounded-md bg-gen px-3 py-1 text-xs font-semibold">{t}</span>)}</div>
         )}
         </div>
       </Card>

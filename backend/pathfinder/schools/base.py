@@ -16,7 +16,8 @@ class SchoolConfig:
     attribute_namespaces: dict[str, str] = field(default_factory=dict)  # "unc.gen_ed": human description
     program_kinds: tuple[str, ...] = ("major", "minor", "certificate", "gen_ed", "other")
     evaluable_condition_kinds: tuple[str, ...] = ()      # condition kinds the audit engine may evaluate for this school
-    theme: dict[str, str] = field(default_factory=dict)  # accent color etc.
+    theme: dict[str, str] = field(default_factory=dict)  # accent (school color), deep (dark companion), on_accent (text color on the accent), tint (pale wash), short_name (header lockup), monogram (one letter);
+                                                         # all optional, the UI falls back to a neutral theme
     email_domains: tuple[str, ...] = ()                  # sign-in is limited to these email domains (and their subdomains)
     engine: dict = field(default_factory=dict)           # audit-engine knobs as plain data: honors_suffix, term_credit_limits, grade_points, pass_only_grades
     crawl_interval_seconds: float = 1.2

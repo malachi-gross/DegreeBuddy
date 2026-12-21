@@ -16,7 +16,7 @@ export default function Account() {
   const gone = () => { qc.setQueryData(["me"], null); qc.removeQueries({ queryKey: ["plans"] }); router.push("/plan"); };
 
   if (me.isLoading) return null;
-  if (!me.data) return <main className="mx-auto max-w-lg pt-8"><Card><p>You are not signed in.</p><Link href="/signin" className="mt-3 inline-block rounded-full bg-ink px-5 py-2.5 font-semibold text-white">Sign in</Link></Card></main>;
+  if (!me.data) return <main className="mx-auto max-w-lg pt-8"><Card><p>You are not signed in.</p><Link href="/signin" className="mt-3 inline-block rounded-md bg-ink px-5 py-2.5 font-semibold text-white">Sign in</Link></Card></main>;
 
   return (
     <main className="mx-auto max-w-lg space-y-4 pt-8">
@@ -35,7 +35,7 @@ export default function Account() {
         <div className="mt-3 flex flex-wrap gap-2">
           <input aria-label="Type delete to confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="rounded-2xl bg-canvas px-4 py-2" />
           <button disabled={confirm.trim().toLowerCase() !== "delete"} onClick={async () => { try { await api.deleteAccount(); gone(); } catch { setNote("Could not delete the account. Try again."); } }}
-            className="rounded-full bg-[#e58b7a] px-5 py-2 text-sm font-semibold text-ink disabled:opacity-40">Delete my account</button>
+            className="rounded-md bg-[#e58b7a] px-5 py-2 text-sm font-semibold text-ink disabled:opacity-40">Delete my account</button>
         </div>
         {note && <p role="alert" className="mt-2 text-sm text-warn-ink">{note}</p>}
       </Card>

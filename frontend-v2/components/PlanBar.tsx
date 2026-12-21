@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { usePlan } from "@/lib/plan";
+import { Select } from "@/components/controls";
 
 type Cloud = ReturnType<typeof usePlan>["cloud"];
 const LABEL = { local: "", loading: "Loading…", saved: "Saved", saving: "Saving…", error: "Could not save. Retrying on your next change.", conflict: "" } as const;
@@ -25,7 +26,7 @@ export default function PlanBar({ cloud }: { cloud: Cloud }) {
   return (
     <div className="mb-4 space-y-2 print:hidden">
       {cloud.importOffer && (
-        <div role="region" aria-label="Import your plan" className="rounded-[22px] bg-white p-4">
+        <div role="region" aria-label="Import your plan" className="rounded-xl bg-white p-4">
           <p className="font-semibold">Save the plan from this browser to your account?</p>
           <p className="text-sm text-ink-2">It has {cloud.importOffer.courses.length} course{cloud.importOffer.courses.length === 1 ? "" : "s"} and {cloud.importOffer.programs.length} tracked program{cloud.importOffer.programs.length === 1 ? "" : "s"}.</p>
           <div className="mt-2 flex gap-2">
@@ -35,7 +36,7 @@ export default function PlanBar({ cloud }: { cloud: Cloud }) {
         </div>
       )}
       {cloud.status === "conflict" && (
-        <div role="alert" className="rounded-[22px] bg-[#fff1e4] p-4">
+        <div role="alert" className="rounded-xl bg-[#fff1e4] p-4">
           <p className="font-semibold">This plan was changed somewhere else.</p>
           <p className="text-sm text-ink-2">Another tab or device saved a newer version. Choose which one to keep.</p>
           <div className="mt-2 flex gap-2">
@@ -46,11 +47,7 @@ export default function PlanBar({ cloud }: { cloud: Cloud }) {
       )}
       {!cloud.importOffer && (
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold">Plan
-            <select aria-label="Saved plan" value={cloud.activeId ?? ""} onChange={(e) => run(() => cloud.switchTo(e.target.value))} className="max-w-48 bg-transparent">
-              {cloud.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </label>
+          <Select label="Saved plan" prefix="Plan" className="max-w-56" value={cloud.activeId ?? ""} onChange={(id) => run(() => cloud.switchTo(id))} options={cloud.plans.map((p) => ({ value: p.id, label: p.name }))} />
           <Button variant="secondary" size="md" onClick={() => { const n = prompt("Name for the new plan", `Plan ${cloud.plans.length + 1}`); if (n?.trim()) run(() => cloud.create(n.trim())); }}>New plan</Button>
           <Button variant="secondary" size="md" onClick={() => { const n = prompt("Rename plan", active?.name ?? ""); if (n?.trim()) run(() => cloud.rename(n.trim())); }}>Rename</Button>
           <Button variant="secondary" size="md" onClick={() => setHist(true)}>History</Button>
@@ -70,7 +67,7 @@ function History({ id, onClose, onRestore }: { id: string; onClose: () => void; 
   const q = useQuery({ queryKey: ["versions", id], queryFn: () => api.planVersions(id), gcTime: 0 });
   return (
     <div role="dialog" aria-modal="true" aria-label="Plan history" className="fixed inset-0 z-30 grid place-items-center bg-ink/30 p-4" onClick={onClose}>
-      <div className="max-h-[80vh] w-full max-w-md overflow-auto rounded-[26px] bg-white p-5" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[80vh] w-full max-w-md overflow-auto rounded-xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-xl font-bold">Plan history</h2>
         <p className="text-sm text-ink-2">The last 20 saves. Restoring keeps the current plan in history too.</p>
         <ul className="mt-3 space-y-2">

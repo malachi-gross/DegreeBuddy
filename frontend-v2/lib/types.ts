@@ -63,7 +63,7 @@ export interface PlanOptions { regular_terms: number; summers: "no" | "avoid" | 
 export interface School {
   slug: string;
   name: string;
-  theme: { accent?: string };
+  theme: { accent?: string; deep?: string; on_accent?: string; tint?: string; short_name?: string; monogram?: string };
   email_domains?: string[];
   calendar?: { terms: { name: string; optional: boolean }[]; degree_credits: number | null };
   published_edition: { id: number; label: string; status?: string } | null;

@@ -11,7 +11,7 @@ function chipLook(n: NodeResult): { cls: string; icon: ReactNode; sr: string } {
   const planned = n.basis === "planned";
   if (n.status === "satisfied" || (n.status === "partial" && n.basis)) {
     if (n.basis === "completed") return { cls: "bg-gen border-transparent", icon: <Check size={14} />, sr: "done" };
-    if (n.basis === "in_progress") return { cls: "bg-[#d5e4ff] border-transparent", icon: <Clock size={14} />, sr: "in progress" };
+    if (n.basis === "in_progress") return { cls: "bg-prog-1 border-transparent", icon: <Clock size={14} />, sr: "in progress" };
     if (planned) return { cls: "border-dashed border-ok bg-white", icon: <Clock size={14} />, sr: "planned" };
   }
   if (n.status === "unknown") return { cls: "bg-prog-3 border-transparent", icon: <CircleHelp size={14} />, sr: "needs a look" };
@@ -30,7 +30,7 @@ function Chip({ n, onFill, title }: { n: NodeResult; onFill: Fill; title: string
       {pool && <Search size={13} aria-hidden className="opacity-50" />}
     </>
   );
-  const base = `inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${look.cls}`;
+  const base = `inline-flex items-center gap-1.5 rounded-md border px-3 py-1 text-sm ${look.cls}`;
   return pool ? <button onClick={() => onFill(pool)} aria-label={`Find a course for ${n.text}`} className={`${base} hover:bg-canvas`}>{body}</button> : <span className={base}>{body}</span>;
 }
 

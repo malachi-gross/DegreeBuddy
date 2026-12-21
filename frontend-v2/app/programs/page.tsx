@@ -7,6 +7,7 @@ import { useSchool } from "../providers";
 import { Button, PageHeader, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { usePlan } from "@/lib/plan";
+import { Checkbox } from "@/components/controls";
 
 const label = (k: string) => k.replace("_", " ");
 
@@ -27,12 +28,12 @@ export default function Programs() {
     <main className="mx-auto max-w-[1100px]">
       <PageHeader title="Programs" sub="Track a major or minor and the plan page audits every requirement as you add courses." />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div role="tablist" aria-label="Program type" className="flex flex-wrap gap-1 rounded-full bg-white p-1.5 shadow-card">
-          {kinds.map((k) => <button key={k} role="tab" aria-selected={k === kind} onClick={() => setKind(k)} className={`rounded-full px-4 py-1.5 text-sm font-semibold capitalize transition-colors ${k === kind ? "bg-accent text-accent-ink" : "text-ink-2 hover:bg-canvas"}`}>{label(k)} <span className="opacity-60">{count(k)}</span></button>)}
+        <div role="tablist" aria-label="Program type" className="flex flex-wrap gap-1 rounded-md bg-white p-1.5 shadow-card">
+          {kinds.map((k) => <button key={k} role="tab" aria-selected={k === kind} onClick={() => setKind(k)} className={`rounded-md px-4 py-1.5 text-sm font-semibold capitalize transition-colors ${k === kind ? "bg-accent text-accent-ink" : "text-ink-2 hover:bg-canvas"}`}>{label(k)} <span className="opacity-60">{count(k)}</span></button>)}
         </div>
-        <label className="flex min-w-48 flex-1 items-center gap-2 rounded-full bg-white px-4 py-2.5 shadow-card"><Search size={16} aria-hidden /><span className="sr-only">Filter programs</span>
+        <label className="flex min-w-48 flex-1 items-center gap-2 rounded-md bg-white px-4 py-2.5 shadow-card"><Search size={16} aria-hidden /><span className="sr-only">Filter programs</span>
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Filter by name" className="min-w-0 flex-1 bg-transparent outline-none" /></label>
-        <label className="flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold shadow-card"><input type="checkbox" checked={onlyAudit} onChange={(e) => setOnlyAudit(e.target.checked)} />Audit available</label>
+        <span className="rounded-lg bg-white px-4 py-2 shadow-card"><Checkbox checked={onlyAudit} onChange={setOnlyAudit}>Audit available</Checkbox></span>
       </div>
       {!res.data && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 9 }, (_, i) => <Skeleton key={i} className="h-28 rounded-3xl" />)}</div>}
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -42,7 +43,7 @@ export default function Programs() {
             <li key={p.slug} className={`flex flex-col justify-between gap-3 rounded-3xl p-4 shadow-card ${on ? "bg-prog-1" : "bg-white"}`}>
               <Link href={`/programs/${p.slug}`} className="font-semibold leading-snug hover:underline">{p.name}</Link>
               <div className="flex items-center justify-between gap-2">
-                {p.has_rules ? <span className="rounded-full bg-gen px-2.5 py-0.5 text-xs font-semibold">Audit available</span> : <span className="text-xs text-ink-2" title="Requirements have not been machine-read yet">Coming soon</span>}
+                {p.has_rules ? <span className="rounded-md bg-gen px-2.5 py-0.5 text-xs font-semibold">Audit available</span> : <span className="text-xs text-ink-2" title="Requirements have not been machine-read yet">Coming soon</span>}
                 <Button size="md" variant={on ? "primary" : "ghost"} disabled={!p.has_rules} onClick={() => toggleProgram(p.slug)} aria-pressed={!!on}>
                   {on ? <><Check size={15} aria-hidden />Tracking</> : <><Plus size={15} aria-hidden />Track</>}
                 </Button>

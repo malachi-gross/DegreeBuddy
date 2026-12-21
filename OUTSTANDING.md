@@ -4,6 +4,13 @@ Add items as we find them; delete or move to "Done" when finished. Quick, relate
 Longer background lives in `STATUS.md`.
 
 ## UI
+Identity direction chosen: school-first (the school's color, name and monogram carry the page; "by Pathfinder" is a small credit). See `UI_REVIEW.md` for the review and the mockups' rationale.
+- [x] Phase 1-3 done: school theme as config data (accent, deep, on_accent, tint, short_name, monogram; contrast-tested), Zilla Slab + Public Sans, custom Select/Checkbox/Radio (Radix Select), new button hierarchy, flat 2px-ink look, school-colored header, one dismissible preview strip, independence disclaimer footer, phone header fixed
+- [ ] Phase 4, page rework: plan board density (collapse free electives into "+N open credits", status as icon menu, cards less loud), catalog (filters, add-to-plan, Gen Ed tag meaning), programs (grouping, drop the redundant "Audit available" chip), program detail (audit preview, sample plan as terms), a real home page with school choice, sign-in, audit modal, share dialog
+- [ ] Program color palette on the board is still fixed (first program uses the school tint; others are old pastels)
+- [ ] Name: "Pathfinder" not checked for existing products or trademarks
+- [ ] Real school logos/crests need the school's permission; the monogram is a plain letter
+- [ ] Mockups never covered phone layouts for the home page or dark mode
 - [ ] Tag legend on the plan board (which color = which program / Gen Ed / Elective)
 - [ ] Header polish: accent gradient, avatar chip for the signed-in user
 - [ ] Dark mode (CSS tokens)

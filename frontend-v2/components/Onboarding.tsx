@@ -9,12 +9,12 @@ export default function Onboarding({ programs, tracked, onToggle }: { programs: 
   const options = useMemo(() => programs.filter((p) => p.has_rules && p.kind !== "gen_ed" && p.name.toLowerCase().includes(text.toLowerCase())).slice(0, 8), [programs, text]);
   const steps = ["Set your starting term", "Pick a major or minor", "Auto-plan the rest"];
   return (
-    <section aria-label="Get started" className="mb-5 rounded-[26px] bg-white p-5 sm:p-6">
+    <section aria-label="Get started" className="mb-5 rounded-xl bg-white p-5 sm:p-6">
       <h2 className="text-xl font-bold tracking-tight">Start with what you are studying</h2>
       <ol className="mt-3 flex flex-wrap gap-2 text-sm font-semibold">
-        {steps.map((s, i) => <li key={s} className={`flex items-center gap-2 rounded-full px-3 py-1.5 ${i === 1 ? "bg-accent text-accent-ink" : "bg-canvas text-ink-2"}`}><span className="grid h-5 w-5 place-items-center rounded-full bg-white/70 text-xs">{i + 1}</span>{s}</li>)}
+        {steps.map((s, i) => <li key={s} className={`flex items-center gap-2 rounded-md px-3 py-1.5 ${i === 1 ? "bg-accent text-accent-ink" : "bg-canvas text-ink-2"}`}><span className="grid h-5 w-5 place-items-center rounded-full bg-white/70 text-xs">{i + 1}</span>{s}</li>)}
       </ol>
-      <label className="mt-4 flex items-center gap-2 rounded-full bg-canvas px-4 py-2.5">
+      <label className="mt-4 flex items-center gap-2 rounded-md bg-canvas px-4 py-2.5">
         <Search size={16} aria-hidden /><span className="sr-only">Search programs</span>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search majors and minors" className="min-w-0 flex-1 bg-transparent outline-none" />
       </label>

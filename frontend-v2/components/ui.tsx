@@ -11,20 +11,20 @@ export const STATUS_STYLE: Record<Status, { bar: string; chip: string; label: st
 
 export function StatusChip({ status }: { status: Status }) {
   const s = STATUS_STYLE[status];
-  return <span className={`inline-block shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${s.chip}`}>{s.label}</span>;
+  return <span className={`inline-block shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${s.chip}`}>{s.label}</span>;
 }
 
 export function Bar({ pct, status, label }: { pct: number; status: Status; label: string }) {
   const p = Math.max(0, Math.min(100, Math.round(pct)));
   return (
-    <div role="progressbar" aria-label={label} aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} className="h-3 rounded-full bg-canvas">
-      <div className={`h-3 rounded-full ${STATUS_STYLE[status].bar}`} style={{ width: `${p}%` }} />
+    <div role="progressbar" aria-label={label} aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} className="h-4 overflow-hidden rounded-sm border-2 border-ink bg-white">
+      <div className={`h-full ${STATUS_STYLE[status].bar}`} style={{ width: `${p}%` }} />
     </div>
   );
 }
 
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <section className={`rounded-[26px] bg-white p-5 shadow-card ${className}`}>{children}</section>;
+  return <section className={`rounded-xl bg-white p-5 shadow-card ${className}`}>{children}</section>;
 }
 
 export function Skeleton({ className = "" }: { className?: string }) {
@@ -37,27 +37,27 @@ export function PlanSkeleton() {
       <Skeleton className="h-10 w-72" />
       <Skeleton className="h-5 w-96 max-w-full" />
       <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-32 rounded-[24px]" />)}
+        {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-32 rounded-xl" />)}
       </div>
     </div>
   );
 }
 
 const BTN = {
-  primary: "bg-ink text-white hover:bg-ink/90",
-  accent: "bg-accent text-accent-ink hover:brightness-95",
-  secondary: "bg-white text-ink hover:bg-white/70 shadow-card",
-  ghost: "bg-ink/5 text-ink-3 hover:bg-ink/10",
-  soft: "bg-prog-1 text-ink hover:brightness-95",
-  danger: "bg-white text-warn-ink hover:bg-ink/5 shadow-card",
+  primary: "border-2 border-ink bg-ink text-white hover:bg-ink/90",
+  accent: "border-2 border-ink bg-accent text-accent-ink hover:brightness-95",
+  secondary: "border-2 border-ink bg-white text-ink hover:bg-tint",
+  ghost: "border-2 border-transparent text-ink-3 hover:border-ink/25 hover:bg-ink/5",
+  soft: "border-2 border-transparent bg-tint text-ink hover:border-ink",
+  danger: "border-2 border-warn-ink bg-white text-warn-ink hover:bg-warn-ink/5",
 } as const;
-const SIZE = { sm: "px-3.5 py-1.5 text-sm", md: "px-4 py-2 text-sm", lg: "px-5 py-2.5" } as const;
+const SIZE = { sm: "px-3 py-1 text-sm", md: "px-4 py-1.5 text-sm", lg: "px-5 py-2.5" } as const;
 
-/** Single source for pill buttons. Pass href to render a link. */
+/** Single source for buttons. Pass href to render a link. */
 export function Button({ variant = "secondary", size = "md", className = "", href, ...rest }: {
   variant?: keyof typeof BTN; size?: keyof typeof SIZE; href?: string; className?: string;
 } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  const cls = `inline-flex items-center justify-center gap-1.5 rounded-full font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${BTN[variant]} ${SIZE[size]} ${className}`;
+  const cls = `inline-flex items-center justify-center gap-1.5 rounded-md font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${BTN[variant]} ${SIZE[size]} ${className}`;
   if (href) return <Link href={href} className={cls}>{rest.children}</Link>;
   return <button {...rest} className={cls} />;
 }

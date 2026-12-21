@@ -14,8 +14,9 @@ import { api } from "@/lib/api";
 import PlanBar from "@/components/PlanBar";
 import { cohortOf, toStudent, usePlan, visibleSlots, type PlannedCourse } from "@/lib/plan";
 import type { Audit, GeneratedPlan, NodeResult, PlanOptions, PoolRequest, StudentIn } from "@/lib/types";
+import { Select, Checkbox } from "@/components/controls";
 
-const PALETTE = ["#d5e4ff", "#ffe3cb", "#e8e2f6", "#fde7ef"];
+const PALETTE = ["var(--color-prog-1)", "#ffe3cb", "#e8e2f6", "#fde7ef"];
 const GEN = "#d3f0e0", FREE = "#eef1f6";
 
 function useDebounced<T>(v: T, ms = 350): T {
@@ -125,16 +126,10 @@ export default function PlanPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <label className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-card">Starting
-              <select aria-label="Entry term" value={plan.entry.season} onChange={(e) => setEntry({ ...plan.entry, season: e.target.value })} className="bg-transparent capitalize">
-                {seasons.map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-              <select aria-label="Entry year" value={plan.entry.year} onChange={(e) => setEntry({ ...plan.entry, year: Number(e.target.value) })} className="bg-transparent">
-                {Array.from({ length: 8 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => <option key={y}>{y}</option>)}
-              </select>
-            </label>
-            <label className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold"><input type="checkbox" checked={plan.showSummers} onChange={(e) => setShowSummers(e.target.checked)} />Show summers</label>
-            <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold">{total} / {degree} credits</span>
+            <Select label="Entry term" prefix="Start" value={plan.entry.season} onChange={(season) => setEntry({ ...plan.entry, season })} options={seasons.map((n) => ({ value: n, label: n[0].toUpperCase() + n.slice(1) }))} />
+            <Select label="Entry year" value={plan.entry.year} onChange={(year) => setEntry({ ...plan.entry, year })} options={Array.from({ length: 8 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => ({ value: y, label: String(y) }))} />
+            <Checkbox checked={plan.showSummers} onChange={setShowSummers}>Show summers</Checkbox>
+            <span className="px-2 text-sm font-bold tabular-nums text-ink-2">{total} / {degree} credits</span>
             {audits.length > 0 && <Button variant="soft" size="md" onClick={() => setDetail(audits[0].slug)} className="lg:hidden">View audit</Button>}
             <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
             <Button variant="secondary" onClick={() => window.print()} title="Opens the print dialog; choose Save as PDF"><Printer size={14} aria-hidden />Print</Button>
@@ -142,7 +137,7 @@ export default function PlanPage() {
           </div>
         </div>
         {preview && (
-          <div role="region" aria-label="Auto-plan preview" className="mb-4 space-y-2 rounded-[22px] bg-white p-4 outline-dashed outline-2 -outline-offset-4 outline-ink/30">
+          <div role="region" aria-label="Auto-plan preview" className="mb-4 space-y-2 rounded-xl bg-white p-4 outline-dashed outline-2 -outline-offset-4 outline-ink/30">
             <p className="font-semibold">Previewing an auto-generated plan <span className="font-normal text-ink-2">· dashed cards are suggestions. Nothing is saved yet.</span></p>
             <p className="text-sm text-ink-2">{preview.result.message}</p>
             {!!preview.result.skipped?.length && (
@@ -161,7 +156,7 @@ export default function PlanPage() {
         {leftOut.length > 0 && !preview && (
           <div role="note" className="mb-4 flex items-start gap-3 rounded-2xl bg-[#fff1e4] px-4 py-3 text-sm">
             <p className="flex-1"><strong>Not scheduled by Auto-plan:</strong> {leftOut.map((s) => `${s.code} (${s.reason})`).join("; ")}. They remain open in your degree audit. Check them with your advisor.</p>
-            <button onClick={() => setLeftOut([])} aria-label="Dismiss" className="rounded-full p-0.5 hover:bg-white/70"><X size={16} /></button>
+            <button onClick={() => setLeftOut([])} aria-label="Dismiss" className="rounded-md p-0.5 hover:bg-white/70"><X size={16} /></button>
           </div>
         )}
         <Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} />

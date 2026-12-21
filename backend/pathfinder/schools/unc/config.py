@@ -12,7 +12,7 @@ UNC = SchoolConfig(
         "unc.global_language": "Global Language proficiency marker",
     },
     evaluable_condition_kinds=("gpa", "residency"),
-    theme={"accent": "#4B9CD3"},
+    theme={"accent": "#4B9CD3", "deep": "#13294B", "on_accent": "#13294B", "tint": "#E8F2FA", "short_name": "Carolina", "monogram": "C"},
     email_domains=("unc.edu",),
     engine={"honors_suffix": "H", "term_credit_limits": [12, 18], "degree_credits": 120,
             # UNC's summer has two sessions; modelled as one optional term for now

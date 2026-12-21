@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import type { PlannedCourse } from "@/lib/plan";
 import type { PoolRequest, Slot } from "@/lib/types";
+import { Select } from "@/components/controls";
 
 export default function CoursePicker({ edition, term: initialTerm, slots, have, suggest, onPick, onClose }: {
   edition: number; term: number; slots: Slot[]; have: Set<string>; suggest?: PoolRequest; onPick: (c: PlannedCourse) => void; onClose: () => void;
@@ -26,25 +27,20 @@ export default function CoursePicker({ edition, term: initialTerm, slots, have, 
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-[8vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={suggest ? `Courses for ${suggest.title}` : "Add a course"} className="flex max-h-[80vh] w-full max-w-xl flex-col gap-3 rounded-[26px] bg-white p-5 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label={suggest ? `Courses for ${suggest.title}` : "Add a course"} className="flex max-h-[80vh] w-full max-w-xl flex-col gap-3 rounded-xl bg-white p-5 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">{suggest ? "Courses that count here" : "Add a course"}</h2>
             {suggest && <p className="text-sm text-ink-2">{suggest.title}</p>}
           </div>
-          <button onClick={onClose} aria-label="Close" className="rounded-full p-1.5 hover:bg-canvas"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Close" className="rounded-md p-1.5 hover:bg-canvas"><X size={18} /></button>
         </div>
         <div className="flex flex-wrap gap-2">
-          <label className="flex min-w-0 flex-1 basis-56 items-center gap-2 rounded-full bg-canvas px-4 py-2.5">
+          <label className="flex min-w-0 flex-1 basis-56 items-center gap-2 rounded-md bg-canvas px-4 py-2.5">
             <Search size={16} aria-hidden /><span className="sr-only">Search courses</span>
             <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={suggest ? "Narrow by code or title" : "Search by code or title, e.g. COMP 210"} className="min-w-0 flex-1 bg-transparent outline-none" />
           </label>
-          <label className="flex items-center gap-2 rounded-full bg-canvas px-4 py-2.5 text-sm">Add to
-            <select value={term} onChange={(e) => setTerm(Number(e.target.value))} className="bg-transparent font-semibold">
-              <option value={-1}>Before college</option>
-              {slots.map((sl) => <option key={sl.ordinal} value={sl.ordinal}>{sl.label}</option>)}
-            </select>
-          </label>
+          <Select label="Add to" prefix="Add to" value={term} onChange={setTerm} options={[{ value: -1, label: "Before college" }, ...slots.map((sl) => ({ value: sl.ordinal, label: sl.label }))]} />
         </div>
         <ul className="-mx-1 flex-1 overflow-y-auto px-1">
           {!suggest && q.length < 2 && <li className="px-2 py-6 text-center text-ink-2">Type at least two characters.</li>}

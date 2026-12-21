@@ -45,11 +45,11 @@ export default function SharedPlanPage({ params }: { params: Promise<{ token: st
   const shown = slots.filter((s) => !s.optional || by(s.ordinal).length > 0);
 
   const Term = ({ label, term }: { label: string; term: number }) => (
-    <section aria-label={label} className="rounded-[24px] bg-white/65 p-3 print:border print:border-ink/20">
+    <section aria-label={label} className="rounded-xl bg-white/65 p-3 print:border print:border-ink/20">
       <div className="mb-2 flex items-center justify-between px-1.5"><h2 className="font-semibold">{label}</h2><span className="text-[13px] text-ink-2">{credits(term)} cr</span></div>
       <ul className="space-y-1.5">
         {by(term).map((c) => (
-          <li key={c.code} className="rounded-[14px] bg-white px-3 py-2 text-sm print:border print:border-ink/10">
+          <li key={c.code} className="rounded-xl bg-white px-3 py-2 text-sm print:border print:border-ink/10">
             <b>{c.placeholder ? "Elective" : c.code}</b> <span className="text-ink-3">· {c.credits} cr{statusLabel[c.status] ? ` · ${statusLabel[c.status]}` : ""}</span>
             <div className="text-ink-2">{c.title}</div>
           </li>
@@ -73,7 +73,7 @@ export default function SharedPlanPage({ params }: { params: Promise<{ token: st
         </div>
       </div>
       {slugs.length > 0 && (
-        <section aria-label="Programs" className="mb-5 rounded-[24px] bg-white p-4">
+        <section aria-label="Programs" className="mb-5 rounded-xl bg-white p-4">
           <h2 className="mb-2 text-lg font-semibold">Programs</h2>
           <ul className="grid gap-2 sm:grid-cols-2">
             {slugs.map((s) => {

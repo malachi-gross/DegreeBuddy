@@ -23,10 +23,10 @@ export default function ShareDialog({ planId, onClose }: { planId: string; onClo
   return (
     <div role="dialog" aria-modal="true" aria-label="Share your plan" className="fixed inset-0 z-30 grid place-items-center bg-ink/30 p-4 print:hidden" onClick={onClose}
       onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
-      <div className="max-h-[85vh] w-full max-w-md overflow-auto rounded-[26px] bg-white p-5" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[85vh] w-full max-w-md overflow-auto rounded-xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-xl font-bold">Share your plan</h2>
-          <button onClick={onClose} aria-label="Close" autoFocus className="rounded-full p-1 hover:bg-canvas"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Close" autoFocus className="rounded-md p-1 hover:bg-canvas"><X size={18} /></button>
         </div>
         <p className="mt-1 text-sm text-ink-2">Anyone with the link can view a read-only copy of this plan as it is right now. Later changes are not included, and your email is never shown. Links expire after 90 days.</p>
         {url ? (

@@ -14,7 +14,7 @@ export function SegBar({ t, label, tall }: { t: Tally; label: string; tall?: boo
   const done = pct(t, "done") + pct(t, "inprog"), planned = pct(t, "planned");
   return (
     <div role="img" aria-label={`${label}: ${done}% done or in progress, ${planned}% planned, ${pct(t, "unknown")}% needs a look, ${pct(t, "missing")}% still to do`}
-      className={`flex w-full overflow-hidden rounded-full bg-canvas ${tall ? "h-4" : "h-3"}`}>
+      className={`flex w-full overflow-hidden rounded-sm border-2 border-ink bg-white ${tall ? "h-4" : "h-3"}`}>
       {SEG.filter((s) => s.key !== "missing").map((s) => t[s.key] > 0 && <div key={s.key} className={s.cls} style={{ width: `${(100 * t[s.key]) / sum}%` }} />)}
     </div>
   );

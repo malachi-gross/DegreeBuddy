@@ -16,7 +16,7 @@ export default function ProgramPage({ params }: { params: Promise<{ slug: string
   const q = useQuery({ queryKey: ["program", edition, slug], queryFn: () => api.program(edition!, slug), enabled: edition != null, retry: false });
   if (q.error) return <main className="mx-auto max-w-3xl"><Card>Program not found. <Link href="/programs" className="font-semibold underline">Back to programs</Link></Card></main>;
   const p = q.data;
-  if (!p) return <main className="mx-auto max-w-5xl space-y-4"><Skeleton className="h-28 rounded-[26px]" /><Skeleton className="h-48 rounded-[26px]" /></main>;
+  if (!p) return <main className="mx-auto max-w-5xl space-y-4"><Skeleton className="h-28 rounded-xl" /><Skeleton className="h-48 rounded-xl" /></main>;
   const hasRules = summary.data?.find((x) => x.slug === slug)?.has_rules ?? false;
   const on = !!plan?.programs.includes(slug);
   return (

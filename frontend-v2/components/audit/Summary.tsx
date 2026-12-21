@@ -39,7 +39,7 @@ export default function Summary({ audits, names, tracked, loading, error, onOpen
                   ))}
                 </ol>
               )}
-              <button onClick={() => onOpen(a.slug)} className="mt-3 inline-flex items-center gap-1 rounded-full bg-canvas px-3.5 py-1.5 text-sm font-semibold hover:bg-ink/10">
+              <button onClick={() => onOpen(a.slug)} className="mt-3 inline-flex items-center gap-1 rounded-md bg-canvas px-3.5 py-1.5 text-sm font-semibold hover:bg-ink/10">
                 Full audit <ArrowRight size={14} aria-hidden />
               </button>
             </div>
