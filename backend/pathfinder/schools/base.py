@@ -18,7 +18,7 @@ class SchoolConfig:
     evaluable_condition_kinds: tuple[str, ...] = ()      # condition kinds the audit engine may evaluate for this school
     filter_attributes: tuple[str, ...] = ()  # attribute keys offered as catalog filters
     attribute_labels: dict[str, str] = field(default_factory=dict)  # course attribute value -> plain-language name for catalog filters and chips
-    theme: dict[str, str] = field(default_factory=dict)  # accent (school color), deep (dark companion), on_accent (text color on the accent), tint (pale wash), short_name (header lockup), monogram (one letter);
+    theme: dict[str, str] = field(default_factory=dict)  # accent (school color), deep (dark companion), on_accent (text color on the accent), tint (pale wash), short_name (header lockup), monogram (one letter, fallback when there is no logo), logo (path under the frontend's /schools/), logo_kind ("mark" = bare symbol beside the name, "wordmark" = full lockup on a white plate that already carries the name);
                                                          # all optional, the UI falls back to a neutral theme
     email_domains: tuple[str, ...] = ()                  # sign-in is limited to these email domains (and their subdomains)
     engine: dict = field(default_factory=dict)           # audit-engine knobs as plain data: honors_suffix, term_credit_limits, grade_points, pass_only_grades

@@ -1,3 +1,4 @@
+from pathlib import Path
 """Every registered school's colors must be readable: the UI puts text on the accent, on the deep color and on the tint."""
 import re
 from pathfinder.schools import all_schools
@@ -30,3 +31,7 @@ def test_every_school_theme_is_valid_and_readable():
         if "tint" in t:
             assert contrast("#16181D", t["tint"]) >= 7, f"{s.slug}: dark text on the tint is hard to read"
         assert 0 < len(t.get("monogram", "N")) <= 2 and len(t.get("short_name", "x")) <= 16
+        if "logo" in t:
+            assert t.get("logo_kind") in ("mark", "wordmark"), f"{s.slug}: logo_kind must be mark or wordmark"
+            public = Path(__file__).resolve().parents[3] / "frontend-v2" / "public"
+            assert (public / t["logo"].lstrip("/")).is_file(), f"{s.slug}: logo file missing under frontend-v2/public"

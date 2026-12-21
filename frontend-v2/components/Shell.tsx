@@ -35,10 +35,18 @@ export default function Shell({ children }: { children: ReactNode }) {
       <header className="bg-accent text-accent-ink print:hidden">
         <div className="flex h-16 items-center gap-3 px-4 sm:h-[88px] sm:gap-5 sm:px-8">
           <Link href="/plan" className="flex min-w-0 items-center gap-3 sm:gap-4" aria-label={`${name} degree planner, home`}>
-            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md border-[3px] border-current font-display text-xl font-bold sm:size-14 sm:text-3xl">{mono}</span>
+            {theme.logo && theme.logo_kind === "wordmark" ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={theme.logo} alt="" aria-hidden className="h-10 w-auto shrink-0 rounded-md bg-white px-2.5 py-1 sm:h-14 sm:px-3" />
+            ) : theme.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={theme.logo} alt="" aria-hidden className="h-10 w-auto shrink-0 sm:h-14" />
+            ) : (
+              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md border-[3px] border-current font-display text-xl font-bold sm:size-14 sm:text-3xl">{mono}</span>
+            )}
             <span className="min-w-0 leading-none">
-              <b className="block truncate font-display text-2xl font-bold sm:text-[34px]">{loading && !school ? "Pathfinder" : name}</b>
-              <span className="mt-1 hidden text-xs font-bold uppercase tracking-[0.14em] opacity-85 sm:block">Degree planner · by Pathfinder</span>
+              <b className={`block truncate font-display text-2xl font-bold sm:text-[34px] ${theme.logo_kind === "wordmark" ? "sr-only" : ""}`}>{loading && !school ? "Pathfinder" : name}</b>
+              <span className={`hidden text-xs font-bold uppercase tracking-[0.14em] opacity-85 sm:block ${theme.logo_kind === "wordmark" ? "" : "mt-1"}`}>Degree planner · by Pathfinder</span>
             </span>
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">

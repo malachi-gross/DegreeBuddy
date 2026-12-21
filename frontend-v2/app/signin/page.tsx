@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { useSchool } from "@/app/providers";
 import { api, ApiError } from "@/lib/api";
@@ -18,9 +19,10 @@ export default function SignIn() {
   }
 
   return (
-    <main className="mx-auto max-w-md pt-8">
-      <Card>
-        <h1 className="text-2xl font-bold">Sign in</h1>
+    <main className="mx-auto max-w-md pt-4 sm:pt-10">
+      <Card className="!p-6 sm:!p-8">
+        <h1 className="text-3xl font-bold">Sign in</h1>
+        <ul className="mt-3 space-y-1 text-sm text-ink-2"><li>✓ Keep your plan across devices</li><li>✓ Share it with an advisor by link</li><li>✓ Your current plan moves into your account</li></ul>
         {state.kind === "sent" ? (
           <div role="status" className="mt-3 space-y-2">
             <p className="font-semibold">Check your email.</p>
@@ -32,11 +34,11 @@ export default function SignIn() {
             <p className="text-ink-2">Use your school email{domain ? ` (@${domain})` : ""}. We email you a one-time link, so there is no password.</p>
             <label className="block text-sm font-semibold">School email
               <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={domain ? `you@${domain}` : "you@school.edu"}
-                className="mt-1 w-full rounded-2xl bg-canvas px-4 py-3 text-base font-normal" />
+                className="mt-1 w-full rounded-md border-2 border-ink bg-white px-4 py-3 text-base font-normal outline-none focus:shadow-pop" />
             </label>
             {state.kind === "error" && <p role="alert" className="text-sm text-warn-ink">{state.msg}</p>}
             <Button variant="primary" size="lg" disabled={state.kind === "sending"}>{state.kind === "sending" ? "Sending…" : "Email me a link"}</Button>
-            <p className="text-xs text-ink-2">Signing in is optional. Without it your plan stays in this browser.</p>
+            <p className="text-xs text-ink-2">Signing in is optional. Without it your plan stays in this browser. <Link href="/plan" className="font-semibold underline">Back to my plan</Link></p>
           </form>
         )}
       </Card>
