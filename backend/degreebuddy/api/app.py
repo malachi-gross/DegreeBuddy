@@ -15,11 +15,12 @@ from degreebuddy.db.models import CatalogEdition, Course, CourseAlias, Program, 
 from degreebuddy.db.session import make_engine, make_session_factory
 from degreebuddy.engine.config import EngineConfig
 from degreebuddy.api.account_routes import build_router as build_account_router
+from degreebuddy.api.advisor_routes import build_router as build_advisor_router
 from degreebuddy.api.share_routes import build_router as build_share_router
 from degreebuddy.api.student_routes import CatalogCache, build_router, servable
 
 
-def create_app(session_factory: sessionmaker | None = None, mailer=None) -> FastAPI:
+def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor_client=None) -> FastAPI:
     factory = session_factory or make_session_factory(make_engine())
     app = FastAPI(title="DegreeBuddy API", version="0.1")
     origins = [o for o in env("DEGREEBUDDY_CORS_ORIGINS", "http://localhost:3000").split(",") if o]
@@ -43,6 +44,7 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None) -> Fast
     app.include_router(build_router(db, CatalogCache()))
     app.include_router(build_account_router(db, mailer))
     app.include_router(build_share_router(db))
+    app.include_router(build_advisor_router(db, lambda: advisor_client) if advisor_client else build_advisor_router(db))
 
     @app.get("/health")
     def health():

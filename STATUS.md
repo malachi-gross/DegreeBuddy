@@ -24,6 +24,10 @@ Everything parsed sits in **draft** catalog editions. Nothing is published or de
 - Screenshots at 1440 and 390 px (real phone emulation) showed no horizontal overflow for the pages touched.
 - Known flake: nutrition-sciences applied-nutrition concentration fails planner verification about 40% of the time (the engine's greedy overlap allocation). German education concentration skips 30 requirements and takes about 10 s.
 
+## 2b. Added this session
+
+`/advisor/status` and `/advisor/chat` (signed-in only, 30 questions/hour/user, summary built client-side, no name or email sent). Second dev servers: `NEXT_DIST_DIR=.next-dev2 NEXT_PUBLIC_API_URL=http://localhost:8001 npx next dev -p 3001` beside an API on 8001 (set `DEGREEBUDDY_CORS_ORIGINS` and `DEGREEBUDDY_APP_ORIGIN` to port 3001). Python package is `degreebuddy` (run uvicorn with `degreebuddy.api.app:create_app`); the DB name and user in the dev Postgres are still `pathfinder`. Backup of the dev DB before the rename: scratchpad `pathfinder_backup.sql` (not durable).
+
 ## 3. What is next
 
 See `OUTSTANDING.md`, "Next session". In short: audit modal and share dialog polish, quick add-to-plan on catalog cards, sample plan as a term grid, then 768 px and dark mode checks. Bigger open items: human spot-check of parsed rules, major + concentration as one choice, planner preferences, deploy and publish gate.

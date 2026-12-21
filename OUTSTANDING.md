@@ -4,11 +4,13 @@ Add items as we find them; delete or move to "Done" when finished. Quick, relate
 Longer background lives in `STATUS.md`.
 
 ## Next session (start here)
-Estimated 1 hour for all three, in this order:
-1. Audit modal polish (`components/audit/`): restyle requirement rows, status chips and progress bars to match the board; check at 390 px. About 20 min.
-2. Share dialog polish (`components/ShareDialog.tsx`): layout, copy-link button, on/off states. About 10 min.
-3. Quick add-to-plan from catalog cards (compact term picker inside a card, reusing `components/AddToPlan.tsx` logic), and add-to-plan from program sample-plan rows. About 15 min.
-Then: sample plan as a term grid on program detail, 768 px check, dark mode. After each change re-check every page at 390 / 768 / 1440 with real device emulation, run `tsc`, `eslint`, the production build and `pytest`, and commit.
+Done in the DegreeBuddy session: rename (package, env vars with fallbacks, CSRF header, localStorage migration), brand (wordmark, home header and hero, school header lockup), audit modal and share dialog restyle, quick add-to-plan on catalog cards and sample-plan rows, sample plan as term grid, calendar (.ics) export, course import (paste transcript), AI advisor panel + `/advisor` API (needs `ANTHROPIC_API_KEY`; untested against the live API, covered by unit tests with a fake client).
+Still to do, in order:
+1. Dark mode (needs a token pass: many components use `bg-white` / `text-white` directly, so a plain variable swap breaks buttons).
+2. Planner preferences (max credits per term, light spring) in `planner/generate.py` + `AutoPlan.tsx`.
+3. "What if I switch majors" comparison.
+4. Header avatar chip; plan toolbar wraps awkwardly at 1440 (Clear on its own row); 768 px pass on every page; full click-through QA of both schools.
+5. Live test of the advisor with a real key.
 
 ## UI
 Identity direction chosen: school-first (the school's color, name and monogram carry the page; "by DegreeBuddy" is a small credit). See `UI_REVIEW.md` for the review and the mockups' rationale.
