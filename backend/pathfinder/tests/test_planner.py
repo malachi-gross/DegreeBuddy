@@ -224,3 +224,57 @@ def test_course_cap_inside_a_credit_requirement_is_not_over_counted():
     for _ in range(12):
         res = generate_plan(cat, student(), ["p"])
         assert res.status == "ok" and res.audits[0]["status"] == "satisfied", (res.status, res.message)
+
+
+def test_selection_the_catalog_cannot_fill_is_skipped_not_fatal():
+    """'6 credits from this list' when only two 3-credit-short courses of the list exist (the rest are stale codes)."""
+    prog = {"p": {"sections": [sec("Core", {"type": "all_of", "children": [C("AAA 100"), sel([{"codes": ["AAA 200", "GHOST 100", "GHOST 200"]}], min_credits=9, label="Nine hours")]})]}}
+    res = generate_plan(cat_of(CODES, {}, prog), student(), ["p"])
+    assert res.status == "verified_with_gaps", (res.status, res.message)
+    assert [s["code"] for s in res.skipped] == ["Nine hours"]
+
+
+def test_course_whose_only_other_route_is_permission_is_skipped_not_fatal():
+    """'AAA 200 needs a course that is not in the catalog, or permission' leaves permission alone, which no plan can meet."""
+    reqs = {"AAA 200": {"root": {"type": "any_of", "children": [C("GHOST 100"), {"type": "condition", "kind": "approval", "text": "departmental approval"}]}}}
+    prog = {"p": {"sections": [sec("Core", {"type": "all_of", "children": [C("AAA 100"), C("AAA 200")]})]}}
+    res = generate_plan(cat_of(CODES, reqs, prog), student(), ["p"])
+    assert res.status == "verified_with_gaps", (res.status, res.message)
+    assert [s["code"] for s in res.skipped] == ["AAA 200"]
+
+
+def test_requirements_that_conflict_are_dropped_and_named():
+    """AAA 200 and AAA 300 each need the other first, so no horizon helps: the plan still comes back and names what it left out."""
+    reqs = {"AAA 200": {"root": C("AAA 300")}, "AAA 300": {"root": C("AAA 200")}}
+    prog = {"p": {"sections": [sec("Core", {"type": "all_of", "children": [C("AAA 200"), C("BBB 100")]})]}}
+    res = generate_plan(cat_of(CODES, reqs, prog), student(), ["p"])
+    assert res.status == "verified_with_gaps", (res.status, res.message)
+    assert [s["code"] for s in res.skipped] == ["AAA 200"] and "BBB 100" in {i.code for i in res.items}
+
+
+def test_corequisite_completed_earlier_still_counts():
+    reqs = {"AAA 200": {"root": C("AAA 100", timing="concurrent_only")}}
+    prog = {"p": {"sections": [sec("Core", {"type": "all_of", "children": [C("AAA 200")]})]}}
+    res = generate_plan(cat_of(CODES, reqs, prog), student(("AAA 100", 0, "completed", "A")), ["p"])
+    assert res.status in ("ok", "verified_with_gaps") and {i.code for i in res.items} == {"AAA 200"}, (res.status, res.message)
+
+
+def test_course_does_not_satisfy_its_own_requisite_select():
+    """AAA 400 needs 'another AAA course of level 100+ in the same term': AAA 400 itself must not count."""
+    reqs = {"AAA 400": {"root": sel([{"subjects": ["AAA"], "level_min": 100}], min_courses=1, timing="concurrent_only")}}
+    prog = {"p": {"sections": [sec("Core", {"type": "all_of", "children": [C("AAA 400")]})]}}
+    for _ in range(5):
+        res = generate_plan(cat_of(CODES, reqs, prog), student(), ["p"])
+        assert res.status in ("ok", "verified_with_gaps"), (res.status, res.message)
+        t400 = term_of(res, "AAA 400")
+        assert any(i.code != "AAA 400" and i.code.startswith("AAA") and i.term <= t400 for i in res.items)
+
+
+def test_mutually_exclusive_courses_are_not_both_planned():
+    """'Credit for AAA 100 or BBB 100, not both'. The cheapest pair from the list would be AAA 100 + BBB 100; AAA 300 needs AAA 100, so BBB 100 must be left out."""
+    prog = {"p": {"sections": [sec("Pick", sel([{"codes": ["AAA 100", "BBB 100", "AAA 300"]}], min_courses=2))],
+                  "constraints": [{"kind": "mutually_exclusive", "codes": ["AAA 100", "BBB 100"], "text": "credit for either, not both"}]}}
+    for _ in range(3):
+        res = generate_plan(cat_of(CODES, REQS, prog), student(), ["p"])
+        assert res.status in ("ok", "verified_with_gaps"), (res.status, res.message)
+        assert "BBB 100" not in {i.code for i in res.items}, [i.code for i in res.items]

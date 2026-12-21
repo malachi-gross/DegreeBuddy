@@ -34,7 +34,9 @@ def test_prereq_before_vs_concurrent():
     assert check_requisites(cat2, S(("AAA 100", 1, "planned")), "AAA 200", 1).status == Status.SATISFIED
     assert check_requisites(cat2, S(("AAA 100", 2, "planned")), "AAA 200", 1).status == Status.UNSATISFIED
     cat3 = cat_with({"AAA 200": req(course("AAA 100", timing="concurrent_only"))})
-    assert check_requisites(cat3, S(("AAA 100", 0, "completed", "A")), "AAA 200", 1).status == Status.UNSATISFIED
+    assert check_requisites(cat3, S(("AAA 100", 0, "completed", "A")), "AAA 200", 1).status == Status.SATISFIED    # a corequisite finished earlier still counts
+    assert check_requisites(cat3, S(("AAA 100", 1, "planned")), "AAA 200", 1).status == Status.SATISFIED
+    assert check_requisites(cat3, S(("AAA 100", 2, "planned")), "AAA 200", 1).status == Status.UNSATISFIED         # but not a later one
 
 
 def test_min_grade_and_failed_courses():

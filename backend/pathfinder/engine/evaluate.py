@@ -52,7 +52,7 @@ def _timing_ok(e: Enrollment, timing: str, at_term: int | None) -> bool:
         return e.term < at_term
     if timing == "concurrent_ok":
         return e.term <= at_term
-    return e.term == at_term  # concurrent_only
+    return e.term <= at_term  # concurrent_only: a corequisite already completed in an earlier term also satisfies it (as registrars apply it)
 
 
 def usable_enrollments(ctx: Ctx, timing: str, min_grade: str | None):
