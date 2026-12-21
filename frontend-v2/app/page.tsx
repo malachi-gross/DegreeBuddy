@@ -164,7 +164,7 @@ function SchoolRow({ schools, active, onPreview, onPick, paused }: { schools: Sc
             <img src={t.logo} alt="" className="size-7 object-contain" />
           ) : <b className="font-display text-lg">{t.monogram ?? s.name[0]}</b>}
         </span>
-        <span className="leading-tight"><b className="block">{t.short_name ?? s.name}</b>{t.nickname && <span className={`block text-xs ${on ? "opacity-85" : "text-ink-2"}`}>{t.nickname}</span>}</span>
+        <b>{t.short_name ?? s.name}</b>
       </button>
     );
   };
