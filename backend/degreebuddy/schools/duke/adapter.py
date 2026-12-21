@@ -32,6 +32,29 @@ def curriculum_tags(raw: list[str]) -> dict[str, str]:
     return out
 
 
+REQ_START = re.compile(r"(?<![A-Za-z] )\b(?:Prerequisites?|Corequisites?|Prerequisites? or corequisites?)\s*:", re.I)
+REQ_TAIL = re.compile(r"^(?:Instructor|Consent|Permission|Seniors?|Juniors?|Sophomores?|First-year|Open only)\b")
+SENTENCE = re.compile(r"(?<=\.)\s+(?=[A-Z])")
+
+
+def requisite_text(description: str) -> str:
+    """Duke prints prerequisites inside the course description ("Prerequisite: Computer Science 101 or 116. Instructor consent
+    required."), not in a field. Take that sentence, plus an immediately following consent / standing / open-to note.
+    A merely recommended prerequisite is advice, not a rule, so it is left out."""
+    d = " ".join((description or "").split())
+    for m in REQ_START.finditer(d):
+        if re.search(r"\bRecommended\s+$", d[:m.start()], re.I):
+            continue
+        sents = SENTENCE.split(d[m.start():])
+        out = [sents[0]]
+        for t in sents[1:]:
+            if not REQ_TAIL.match(t):
+                break
+            out.append(t)
+        return " ".join(out).strip()
+    return ""
+
+
 def course_from_json(d: dict) -> Course | None:
     subj, num = (d.get("subjectCode") or "").strip(), (d.get("courseNumber") or "").strip()
     if not subj or not num:
@@ -46,7 +69,7 @@ def course_from_json(d: dict) -> Course | None:
         attrs["duke.offered"] = [d["courseTypicallyOffered"].strip()]
     title = (d.get("longName") or d.get("name") or "").strip()
     return Course(school_id="duke", catalog_year=CATALOG_YEAR, code=f"{subj} {num}", subject=subj, number=num, title=title,
-                  credits_min=min(lo, hi), credits_max=max(lo, hi), description=(d.get("description") or "").strip(),
+                  credits_min=min(lo, hi), credits_max=max(lo, hi), description=(d.get("description") or "").strip(), requisites_text=requisite_text(d.get("description") or ""),
                   grading=d.get("gradeMode") or None, repeat_rules="repeatable" if (d.get("credits") or {}).get("repeatable") else None,
                   attributes=attrs, source_url=BULLETIN + "/courses")
 

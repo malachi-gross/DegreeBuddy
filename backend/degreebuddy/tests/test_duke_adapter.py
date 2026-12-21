@@ -63,3 +63,18 @@ def test_trinity_curriculum_framework_counts_tags():
     pages = {"a": {"id": "a", "name": duke.GEN_ED_PAGE, "content": "<h2>Areas</h2><p>Complete the curriculum.</p>"}}
     fw = duke.framework_from_pages(pages, {c.code: c})
     assert fw[0].program_type == "gen_ed" and fw[0].blocks[-1] == {"kind": "attribute_tags", "attribute": "duke.curriculum", "counts": {"QS": 1, "CCI": 1}}
+
+
+def test_prerequisite_sentence_comes_from_the_description():
+    rt = duke.requisite_text
+    assert rt("Study of lists. Prerequisite: Computer Science 101, 102, or 116. Instructor consent required. Not open to students with credit for X.") == \
+        "Prerequisite: Computer Science 101, 102, or 116. Instructor consent required."
+    assert rt("Prerequisites: MATH 21 and Physics 25 or consent of instructor. Seniors only. Offered fall.") == \
+        "Prerequisites: MATH 21 and Physics 25 or consent of instructor. Seniors only."
+    assert rt("Recommended prerequisite: Biology 201L.") == ""      # advice, not a rule
+    assert rt("No prerequisite. Open to all.") == ""
+
+
+def test_course_carries_its_prerequisite_text():
+    c = duke.course_from_json(raw_course(description="Trees and graphs. Prerequisite: COMPSCI 201."))
+    assert c.requisites_text == "Prerequisite: COMPSCI 201." and "Trees and graphs" in c.description
