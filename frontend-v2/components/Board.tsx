@@ -153,6 +153,9 @@ export default function Board({ plan, slots, suggested, tagFor, issues, onMove, 
   };
   const sum = (t: number) => by(t).reduce((x, c) => x + c.credits, 0);
   const shown = slots.filter((sl) => !sl.optional || plan.showSummers || by(sl.ordinal).length > 0);
+  // academic years: a new year starts when a term name repeats (fall, spring, [summer], fall, ...)
+  const years: Slot[][] = [];
+  for (const sl of shown) { const last = years[years.length - 1]; if (last && !last.some((x) => x.name === sl.name)) last.push(sl); else years.push([sl]); }
   const legend: Tag[] = [];
   for (const c of plan.courses) { const t = c.placeholder ? FREE_TAG : tagFor(c.code); if (!legend.some((l) => l.label === t.label)) legend.push(t); }
 
@@ -164,13 +167,18 @@ export default function Board({ plan, slots, suggested, tagFor, issues, onMove, 
         <Legend tags={legend} inline />
         {by(-1).length === 0 && !locked && <ApChip onAdd={() => onAdd(-1)} />}
       </div>
-      <div className="grid items-start gap-3.5 @xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4">
-        {by(-1).length > 0 && <TermColumn term={-1} wide empty={false} label="Credit before college (AP, placement, transfer)" credits={sum(-1)} locked={locked} onAdd={() => onAdd(-1)}>{render(-1)}</TermColumn>}
-        {shown.map((sl) => (
-          <TermColumn key={sl.ordinal} empty={by(sl.ordinal).length === 0 && loadIssues(sl.ordinal).length === 0} term={sl.ordinal} label={sl.label} credits={sum(sl.ordinal)} cap={sl.credit_max} extra={sl.optional} locked={locked} onAdd={() => onAdd(sl.ordinal)}>
-            {render(sl.ordinal)}
-            {loadIssues(sl.ordinal).map((i, k) => <p key={k} className="border-t border-t-ink/15 px-3 py-1.5 text-xs text-warn-ink">{i.message}</p>)}
-          </TermColumn>
+      {by(-1).length > 0 && <div className="mb-3.5"><TermColumn term={-1} wide empty={false} label="Credit before college (AP, placement, transfer)" credits={sum(-1)} locked={locked} onAdd={() => onAdd(-1)}>{render(-1)}</TermColumn></div>}
+      {/* one block per academic year (fall + spring, plus a summer when shown) so a row never reads fall / spring / fall */}
+      <div className={`grid items-start gap-x-6 gap-y-3.5 ${years.every((y) => y.length <= 2) ? "@6xl:grid-cols-2" : ""}`}>
+        {years.map((yr, yi) => (
+          <div key={yi} className="grid grid-cols-1 items-start gap-3.5 @xl:[grid-template-columns:repeat(var(--a),minmax(0,1fr))] @3xl:[grid-template-columns:repeat(var(--b),minmax(0,1fr))]" style={{ "--a": Math.min(yr.length, 2), "--b": yr.length } as React.CSSProperties}>
+            {yr.map((sl) => (
+              <TermColumn key={sl.ordinal} empty={by(sl.ordinal).length === 0 && loadIssues(sl.ordinal).length === 0} term={sl.ordinal} label={sl.label} credits={sum(sl.ordinal)} cap={sl.credit_max} extra={sl.optional} locked={locked} onAdd={() => onAdd(sl.ordinal)}>
+                {render(sl.ordinal)}
+                {loadIssues(sl.ordinal).map((i, k) => <p key={k} className="border-t border-t-ink/15 px-3 py-1.5 text-xs text-warn-ink">{i.message}</p>)}
+              </TermColumn>
+            ))}
+          </div>
         ))}
       </div>
       </div>
