@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useSchool } from "@/app/providers";
 import { useMe } from "@/lib/auth";
 import AccountMenu from "./AccountMenu";
+import { BrandMark, Wordmark } from "./Brand";
 import { Select } from "./controls";
 
 const NAV = [
@@ -32,7 +33,16 @@ export default function Shell({ children }: { children: ReactNode }) {
   const isOn = (href: string) => path === href || path.startsWith(href + "/");
   return (
     <div className="flex min-h-screen min-w-0 flex-col overflow-x-clip">
-      <header className="bg-accent text-accent-ink print:hidden">
+      {path === "/" ? (
+        <header className="bg-[#14213d] text-white print:hidden">
+          <div className="flex h-16 items-center gap-3 px-4 sm:h-[88px] sm:px-8">
+            <Link href="/" aria-label="DegreeBuddy home"><Wordmark size={44} light className="[&>b]:text-[28px] sm:[&>b]:text-[34px]" /></Link>
+            <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3"><AccountMenu /></div>
+          </div>
+          <div aria-hidden className="h-1.5 bg-gradient-to-r from-[#cc0000] via-white/80 to-[#4b9cd3]" />
+        </header>
+      ) : (
+      <header className="bg-gradient-to-r from-accent to-[color-mix(in_srgb,var(--color-accent)_78%,black)] text-accent-ink print:hidden">
         <div className="flex h-16 items-center gap-3 px-4 sm:h-[88px] sm:gap-5 sm:px-8">
           <Link href="/plan" className="flex min-w-0 items-center gap-3 sm:gap-4" aria-label={`${name} degree planner, home`}>
             {theme.logo && theme.logo_kind === "wordmark" ? (
@@ -46,10 +56,12 @@ export default function Shell({ children }: { children: ReactNode }) {
             )}
             <span className="min-w-0 leading-none">
               <b className={`block truncate font-display text-2xl font-bold sm:text-[34px] ${theme.logo_kind === "wordmark" ? "sr-only" : ""}`}>{loading && !school ? "DegreeBuddy" : name}</b>
-              <span className={`hidden text-xs font-bold uppercase tracking-[0.14em] opacity-85 sm:block ${theme.logo_kind === "wordmark" ? "" : "mt-1"}`}>Degree planner · by DegreeBuddy</span>
+              <span className={`hidden text-xs font-bold uppercase tracking-[0.14em] opacity-85 sm:block ${theme.logo_kind === "wordmark" ? "" : "mt-1"}`}>Degree planner</span>
             </span>
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+            <Link href="/" aria-label="DegreeBuddy home" className="hidden rounded-lg bg-white px-3 py-2 shadow-sm lg:block"><Wordmark size={26} tint={theme.deep} /></Link>
+            <Link href="/" aria-label="DegreeBuddy home" className="rounded-lg lg:hidden"><BrandMark size={34} light tint={theme.deep} /></Link>
             {canSwitch && school && (
               <Select tone="band" label="Change school" iconOnlyOnPhone className="max-w-[8.5rem]" value={school.slug} onChange={chooseSchool}
                 options={schools.map((s) => ({ value: s.slug, label: s.theme.short_name ?? s.name, hint: s.theme.short_name ? s.name : undefined }))} />
@@ -66,6 +78,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
       </header>
+      )}
       {draft && (
         <div role="status" className="flex items-start gap-3 border-b border-ink/10 bg-tint px-4 py-2 text-[13px] print:hidden sm:px-8">
           <b className="mt-px shrink-0 rounded bg-deep px-2 py-0.5 text-[11px] font-bold tracking-wide text-white">PREVIEW</b>
