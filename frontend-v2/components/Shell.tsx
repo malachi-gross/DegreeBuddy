@@ -65,8 +65,8 @@ export default function Shell({ children }: { children: ReactNode }) {
               </Link>
               <span aria-hidden className="h-9 w-0.5 shrink-0 rounded-full bg-current opacity-40 sm:h-12" />
               <Link href="/" aria-label="DegreeBuddy home" className="shrink-0">
-                <span className="hidden sm:block"><Wordmark size={40} ink="var(--color-accent-ink)" paper="var(--color-accent)" tint={theme.deep} /></span>
-                <WaypointD body="var(--color-accent-ink)" paper="var(--color-accent)" accent={theme.deep ?? "var(--color-deep)"} className="h-8 w-auto sm:hidden" />
+                <span className="hidden sm:block"><Wordmark size={50} ink="var(--color-accent-ink)" paper="var(--color-accent)" tint={theme.deep} /></span>
+                <WaypointD body="var(--color-accent-ink)" paper="var(--color-accent)" accent={theme.deep ?? "var(--color-deep)"} className="h-10 w-auto sm:hidden" />
               </Link>
             </div>
           )}
