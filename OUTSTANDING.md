@@ -155,3 +155,8 @@ Top of the plan page slimmed: one toolbar (Auto-plan, Import, "Starts Fall 2026"
 
 ## Your decisions panel
 - More menu → "Your decisions (n)" lists every override, dismissal and grade confirmation, with Edit (jumps to the course and opens its editor) and Undo; "Covered by you" has an "All my decisions" link. Not yet checked: screen reader pass, dark mode, signed-in plans.
+
+## Catalog years (step 1 done, step 2 waiting on decisions)
+- Done: entering-class rules now evaluate. The engine reads the catalog's own wording ("fall 2025 or later", "before 2024-2025", "Fall 2023+") as well as `2025-fall+`; the parser prompt defines the canonical form. A Fall 2024 UNC student no longer gets Foundations of American Democracy or Interdisciplinary; Fall 2026 does. Stored rules were not rewritten (not needed).
+- Open (step 2): one catalog edition per school today (2026-27). Catalog-year-per-student needs: older editions loaded (UNC HTML archives 2021-22 to 2025-26 exist; NC State/Duke archives unconfirmed), `/schools` listing all editions, edition chosen from the plan's entry term with an override, warnings for courses missing from an older catalog. Decisions needed: which years to load, whether students can override the year, what to do with courses absent from an older catalog.
+- Other cohort-gated text is only as good as the parser: only 4 rule sets use it today (UNC IDEAs, UNC elementary education, NC State GEP); spot-check any new school.

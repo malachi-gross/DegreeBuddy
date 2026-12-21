@@ -296,3 +296,26 @@ def test_missing_grade_is_asked_for_and_confirmed_once_on_the_taken_course():
     assert kinds == {"AAA 400": "requisite_unknown"}          # one confirmation covers both C courses; the B course still asks
     low = StudentRecord([*plan, Enrollment("AAA 100", 0, "completed", "D", grade_floor="C")], StudentProfile())
     assert "AAA 200" in {x.code for x in validate_plan(cat, low) if x.kind == "requisite"}     # a grade the student entered still wins
+
+
+# ------------------------------------------------ cohort wording as the catalog writes it
+from degreebuddy.engine.applicability import _range_holds, canonical_cohort
+
+
+def test_cohort_ranges_in_catalog_wording():
+    cases = [("2024-fall", "fall 2025 or later", False), ("2025-fall", "fall 2025 or later", True), ("2026-spring", "fall 2025 or later", True),
+             ("2024-fall", "before 2024-2025", False), ("2023-fall", "before 2024-2025", True), ("2024-summer", "before 2024-2025", True),
+             ("2025-fall", "first enrolled fall 2026 or after", False), ("2026-fall", "first enrolled fall 2026 or after", True),
+             ("2022-fall", "before Fall 2023", True), ("2023-fall", "Fall 2023+", True), ("2022-fall", "Fall 2023+", False),
+             ("2026-fall", "Fall 2026", True), ("2025-fall", "Fall 2026", False), ("2025-fall", "2025-fall+", True)]
+    for value, spec, want in cases:
+        assert _range_holds(value, spec) is want, (value, spec)
+    assert _range_holds("2025-fall", "whenever the dean says") is None and _range_holds("soon", "fall 2025 or later") is None
+
+
+def test_canonical_cohort_forms():
+    assert canonical_cohort("fall 2025 or later") == "2025-fall+"
+    assert canonical_cohort("before 2024-2025") == "2024-summer-"
+    assert canonical_cohort("before Fall 2023") == "2023-summer-"
+    assert canonical_cohort("Fall 2026") == "2026-fall"
+    assert canonical_cohort("2025-fall+") == "2025-fall+" and canonical_cohort("nonsense") is None
