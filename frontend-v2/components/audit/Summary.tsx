@@ -6,6 +6,8 @@ import type { Audit, PoolRequest } from "@/lib/types";
 import { StatusChip, Card } from "../ui";
 import { Legend, SegBar } from "./SegBar";
 
+const progress = (t: ReturnType<typeof tallyAudit>) => { const sum = t.done + t.inprog + t.planned + t.unknown + t.missing; return sum ? (100 * (t.done + t.inprog + t.planned)) / sum : 0; };
+
 export default function Summary({ audits, names, tracked, loading, error, onOpen, onFill }: {
   audits: Audit[]; names: Record<string, string>; tracked: string[]; loading: boolean; error: string | null;
   onOpen: (slug: string) => void; onFill: (p: PoolRequest) => void;
@@ -22,8 +24,8 @@ export default function Summary({ audits, names, tracked, loading, error, onOpen
           return (
             <div key={a.slug}>
               <div className="mb-1.5 flex items-baseline justify-between gap-2">
-                <h3 className="text-[15px] font-semibold leading-snug">{names[a.slug] ?? a.slug}</h3>
-                <StatusChip status={a.status} />
+                <h3 className="min-w-0 text-[15px] font-semibold leading-snug">{names[a.slug] ?? a.slug}</h3>
+                <span className="flex shrink-0 items-center gap-2">{t.done + t.inprog + t.planned > 0 && <span className="text-xl font-bold tabular-nums" aria-label={`${Math.round(progress(t))} percent complete or planned`}>{Math.round(progress(t))}%</span>}<StatusChip status={a.status} /></span>
               </div>
               <SegBar t={t} label={`${names[a.slug] ?? a.slug} progress`} />
               <Legend t={t} />

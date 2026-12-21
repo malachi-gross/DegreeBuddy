@@ -7,6 +7,8 @@ import AutoPlan from "@/components/AutoPlan";
 import Detail from "@/components/audit/Detail";
 import Summary from "@/components/audit/Summary";
 import Board, { type Tag } from "@/components/Board";
+import Onboarding from "@/components/Onboarding";
+import { Button, PlanSkeleton } from "@/components/ui";
 import CoursePicker from "@/components/CoursePicker";
 import { api } from "@/lib/api";
 import PlanBar from "@/components/PlanBar";
@@ -24,7 +26,7 @@ function useDebounced<T>(v: T, ms = 350): T {
 
 export default function PlanPage() {
   const { school, edition } = useSchool();
-  const { plan: saved, addCourse, removeCourse, moveCourse, setStatus, setEntry, setShowSummers, replaceCourses, reset, cloud } = usePlan(school?.slug, edition);
+  const { plan: saved, addCourse, removeCourse, moveCourse, setStatus, setEntry, setShowSummers, replaceCourses, reset, cloud, toggleProgram } = usePlan(school?.slug, edition);
   const [picker, setPicker] = useState<{ term: number; suggest?: PoolRequest } | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
   const [autoOpen, setAutoOpen] = useState(false);
@@ -88,12 +90,12 @@ export default function PlanPage() {
       const i = owner.get(code);
       if (i === undefined) return { label: "Elective", bg: FREE };
       const slug = order[i];
-      return genEd.includes(slug) ? { label: "Gen Ed", bg: GEN } : { label: (names[slug] ?? slug).split(",")[0].slice(0, 18), bg: PALETTE[tracked.indexOf(slug) % PALETTE.length] };
+      return genEd.includes(slug) ? { label: "Gen Ed", bg: GEN } : { label: (names[slug] ?? slug).split(",")[0].replace(/ (Major|Minor)$/, "").slice(0, 24), bg: PALETTE[tracked.indexOf(slug) % PALETTE.length] };
     };
   }, [audit.data, order, genEd, names, tracked]);
 
   if (!plan || !saved || edition == null || !calendar.data) {
-    return <p className="px-3 py-10 text-ink-2">{calendar.error ? "This school does not start terms in that season. Pick another entry term." : "Loading your plan…"}</p>;
+    return calendar.error ? <p className="px-3 py-10 text-ink-2">This school does not start terms in that season. Pick another entry term.</p> : <PlanSkeleton />;
   }
   const seasons = (school?.calendar?.terms ?? [{ name: "fall", optional: false }, { name: "spring", optional: false }]).map((t) => t.name);
   const degree = calendar.data.degree_credits ?? 120;
@@ -109,8 +111,8 @@ export default function PlanPage() {
   const pickerSlots = calendar.data.slots.filter((x) => !x.optional || plan.showSummers || plan.courses.some((c) => c.term === x.ordinal) || (picker && x.ordinal === picker.term)).slice(0, Math.max(slots.length, 1));
 
   return (
-    <div className="flex flex-wrap items-start gap-6">
-      <main className="min-w-0 flex-[999_1_640px]">
+    <div className="mx-auto grid max-w-[1500px] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+      <main className="min-w-0">
         <PlanBar cloud={cloud} />
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -122,7 +124,7 @@ export default function PlanPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold">Starting
+            <label className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-card">Starting
               <select aria-label="Entry term" value={plan.entry.season} onChange={(e) => setEntry({ ...plan.entry, season: e.target.value })} className="bg-transparent capitalize">
                 {seasons.map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
@@ -132,9 +134,9 @@ export default function PlanPage() {
             </label>
             <label className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold"><input type="checkbox" checked={plan.showSummers} onChange={(e) => setShowSummers(e.target.checked)} />Show summers</label>
             <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold">{total} / {degree} credits</span>
-            <button onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}
-              className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"><Sparkles size={14} aria-hidden />Auto-plan</button>
-            <button onClick={() => { if (confirm("Clear your whole plan?")) reset(); }} className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink-2 hover:bg-ink/5">Clear</button>
+            {audits.length > 0 && <button onClick={() => setDetail(audits[0].slug)} className="rounded-full bg-prog-1 px-4 py-2 text-sm font-semibold lg:hidden">View audit</button>}
+            <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
+            <Button variant="ghost" onClick={() => { if (confirm("Clear your whole plan?")) reset(); }}>Clear</Button>
           </div>
         </div>
         {preview && (
@@ -148,9 +150,10 @@ export default function PlanPage() {
             </div>
           </div>
         )}
+        {tracked.length === 0 && plan.courses.length === 0 && programs.data && <Onboarding programs={programs.data} tracked={tracked} onToggle={toggleProgram} />}
         <Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} />
       </main>
-      <aside className="flex min-w-0 max-w-[420px] flex-1 basis-[330px] flex-col gap-4 lg:sticky lg:top-4">
+      <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
         <Summary audits={audits} names={names} tracked={tracked} loading={audit.isFetching} error={audit.error ? "Could not check requirements right now." : null}
           onOpen={setDetail} onFill={(p) => setPicker({ term: nextTerm, suggest: p })} />
         <p className="px-2 text-xs text-ink-2">{cloud.signedIn ? "Your plan is saved to your account." : "Your plan is saved only in this browser."} Results are computed from the catalog and are not an official degree audit; confirm with your advisor.</p>

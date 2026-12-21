@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Status } from "@/lib/types";
 
 export const STATUS_STYLE: Record<Status, { bar: string; chip: string; label: string }> = {
@@ -10,7 +11,7 @@ export const STATUS_STYLE: Record<Status, { bar: string; chip: string; label: st
 
 export function StatusChip({ status }: { status: Status }) {
   const s = STATUS_STYLE[status];
-  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${s.chip}`}>{s.label}</span>;
+  return <span className={`inline-block shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${s.chip}`}>{s.label}</span>;
 }
 
 export function Bar({ pct, status, label }: { pct: number; status: Status; label: string }) {
@@ -23,5 +24,47 @@ export function Bar({ pct, status, label }: { pct: number; status: Status; label
 }
 
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <section className={`rounded-[26px] bg-white p-5 ${className}`}>{children}</section>;
+  return <section className={`rounded-[26px] bg-white p-5 shadow-card ${className}`}>{children}</section>;
+}
+
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div aria-hidden className={`animate-pulse rounded-2xl bg-ink/[0.07] ${className}`} />;
+}
+
+export function PlanSkeleton() {
+  return (
+    <div role="status" aria-label="Loading your plan" className="mx-auto max-w-[1500px] space-y-5">
+      <Skeleton className="h-10 w-72" />
+      <Skeleton className="h-5 w-96 max-w-full" />
+      <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-32 rounded-[24px]" />)}
+      </div>
+    </div>
+  );
+}
+
+const BTN = {
+  primary: "bg-ink text-white hover:bg-ink/90",
+  accent: "bg-accent text-accent-ink hover:brightness-95",
+  secondary: "bg-white text-ink hover:bg-white/70 shadow-card",
+  ghost: "bg-ink/5 text-ink-3 hover:bg-ink/10",
+} as const;
+const SIZE = { md: "px-4 py-2 text-sm", lg: "px-5 py-2.5" } as const;
+
+/** Single source for pill buttons. Pass href to render a link. */
+export function Button({ variant = "secondary", size = "md", className = "", href, ...rest }: {
+  variant?: keyof typeof BTN; size?: keyof typeof SIZE; href?: string; className?: string;
+} & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  const cls = `inline-flex items-center justify-center gap-1.5 rounded-full font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${BTN[variant]} ${SIZE[size]} ${className}`;
+  if (href) return <Link href={href} className={cls}>{rest.children}</Link>;
+  return <button {...rest} className={cls} />;
+}
+
+export function PageHeader({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div><h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>{sub && <p className="mt-1.5 text-ink-2">{sub}</p>}</div>
+      {children}
+    </div>
+  );
 }

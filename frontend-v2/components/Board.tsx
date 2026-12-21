@@ -1,6 +1,6 @@
 "use client";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
-import { Plus, X } from "lucide-react";
+import { GripVertical, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { Plan, PlannedCourse } from "@/lib/plan";
@@ -24,11 +24,11 @@ function CourseCard({ c, tag, warnings, onRemove, onStatus, overlay, suggested }
   const errs = warnings.filter((w) => w.severity === "error");
   return (
     <article ref={overlay ? undefined : setNodeRef} style={{ background: tag.bg, opacity: isDragging ? 0.35 : 1 }}
-      className={`group flex flex-col gap-1 rounded-[18px] px-3.5 py-3 ${errs.length ? "ring-2 ring-bad" : ""} ${overlay ? "shadow-xl" : ""} ${suggested ? "outline-dashed outline-2 -outline-offset-2 outline-ink/40" : ""}`}>
+      className={`group flex flex-col gap-1 rounded-[18px] px-3.5 py-3 shadow-card transition-shadow hover:shadow-pop ${errs.length ? "ring-2 ring-bad" : ""} ${overlay ? "shadow-xl" : ""} ${suggested ? "outline-dashed outline-2 -outline-offset-2 outline-ink/40" : ""}`}>
       <div className="flex items-center justify-between gap-2">
         {suggested ? <span className="shrink-0 whitespace-nowrap text-[15px] font-bold">{c.placeholder ? "Elective" : c.code}</span> : (
           <button {...listeners} {...attributes} aria-label={`Move ${c.placeholder ? "free elective" : c.code}. Press space to pick up, arrow keys to move, space to drop.`}
-            className="shrink-0 cursor-grab touch-none whitespace-nowrap text-left text-[15px] font-bold active:cursor-grabbing">{c.placeholder ? "Elective" : c.code}</button>
+            className="flex shrink-0 cursor-grab touch-none items-center gap-0.5 whitespace-nowrap text-left text-[15px] font-bold active:cursor-grabbing"><GripVertical size={14} className="-ml-1 opacity-40 group-hover:opacity-80" aria-hidden />{c.placeholder ? "Elective" : c.code}</button>
         )}
         <span className="ml-auto min-w-0 truncate rounded-full bg-white/70 px-2.5 py-0.5 text-[11px] font-semibold" title={tag.label}>{tag.label}</span>
         {onRemove && !suggested && (
@@ -73,17 +73,24 @@ function requisiteHint(w: Issue): string {
   return list ? `Needs ${list} in an earlier term.` : "Check the course page for requisites.";
 }
 
-function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, locked }: { term: number; label: string; credits: number; children: React.ReactNode; onAdd: () => void; wide?: boolean; cap?: number; extra?: boolean; locked?: boolean }) {
+function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, locked, empty }: { term: number; label: string; credits: number; children: React.ReactNode; onAdd: () => void; wide?: boolean; cap?: number; extra?: boolean; locked?: boolean; empty?: boolean }) {
   const { setNodeRef, isOver } = useDroppable({ id: `t:${term}`, disabled: locked });
   const heavy = term >= 0 && cap !== undefined && credits > cap;
+  const pct = cap ? Math.min(100, Math.round((credits / cap) * 100)) : 0;
   return (
-    <section ref={setNodeRef} aria-label={label} className={`flex min-w-0 flex-col gap-2 rounded-[24px] p-3 transition-colors ${isOver ? "bg-white" : extra ? "bg-[#fff6ea]/80" : "bg-white/65"} ${wide ? "md:col-span-2 xl:col-span-4" : ""}`}>
-      <div className="flex items-baseline justify-between px-1.5 pt-1">
-        <h2 className="text-base font-semibold">{label}</h2>
-        <span className={`text-[13px] ${heavy ? "font-semibold text-warn-ink" : "text-ink-2"}`}>{credits} cr{heavy ? " · heavy" : ""}</span>
+    <section ref={setNodeRef} aria-label={label} className={`flex min-w-0 flex-col gap-2 rounded-[24px] p-3 transition-all ${isOver ? "bg-white shadow-[0_0_0_2px_var(--color-accent)]" : extra ? "bg-[#fff6ea]/80" : "bg-white/65"} ${wide ? "md:col-span-2 xl:col-span-4" : ""}`}>
+      <div className="flex items-center justify-between gap-2 px-1.5 pt-1">
+        <h2 className="min-w-0 text-base font-semibold leading-snug">{label}</h2>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className={`text-[13px] ${heavy ? "font-semibold text-warn-ink" : "text-ink-2"}`}>{credits}{cap ? ` / ${cap}` : ""} cr{heavy ? " · heavy" : ""}</span>
+          {empty && !locked && (
+            <button onClick={onAdd} aria-label={`Add course to ${label}`} className="grid h-8 w-8 place-items-center rounded-full bg-ink/5 text-ink-3 hover:bg-ink/10"><Plus size={16} aria-hidden /></button>
+          )}
+        </div>
       </div>
-      <div className={wide ? "grid gap-2 sm:grid-cols-2 lg:grid-cols-4" : "flex flex-col gap-2"}>{children}</div>
-      {!locked && (
+      {cap !== undefined && !empty && <div aria-hidden className="mx-1.5 h-1.5 rounded-full bg-ink/[0.07]"><div className={`h-1.5 rounded-full ${heavy ? "bg-bad" : "bg-accent"}`} style={{ width: `${pct}%` }} /></div>}
+      {!empty && <div className={wide ? "grid gap-2 sm:grid-cols-2 lg:grid-cols-4" : "flex flex-col gap-2"}>{children}</div>}
+      {!locked && !empty && (
         <button onClick={onAdd} className="rounded-[18px] bg-ink/5 py-2.5 text-sm font-semibold text-ink-3 hover:bg-ink/10">
           <Plus size={15} className="mr-1 inline" aria-hidden />Add course
         </button>
@@ -117,10 +124,10 @@ export default function Board({ plan, slots, suggested, tagFor, issues, onMove, 
   return (
     <DndContext sensors={sensors} onDragStart={(e: DragStartEvent) => setActive(String(e.active.id))} onDragEnd={end} onDragCancel={() => setActive(null)}>
       <div className="sr-only" aria-live="polite">{live}</div>
-      <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-4">
-        <TermColumn term={-1} wide label="Credit before college (AP, placement, transfer)" credits={sum(-1)} locked={locked} onAdd={() => onAdd(-1)}>{render(-1)}</TermColumn>
+      <div className="grid items-start gap-3.5 md:grid-cols-2 xl:grid-cols-4">
+        <TermColumn term={-1} wide empty={by(-1).length === 0} label="Credit before college (AP, placement, transfer)" credits={sum(-1)} locked={locked} onAdd={() => onAdd(-1)}>{render(-1)}</TermColumn>
         {shown.map((sl) => (
-          <TermColumn key={sl.ordinal} term={sl.ordinal} label={sl.label} credits={sum(sl.ordinal)} cap={sl.credit_max} extra={sl.optional} locked={locked} onAdd={() => onAdd(sl.ordinal)}>
+          <TermColumn key={sl.ordinal} empty={by(sl.ordinal).length === 0 && loadIssues(sl.ordinal).length === 0} term={sl.ordinal} label={sl.label} credits={sum(sl.ordinal)} cap={sl.credit_max} extra={sl.optional} locked={locked} onAdd={() => onAdd(sl.ordinal)}>
             {render(sl.ordinal)}
             {loadIssues(sl.ordinal).map((i, k) => <p key={k} className="px-1.5 text-xs text-warn-ink">{i.message}</p>)}
           </TermColumn>
