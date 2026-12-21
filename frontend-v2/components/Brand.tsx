@@ -23,9 +23,9 @@ export function BrandMark({ size = 32, tint, light = false }: { size?: number; t
 }
 
 /** `[D]egreeBuddy`: the waypoint D stands in for the first letter. `size` scales the whole lockup; `tint` colors the destination dot. */
-export function Wordmark({ size = 32, tint, className = "", light = false }: { size?: number; tint?: string; className?: string; light?: boolean }) {
-  const ink = light ? "#ffffff" : NAVY;
-  const surface = light ? NAVY : "#ffffff";
+export function Wordmark({ size = 32, tint, className = "", light = false, ink: inkColor, paper }: { size?: number; tint?: string; className?: string; light?: boolean; ink?: string; paper?: string }) {
+  const ink = inkColor ?? (light ? "#ffffff" : NAVY);
+  const surface = paper ?? (light ? NAVY : "#ffffff");
   return (
     <span className={`inline-flex items-baseline ${className}`}>
       <b className="font-display font-bold leading-none tracking-tight" style={{ fontSize: size * 0.72, color: ink }}>

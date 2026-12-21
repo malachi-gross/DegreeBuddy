@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useSchool } from "@/app/providers";
 import { useMe } from "@/lib/auth";
 import AccountMenu from "./AccountMenu";
-import { BrandMark, Wordmark } from "./Brand";
+import { WaypointD, Wordmark } from "./Brand";
 import ThemeToggle from "./ThemeToggle";
 import { Select } from "./controls";
 
@@ -45,30 +45,32 @@ export default function Shell({ children }: { children: ReactNode }) {
       ) : (
       <header className="bg-gradient-to-r from-accent to-[color-mix(in_srgb,var(--color-accent)_78%,black)] text-accent-ink print:hidden">
         <div className="flex h-16 items-center gap-3 px-4 sm:h-[88px] sm:gap-5 sm:px-8">
-          <Link href="/plan" className="flex min-w-0 items-center gap-3 sm:gap-4" aria-label={`${name} degree planner, home`}>
-            {!school ? (
-              <span aria-hidden className="h-10 w-28 shrink-0 sm:h-14 sm:w-40" />   // no school yet: keep the space, show nothing (no flash of a placeholder name or letter)
-            ) : (
-              <>
-            {theme.logo && theme.logo_kind === "wordmark" ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={theme.logo} alt="" aria-hidden className="h-10 w-auto shrink-0 rounded-md bg-white px-2.5 py-1 sm:h-14 sm:px-3" />
-            ) : theme.logo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={theme.logo} alt="" aria-hidden className="h-10 w-auto shrink-0 sm:h-14" />
-            ) : (
-              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md border-[3px] border-current font-display text-xl font-bold sm:size-14 sm:text-3xl">{mono}</span>
-            )}
-            <span className="min-w-0 leading-none">
-              <b className={`block truncate font-display text-2xl font-bold sm:text-[34px] ${theme.logo_kind === "wordmark" ? "sr-only" : ""}`}>{name}</b>
-              <span className={`hidden text-xs font-bold uppercase tracking-[0.14em] opacity-85 sm:block ${theme.logo_kind === "wordmark" ? "" : "mt-1"}`}>Degree planner</span>
-            </span>
-              </>
-            )}
-          </Link>
+          {!school ? (
+            <span aria-hidden className="h-10 w-28 shrink-0 sm:h-14 sm:w-40" />   /* no school yet: keep the space, show nothing (no flash of a placeholder name or letter) */
+          ) : (
+            <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+              <Link href="/plan" className="flex min-w-0 items-center gap-3" aria-label={`${name} degree planner, home`}>
+                {theme.logo && theme.logo_kind === "wordmark" ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={theme.logo} alt="" aria-hidden className="h-10 w-auto shrink-0 rounded-md bg-white px-2.5 py-1 sm:h-14 sm:px-3" />
+                ) : theme.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={theme.logo} alt="" aria-hidden className="h-10 w-auto shrink-0 sm:h-14" />
+                ) : (
+                  <>
+                    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md border-[3px] border-current font-display text-xl font-bold sm:size-14 sm:text-3xl">{mono}</span>
+                    <b className="truncate font-display text-2xl font-bold sm:text-[34px]">{name}</b>
+                  </>
+                )}
+              </Link>
+              <span aria-hidden className="h-9 w-0.5 shrink-0 rounded-full bg-current opacity-40 sm:h-12" />
+              <Link href="/" aria-label="DegreeBuddy home" className="shrink-0">
+                <span className="hidden sm:block"><Wordmark size={40} ink="var(--color-accent-ink)" paper="var(--color-accent)" tint={theme.deep} /></span>
+                <WaypointD body="var(--color-accent-ink)" paper="var(--color-accent)" accent={theme.deep ?? "var(--color-deep)"} className="h-8 w-auto sm:hidden" />
+              </Link>
+            </div>
+          )}
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-            <Link href="/" aria-label="DegreeBuddy home" className="hidden rounded-lg bg-white px-3 py-2 shadow-sm lg:block"><Wordmark size={26} tint={theme.accent} /></Link>
-            <Link href="/" aria-label="DegreeBuddy home" className="rounded-lg lg:hidden"><BrandMark size={34} light tint={theme.accent} /></Link>
             {canSwitch && school && (
               <Select tone="band" label="Change school" iconOnlyOnPhone className="max-w-[8.5rem]" value={school.slug} onChange={chooseSchool}
                 options={schools.map((s) => ({ value: s.slug, label: s.theme.short_name ?? s.name, hint: s.theme.short_name ? s.name : undefined }))} />
