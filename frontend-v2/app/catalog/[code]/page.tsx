@@ -11,12 +11,13 @@ import { api } from "@/lib/api";
 
 export default function CoursePage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = use(params);
-  const { edition } = useSchool();
+  const { school, edition } = useSchool();
   const decoded = decodeURIComponent(code);
   const q = useQuery({ queryKey: ["course", edition, decoded], queryFn: () => api.course(edition!, decoded), enabled: edition != null, retry: false });
   if (q.error) return <main className="mx-auto max-w-3xl"><Card><p>Course not found.</p><Link href="/catalog" className="font-semibold underline">Back to the catalog</Link></Card></main>;
   const c = q.data;
   if (!c) return <main className="mx-auto max-w-3xl space-y-4"><Skeleton className="h-48 rounded-xl" /><Skeleton className="h-32 rounded-xl" /></main>;
+  const tags = (school?.filter_attributes ?? []).flatMap((k) => c.attributes[k] ?? []);
   const root = c.requisites?.rules.root;
   return (
     <main className="mx-auto max-w-3xl space-y-4">
@@ -34,8 +35,9 @@ export default function CoursePage({ params }: { params: Promise<{ code: string 
         <div className="p-5 sm:px-7 sm:pb-7">
         {c.aliases.length > 0 && <p className="mt-1 text-sm text-ink-2">Also listed as {c.aliases.map((a) => a.code).join(", ")}</p>}
         <p className="mt-4 leading-relaxed">{c.description}</p>
-        {Object.entries(c.attributes).some(([, v]) => v.length) && (
-          <div className="mt-4 flex flex-wrap gap-2">{Object.values(c.attributes).flat().map((t) => <span key={t} className="rounded-md bg-gen px-3 py-1 text-xs font-semibold">{t}</span>)}</div>
+        {tags.length > 0 && (
+          <div className="mt-4"><p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-2">Counts toward</p>
+            <div className="flex flex-wrap gap-2">{tags.map((t) => <span key={t} className="rounded-md bg-gen px-3 py-1 text-xs font-semibold">{school?.attribute_labels?.[t] ?? t}</span>)}</div></div>
         )}
         </div>
       </Card>

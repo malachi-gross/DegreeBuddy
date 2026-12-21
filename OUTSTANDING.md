@@ -6,7 +6,7 @@ Longer background lives in `STATUS.md`.
 ## UI
 Identity direction chosen: school-first (the school's color, name and monogram carry the page; "by Pathfinder" is a small credit). See `UI_REVIEW.md` for the review and the mockups' rationale.
 - [x] Phase 1-3 done: school theme as config data (accent, deep, on_accent, tint, short_name, monogram; contrast-tested), Zilla Slab + Public Sans, custom Select/Checkbox/Radio (Radix Select), new button hierarchy, flat 2px-ink look, school-colored header, one dismissible preview strip, independence disclaimer footer, phone header fixed
-- [ ] Phase 4, page rework. DONE: plan board (compact rows, folded free electives, icon status menu, legend, consistent dialogs). TODO: catalog (filters, add-to-plan, Gen Ed tag meaning), programs (grouping, drop the redundant "Audit available" chip), program detail (audit preview, sample plan as terms), a real home page with school choice, sign-in, audit modal and share dialog polish
+- [ ] Phase 4, page rework. DONE: plan board (compact rows, folded free electives, icon status menu, legend, consistent dialogs). DONE: catalog filters (level, requirement it counts toward) with plain-language Gen Ed labels from school config. TODO: quick add-to-plan from catalog cards (course page already has it), programs (grouping, drop the redundant "Audit available" chip), program detail (audit preview, sample plan as terms), a real home page with school choice, sign-in, audit modal and share dialog polish
 - [x] Program color palette on the board: school accent, then fixed colors; legend shows them
 - [ ] Name: "Pathfinder" not checked for existing products or trademarks
 - [ ] Real school logos/crests need the school's permission; the monogram is a plain letter
@@ -86,3 +86,5 @@ Leaks of UNC assumptions found and fixed by adding the second school: one-letter
 
 ## Progress log
 - Programs: 156 parsed by Sonnet subagents (8 per agent), all schema-valid, loaded as `needs_review`/`auto`; audit sanity check ran on all 201 with no crashes; backup of rules tables taken before load (scratchpad `rules_backup_before_load.sql`).
+
+- [ ] Some UNC course titles carry a trailing attribute code scraped from the catalog (e.g. "AAAD 199 ... Studies, FC-GLOBAL"); strip in the adapter

@@ -16,6 +16,8 @@ class SchoolConfig:
     attribute_namespaces: dict[str, str] = field(default_factory=dict)  # "unc.gen_ed": human description
     program_kinds: tuple[str, ...] = ("major", "minor", "certificate", "gen_ed", "other")
     evaluable_condition_kinds: tuple[str, ...] = ()      # condition kinds the audit engine may evaluate for this school
+    filter_attributes: tuple[str, ...] = ()  # attribute keys offered as catalog filters
+    attribute_labels: dict[str, str] = field(default_factory=dict)  # course attribute value -> plain-language name for catalog filters and chips
     theme: dict[str, str] = field(default_factory=dict)  # accent (school color), deep (dark companion), on_accent (text color on the accent), tint (pale wash), short_name (header lockup), monogram (one letter);
                                                          # all optional, the UI falls back to a neutral theme
     email_domains: tuple[str, ...] = ()                  # sign-in is limited to these email domains (and their subdomains)

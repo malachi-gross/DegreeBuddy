@@ -10,6 +10,7 @@ NCSU = SchoolConfig(
     attribute_namespaces={"ncsu.gep": "General Education Program (GEP) category tags", "ncsu.offered": "Typical terms a course is offered"},
     program_kinds=("major", "minor", "certificate", "concentration", "gen_ed", "other"),
     evaluable_condition_kinds=("gpa", "residency"),
+    filter_attributes=("ncsu.gep",),
     theme={"accent": "#CC0000", "deep": "#1B1B1B", "on_accent": "#FFFFFF", "tint": "#F7E9E9", "short_name": "NC State", "monogram": "N"},
     email_domains=("ncsu.edu",),
     engine={"term_credit_limits": [12, 18], "degree_credits": 120,

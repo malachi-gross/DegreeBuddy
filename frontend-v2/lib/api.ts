@@ -22,8 +22,9 @@ const post = <T,>(path: string, body: unknown) => call<T>(path, { method: "POST"
 
 export const api = {
   schools: () => call<School[]>("/schools"),
-  courses: (ed: number, q: string, limit = 25, offset = 0, subject = "") =>
-    call<{ total: number; items: CourseSummary[] }>(`/editions/${ed}/courses?${new URLSearchParams({ q, limit: String(limit), offset: String(offset), ...(subject ? { subject } : {}) })}`),
+  courses: (ed: number, q: string, limit = 25, offset = 0, subject = "", level = 0, attr = "") =>
+    call<{ total: number; items: CourseSummary[] }>(`/editions/${ed}/courses?${new URLSearchParams({ q, limit: String(limit), offset: String(offset), ...(subject ? { subject } : {}), ...(level ? { level: String(level) } : {}), ...(attr ? { attr } : {}) })}`),
+  attributes: (ed: number) => call<{ value: string; count: number }[]>(`/editions/${ed}/attributes`),
   subjects: (ed: number) => call<{ subject: string; count: number }[]>(`/editions/${ed}/subjects`),
   course: (ed: number, code: string) => call<CourseDetail>(`/editions/${ed}/courses/${encodeURIComponent(code)}`),
   programs: (ed: number) => call<ProgramSummary[]>(`/editions/${ed}/programs`),

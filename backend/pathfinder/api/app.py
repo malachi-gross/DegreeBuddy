@@ -8,7 +8,7 @@ import hmac
 import os
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import func, or_
+from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import Session, sessionmaker
 from pathfinder.db.models import CatalogEdition, Course, CourseAlias, Program, ReviewItem, School
 from pathfinder.db.session import make_engine, make_session_factory
@@ -55,21 +55,39 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None) -> Fast
             if os.getenv("PATHFINDER_ALLOW_DRAFT") != "1":
                 q = q.filter_by(status="published")
             ed = q.order_by(CatalogEdition.id.desc()).first()
-            out.append({"slug": sc.slug, "name": sc.name, "theme": sc.config.get("theme", {}), "email_domains": sc.config.get("email_domains", []), "calendar": EngineConfig.from_dict(sc.config.get("engine")).public(), "published_edition": ed and {"id": ed.id, "label": ed.label, "status": ed.status}})
+            out.append({"slug": sc.slug, "name": sc.name, "theme": sc.config.get("theme", {}), "attribute_labels": sc.config.get("attribute_labels", {}), "filter_attributes": sc.config.get("filter_attributes", []), "email_domains": sc.config.get("email_domains", []), "calendar": EngineConfig.from_dict(sc.config.get("engine")).public(), "published_edition": ed and {"id": ed.id, "label": ed.label, "status": ed.status}})
         return out
 
     @app.get("/editions/{edition_id}/courses")
-    def courses(edition_id: int, q: str | None = None, subject: str | None = None, limit: int = Query(25, le=100), offset: int = 0, s: Session = Depends(db)):
+    def courses(edition_id: int, q: str | None = None, subject: str | None = None, level: int | None = None, attr: str | None = None, limit: int = Query(25, le=100), offset: int = 0, s: Session = Depends(db)):
         published_edition(edition_id, s)
         query = s.query(Course).filter_by(edition_id=edition_id)
         if subject:
             query = query.filter(Course.subject == subject.upper())
+        if level is not None:  # 1 = 100-level ... 5 = 500 and above
+            digits = func.substr(Course.number, 1, 1)
+            query = query.filter(digits >= "5") if level >= 5 else query.filter(digits == str(level))
+        if attr:  # exact attribute value, any namespace
+            query = query.filter(cast(Course.attributes, String).like(f'%"{attr.replace(chr(34), "")}"%'))
         if q:
             like = f"%{q.strip()}%"
             query = query.filter(or_(Course.code.ilike(like), Course.title.ilike(like), Course.description.ilike(like)))
         total = query.count()
         rows = query.order_by(Course.code).offset(offset).limit(limit).all()
         return {"total": total, "items": [{"code": c.code, "title": c.title, "credits": [c.credits_min, c.credits_max], "attributes": c.attributes} for c in rows]}
+
+    @app.get("/editions/{edition_id}/attributes")
+    def attributes(edition_id: int, s: Session = Depends(db)):
+        """Filterable course attribute values with counts, most common first (keys come from the school's filter_attributes)."""
+        ed = published_edition(edition_id, s)
+        school = s.get(School, ed.school_id)
+        keys = school.config.get("filter_attributes", []) if school else []
+        counts: dict[str, int] = {}
+        for (a,) in s.query(Course.attributes).filter_by(edition_id=edition_id):
+            for k in keys:
+                for v in (a or {}).get(k, []):
+                    counts[v] = counts.get(v, 0) + 1
+        return [{"value": v, "count": n} for v, n in sorted(counts.items(), key=lambda kv: -kv[1])]
 
     @app.get("/editions/{edition_id}/subjects")
     def subjects(edition_id: int, s: Session = Depends(db)):

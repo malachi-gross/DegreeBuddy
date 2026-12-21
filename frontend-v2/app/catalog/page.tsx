@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSchool } from "../providers";
@@ -9,17 +9,24 @@ import { api } from "@/lib/api";
 import { Select } from "@/components/controls";
 
 const PAGE = 24;
+const LEVELS: [number, string][] = [[1, "100s"], [2, "200s"], [3, "300s"], [4, "400s"], [5, "Graduate (500+)"]];
 const cr = (c: [number, number]) => (c[0] === c[1] ? `${c[0]}` : `${c[0]}–${c[1]}`);
 
 export default function Catalog() {
-  const { edition } = useSchool();
+  const { school, edition } = useSchool();
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const [subject, setSubject] = useState("");
+  const [level, setLevel] = useState(0);
+  const [attr, setAttr] = useState("");
+  const labelOf = (v: string) => school?.attribute_labels?.[v] ?? v;
+  const tagKeys = school?.filter_attributes ?? [];
   useEffect(() => { const t = setTimeout(() => { setQ(text.trim()); setPage(0); }, 250); return () => clearTimeout(t); }, [text]);
-  const res = useQuery({ queryKey: ["catalog", edition, q, page, subject], queryFn: () => api.courses(edition!, q, PAGE, page * PAGE, subject), enabled: edition != null, placeholderData: (p) => p });
+  const res = useQuery({ queryKey: ["catalog", edition, q, page, subject, level, attr], queryFn: () => api.courses(edition!, q, PAGE, page * PAGE, subject, level, attr), enabled: edition != null, placeholderData: (p) => p });
   const subjects = useQuery({ queryKey: ["subjects", edition], queryFn: () => api.subjects(edition!), enabled: edition != null, staleTime: Infinity });
+  const attrs = useQuery({ queryKey: ["attributes", edition], queryFn: () => api.attributes(edition!), enabled: edition != null, staleTime: Infinity });
+  const filtered = !!(subject || level || attr);
   const total = res.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE));
   return (
@@ -32,12 +39,24 @@ export default function Catalog() {
           options={[{ value: "", label: "All subjects" }, ...(subjects.data ?? []).map((s) => ({ value: s.subject, label: `${s.subject} (${s.count})` }))]} />
         <span className="hidden text-sm text-ink-2 sm:inline" aria-live="polite">{res.data ? `${total.toLocaleString()} course${total === 1 ? "" : "s"}` : ""}</span>
       </label>
+      <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
+        <span className="text-sm font-semibold text-ink-2">Level</span>
+        {LEVELS.map(([n, label]) => (
+          <button key={n} type="button" aria-pressed={level === n} onClick={() => { setLevel(level === n ? 0 : n); setPage(0); }}
+            className={`rounded-md border-2 border-ink px-3 py-1 text-sm font-semibold ${level === n ? "bg-deep text-white" : "bg-white hover:bg-tint"}`}>{label}</button>
+        ))}
+        {(attrs.data?.length ?? 0) > 0 && (
+          <Select label="Requirement it satisfies" prefix="Counts toward" className="max-w-full sm:ml-2" value={attr} onChange={(v) => { setAttr(v); setPage(0); }}
+            options={[{ value: "", label: "Anything" }, ...(attrs.data ?? []).map((a) => ({ value: a.value, label: `${labelOf(a.value)} (${a.count})` }))]} />
+        )}
+        {filtered && <button type="button" onClick={() => { setSubject(""); setLevel(0); setAttr(""); setPage(0); }} className="ml-auto inline-flex items-center gap-1 text-sm font-semibold underline"><X size={14} aria-hidden />Clear filters</button>}
+      </div>
       {res.error && <p role="alert" className="text-warn-ink">Could not load courses.</p>}
       {!res.data && <div className="grid gap-3 sm:grid-cols-2">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-24 rounded-3xl" />)}</div>}
-      {res.data && total === 0 && <p className="px-2 py-10 text-center text-ink-2">No courses match “{q}”.</p>}
+      {res.data && total === 0 && <p className="px-2 py-10 text-center text-ink-2">{q ? <>No courses match “{q}”{filtered ? " with these filters" : ""}.</> : "No courses match these filters."}</p>}
       <ul className="grid gap-3 sm:grid-cols-2">
         {res.data?.items.map((c) => {
-          const tags = Object.values(c.attributes).flat().slice(0, 3);
+          const tags = tagKeys.flatMap((k) => c.attributes[k] ?? []).slice(0, 3);
           return (
             <li key={c.code}>
               <Link href={`/catalog/${encodeURIComponent(c.code)}`} className="flex h-full flex-col gap-2 rounded-3xl bg-white p-4 shadow-card transition hover:-translate-y-0.5 hover:shadow-pop">
@@ -46,7 +65,7 @@ export default function Catalog() {
                   <span className="text-sm text-ink-2">{cr(c.credits)} cr</span>
                 </span>
                 <span className="font-medium leading-snug">{c.title}</span>
-                {tags.length > 0 && <span className="mt-auto flex flex-wrap gap-1.5">{tags.map((t) => <span key={t} className="rounded-md bg-gen px-2.5 py-0.5 text-xs font-semibold">{t}</span>)}</span>}
+                {tags.length > 0 && <span className="mt-auto flex flex-wrap gap-1.5">{tags.map((t) => <span key={t} className="rounded-md bg-gen px-2.5 py-0.5 text-xs font-semibold">{labelOf(t)}</span>)}</span>}
               </Link>
             </li>
           );
