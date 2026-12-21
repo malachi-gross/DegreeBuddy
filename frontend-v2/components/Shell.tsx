@@ -19,7 +19,7 @@ const NAV = [
 /** The school's own header: its color, its name, its monogram. Everything it shows comes from the school's theme (data). */
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const { school, schools, chooseSchool, error, loading } = useSchool();
+  const { school, schools, chooseSchool, error } = useSchool();
   const me = useMe();
   const canSwitch = schools.length > 1 && !me.data;
   const edition = school?.published_edition ?? null;
@@ -46,6 +46,10 @@ export default function Shell({ children }: { children: ReactNode }) {
       <header className="bg-gradient-to-r from-accent to-[color-mix(in_srgb,var(--color-accent)_78%,black)] text-accent-ink print:hidden">
         <div className="flex h-16 items-center gap-3 px-4 sm:h-[88px] sm:gap-5 sm:px-8">
           <Link href="/plan" className="flex min-w-0 items-center gap-3 sm:gap-4" aria-label={`${name} degree planner, home`}>
+            {!school ? (
+              <span aria-hidden className="h-10 w-28 shrink-0 sm:h-14 sm:w-40" />   // no school yet: keep the space, show nothing (no flash of a placeholder name or letter)
+            ) : (
+              <>
             {theme.logo && theme.logo_kind === "wordmark" ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={theme.logo} alt="" aria-hidden className="h-10 w-auto shrink-0 rounded-md bg-white px-2.5 py-1 sm:h-14 sm:px-3" />
@@ -56,9 +60,11 @@ export default function Shell({ children }: { children: ReactNode }) {
               <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md border-[3px] border-current font-display text-xl font-bold sm:size-14 sm:text-3xl">{mono}</span>
             )}
             <span className="min-w-0 leading-none">
-              <b className={`block truncate font-display text-2xl font-bold sm:text-[34px] ${theme.logo_kind === "wordmark" ? "sr-only" : ""}`}>{loading && !school ? "DegreeBuddy" : name}</b>
+              <b className={`block truncate font-display text-2xl font-bold sm:text-[34px] ${theme.logo_kind === "wordmark" ? "sr-only" : ""}`}>{name}</b>
               <span className={`hidden text-xs font-bold uppercase tracking-[0.14em] opacity-85 sm:block ${theme.logo_kind === "wordmark" ? "" : "mt-1"}`}>Degree planner</span>
             </span>
+              </>
+            )}
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
             <Link href="/" aria-label="DegreeBuddy home" className="hidden rounded-lg bg-white px-3 py-2 shadow-sm lg:block"><Wordmark size={26} tint={theme.accent} /></Link>
