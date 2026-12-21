@@ -79,7 +79,7 @@ export interface CourseDetail extends CourseSummary {
 }
 export interface ReqNode { type: string; code?: string; text?: string; kind?: string; n?: number; min_grade?: string | null; children?: ReqNode[]; label?: string | null }
 export interface ProgramSummary { slug: string; name: string; kind: string | null; has_rules: boolean }
-export interface ProgramDetail { slug: string; name: string; kind: string | null; url: string; sample_plan: { term: string; items: string[][] }[] | null }
+export interface ProgramDetail { slug: string; name: string; kind: string | null; url: string; sample_plan: { term: string; items: string[][] }[] | null; rules?: { rules?: { sections?: { name: string; optional?: boolean }[] } } | null }
 
 // ---- accounts and saved plans (mirror the API's strict payload models)
 export interface Me { id: number; email: string; school: { slug: string; name: string } }

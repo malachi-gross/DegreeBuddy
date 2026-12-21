@@ -18,13 +18,15 @@ export default function ProgramPage({ params }: { params: Promise<{ slug: string
   const p = q.data;
   if (!p) return <main className="mx-auto max-w-5xl space-y-4"><Skeleton className="h-28 rounded-xl" /><Skeleton className="h-48 rounded-xl" /></main>;
   const hasRules = summary.data?.find((x) => x.slug === slug)?.has_rules ?? false;
+  const sections = p.rules?.rules?.sections ?? [];
   const on = !!plan?.programs.includes(slug);
   return (
     <main className="mx-auto max-w-5xl space-y-4">
       <Link href="/programs" className="inline-flex items-center gap-1 text-sm font-semibold text-ink-3 hover:underline"><ArrowLeft size={14} aria-hidden />Programs</Link>
-      <Card>
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <Card className="overflow-hidden !p-0">
+        <div className="flex flex-wrap items-start justify-between gap-3 bg-tint px-5 py-5 sm:px-7">
           <div>
+            {p.kind && <p className="mb-1 text-xs font-bold uppercase tracking-wider text-ink-2">{p.kind.replace("_", " ")}</p>}
             <h1 className="text-3xl font-bold tracking-tight">{p.name}</h1>
             <a href={p.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-sm text-ink-2 underline">Official catalog page<ExternalLink size={13} aria-hidden /></a>
           </div>
@@ -36,6 +38,14 @@ export default function ProgramPage({ params }: { params: Promise<{ slug: string
             {on && <Link href="/plan" className="text-sm font-semibold underline">See it on your plan</Link>}
           </div>
         </div>
+        {sections.length > 0 && (
+          <div className="px-5 py-4 sm:px-7">
+            <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-ink-2">What it requires</h2>
+            <ol className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+              {sections.map((s, i) => <li key={i} className="flex gap-2"><span className="w-5 shrink-0 text-right font-bold text-ink-2">{i + 1}</span><span>{s.name}{s.optional ? <span className="text-ink-2"> (optional)</span> : null}</span></li>)}
+            </ol>
+          </div>
+        )}
       </Card>
       {p.sample_plan?.length ? <h2 className="px-2 pt-2 text-xl font-bold">Sample plan</h2> : null}
       <div className="grid items-start gap-4 md:grid-cols-2">
