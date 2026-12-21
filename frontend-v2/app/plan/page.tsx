@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Bot, CalendarPlus, Ellipsis, GitCompareArrows, ClipboardPaste, Eraser, Printer, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { Bot, Ellipsis, GitCompareArrows, ClipboardPaste, Eraser, Printer, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSchool } from "../providers";
@@ -15,7 +15,6 @@ import Onboarding from "@/components/Onboarding";
 import { Button, PlanSkeleton } from "@/components/ui";
 import CoursePicker from "@/components/CoursePicker";
 import { api } from "@/lib/api";
-import { downloadIcs, planToIcs } from "@/lib/ics";
 import { nextSteps, tallyAudit } from "@/lib/audit";
 import PlanBar from "@/components/PlanBar";
 import { Menu, Popover } from "@/components/Menu";
@@ -156,7 +155,6 @@ export default function PlanPage() {
               <Menu label="More actions" button={<><Ellipsis size={16} aria-hidden /><span className="max-sm:sr-only">More</span></>} items={[
                 { label: "What if…", icon: <GitCompareArrows size={14} />, onClick: () => setWhatIf(true), disabled: !plan.courses.length, title: "Compare how your courses count toward other majors" },
                 { label: "Ask buddy", icon: <Bot size={14} />, onClick: () => setAdvisor(true), title: "Ask questions about your plan" },
-                { label: "Add to calendar (.ics)", icon: <CalendarPlus size={14} />, onClick: () => downloadIcs(`${school?.slug ?? "degree"}-plan`, planToIcs(slots, plan.courses)), disabled: !plan.courses.length, title: "Download the plan for Google, Apple or Outlook Calendar" },
                 { label: "Print or save as PDF", icon: <Printer size={14} />, onClick: () => window.print() },
                 { label: "Clear plan…", icon: <Eraser size={14} />, onClick: () => { if (confirm("Clear your whole plan?")) reset(); }, danger: true, divider: true },
               ]} />

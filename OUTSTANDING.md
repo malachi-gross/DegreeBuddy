@@ -43,7 +43,7 @@ Identity direction chosen: school-first (the school's color, name and monogram c
 - [ ] API `CatalogCache` is never invalidated; the API must be restarted after loading rules (add invalidation or a reload endpoint)
 
 ## Product features
-- [x] ICS (calendar) export of a plan (done). Share links (`/s/<token>`, read-only snapshots, 90-day expiry, revocable) and print / Save as PDF are done.
+- [x] ICS (calendar) export of a plan was built, then removed on purpose: DegreeBuddy is a four-year planner, not a semester-by-semester calendar tool (the code is in git history, `frontend-v2/lib/ics.ts`). Share links (`/s/<token>`, read-only snapshots, 90-day expiry, revocable) and print / Save as PDF are done.
 - [ ] Share links: signed-out students cannot create one (needs an account); no cleanup job for expired shares yet
 - [ ] Production mailer for sign-in emails. Decision: use Resend (later; needs an API key and a verified sending domain)
 - [x] AI advisor chat built (needs `ANTHROPIC_API_KEY`; live test pending). Open design question: how much of the plan and audit the model may see
