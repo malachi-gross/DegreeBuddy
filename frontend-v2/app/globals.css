@@ -91,6 +91,46 @@ input[class*="bg-transparent"]:focus-visible { outline: none; }
   article, section { break-inside: avoid; }
   a { color: inherit; text-decoration: none; }
   select { appearance: none; border: 0; background: transparent; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+
+/* The exported page (components/PrintSheet.tsx): header, progress per program, then the plan by academic year. Shown only when printing. */
+@media print {
+  .print-sheet { color: #14213d; font-size: 10.5pt; line-height: 1.35; }
+  .print-sheet h1 { font-size: 24pt; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; margin: 2pt 0 0; }
+  .print-sheet h2 { font-size: 12pt; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--color-deep); margin: 0 0 7pt; padding-bottom: 3pt; border-bottom: 2pt solid var(--color-accent); }
+  .print-sheet .ps-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16pt; padding-bottom: 10pt; margin-bottom: 12pt; border-bottom: 3pt solid var(--color-deep); }
+  .print-sheet .ps-kicker { font-size: 9.5pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-deep); margin: 0; }
+  .print-sheet .ps-sub { margin: 4pt 0 0; color: #4a505c; font-size: 11pt; }
+  .print-sheet .ps-stats { display: flex; gap: 18pt; margin: 0; }
+  .print-sheet .ps-stats dt { font-size: 8pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #4a505c; }
+  .print-sheet .ps-stats dd { margin: 0; font-size: 18pt; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .print-sheet .ps-stats small { font-size: 9pt; font-weight: 600; color: #4a505c; }
+  .print-sheet .ps-progress, .print-sheet .ps-plan { margin-bottom: 14pt; }
+  .print-sheet .ps-progress ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8pt; }
+  .print-sheet .ps-progress li { border: 1pt solid #c9ced8; border-radius: 6pt; padding: 7pt 9pt; break-inside: avoid; }
+  .print-sheet .ps-prog-top { display: flex; justify-content: space-between; gap: 8pt; font-size: 10.5pt; }
+  .print-sheet .ps-prog-top span { font-size: 8.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #4a505c; white-space: nowrap; }
+  .print-sheet .ps-prog-num { display: flex; align-items: baseline; gap: 7pt; margin: 3pt 0 5pt; }
+  .print-sheet .ps-prog-num strong { font-size: 20pt; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .print-sheet .ps-prog-num span { font-size: 8.5pt; color: #4a505c; }
+  .print-sheet .ps-year { break-inside: avoid; margin-bottom: 9pt; }
+  .print-sheet .ps-grid { display: grid; gap: 8pt; align-items: start; }
+  .print-sheet .ps-term { border: 1.2pt solid var(--color-deep); border-radius: 6pt; overflow: hidden; break-inside: avoid; }
+  .print-sheet .ps-term > header { display: flex; justify-content: space-between; align-items: baseline; gap: 6pt; background: var(--color-deep); color: #fff; padding: 4pt 8pt; }
+  .print-sheet .ps-term h3 { margin: 0; font-size: 10.5pt; font-weight: 800; }
+  .print-sheet .ps-term > header span { font-size: 8.5pt; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .print-sheet .ps-term ul { list-style: none; margin: 0; padding: 0; }
+  .print-sheet .ps-term li { position: relative; padding: 4pt 8pt 4pt 10pt; border-top: .6pt solid #dfe3ea; border-left: 4pt solid #9aa3b2; }
+  .print-sheet .ps-term li:first-child { border-top: 0; }
+  .print-sheet .ps-term li[data-status="completed"] { border-left-color: #1f8f5f; }
+  .print-sheet .ps-term li[data-status="in_progress"] { border-left-color: #4f86e8; }
+  .print-sheet .ps-term li > div { display: flex; justify-content: space-between; gap: 6pt; font-size: 10pt; }
+  .print-sheet .ps-term li > div span { font-size: 8.5pt; font-weight: 700; color: #4a505c; font-variant-numeric: tabular-nums; }
+  .print-sheet .ps-term li p { margin: 0; font-size: 8.8pt; color: #4a505c; }
+  .print-sheet .ps-term li i { font-style: normal; font-size: 7.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-right: 6pt; color: #4a505c; }
+  .print-sheet .ps-empty { margin: 0; padding: 6pt 8pt; font-size: 9pt; color: #7b8190; }
+  .print-sheet .ps-foot { margin: 10pt 0 0; padding-top: 6pt; border-top: .6pt solid #c9ced8; font-size: 8pt; color: #7b8190; }
 }
 
 /* Landing hero: shows the school being previewed without changing the site's chosen school (page.tsx sets --h-* on the hero). */

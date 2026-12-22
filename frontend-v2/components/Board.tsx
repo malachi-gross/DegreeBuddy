@@ -3,7 +3,8 @@ import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, u
 import { ChevronDown, ChevronRight, CircleCheck, Circle, Clock, GripVertical, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { createContext, useContext, useState } from "react";
-import type { Plan, PlannedCourse } from "@/lib/plan";
+import { useSchool } from "@/app/providers";
+import { beforeLabel, type Plan, type PlannedCourse } from "@/lib/plan";
 import type { CourseOverride, Issue, Slot } from "@/lib/types";
 import { Select } from "@/components/controls";
 import ReqWarning from "@/components/ReqWarning";
@@ -78,8 +79,10 @@ function FreeGroup({ items, render }: { items: PlannedCourse[]; render: (c: Plan
   );
 }
 
-function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, locked, empty }: { term: number; label: string; credits: number; children: React.ReactNode; onAdd: () => void; wide?: boolean; cap?: number; extra?: boolean; locked?: boolean; empty?: boolean }) {
+function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, locked, empty, collapsible }: { term: number; label: string; credits: number; children: React.ReactNode; onAdd: () => void; wide?: boolean; cap?: number; extra?: boolean; locked?: boolean; empty?: boolean; collapsible?: boolean }) {
   const unit = short(useContext(UnitContext));
+  const [open, setOpen] = useState(true);
+  const folded = !!collapsible && !open;
   const { setNodeRef, isOver } = useDroppable({ id: `t:${term}`, disabled: locked });
   const heavy = term >= 0 && cap !== undefined && credits > cap;
   const pct = cap ? Math.min(100, Math.round((credits / cap) * 100)) : 0;
@@ -95,13 +98,19 @@ function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, l
     <section ref={setNodeRef} aria-label={label} className={`flex min-w-0 flex-col overflow-hidden rounded-lg border-2 border-ink bg-surface transition-shadow ${isOver ? "shadow-[0_0_0_4px_var(--color-accent)]" : ""} ${extra ? "border-dashed" : ""} ${wide ? "@xl:col-span-2 @4xl:col-span-3 @6xl:col-span-4" : ""}`}>
       <header className={`px-3 pb-2 pt-2 text-white ${extra ? "bg-[#4a505c]" : "bg-deep"}`}>
         <div className="flex items-baseline justify-between gap-2">
-          <h2 className="min-w-0 font-display text-lg font-bold leading-snug">{label}</h2>
+          <h2 className="min-w-0 font-display text-lg font-bold leading-snug">
+            {collapsible ? (
+              <button onClick={() => setOpen(!open)} aria-expanded={open} title="AP, placement and transfer credit" className="-ml-1 inline-flex items-center gap-1 rounded px-1 text-left hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white">
+                {open ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}{label}
+              </button>
+            ) : label}
+          </h2>
           <span className={`shrink-0 text-xs font-bold uppercase tracking-wide tabular-nums ${heavy ? "text-[#ffc9bd]" : "opacity-85"}`}>{credits}{cap ? ` / ${cap}` : ""} {unit}{heavy ? " · heavy" : ""}</span>
         </div>
         {cap !== undefined && <div aria-hidden className="mt-1.5 h-1.5 rounded-sm bg-surface/25"><div className={`h-full rounded-sm ${heavy ? "bg-[#ff8a75]" : "bg-accent"}`} style={{ width: `${pct}%` }} /></div>}
       </header>
-      {!empty && <div className={wide ? "grid sm:grid-cols-2 lg:grid-cols-4" : ""}>{children}</div>}
-      {!locked && (
+      {!empty && !folded && <div className={wide ? "grid sm:grid-cols-2 lg:grid-cols-4" : ""}>{children}</div>}
+      {!locked && !folded && (
         <button onClick={onAdd} aria-label={`Add course to ${label}`} className="print:hidden flex items-center gap-1.5 border-t border-t-ink/15 bg-canvas px-3 py-2 text-left text-[13px] font-bold text-ink-2 hover:bg-tint hover:text-ink">
           <Plus size={14} aria-hidden />Add course
         </button>
@@ -111,10 +120,10 @@ function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, l
 }
 
 /** Slim stand-in for the "credit before college" column while it is empty. Still a drop target: drag a course here to mark it earned before college. */
-function ApChip({ onAdd }: { onAdd: () => void }) {
+function ApChip({ onAdd, label }: { onAdd: () => void; label: string }) {
   const { setNodeRef, isOver } = useDroppable({ id: "t:-1" });
   return (
-    <button ref={setNodeRef} onClick={onAdd} title="Credit before college: AP, placement, transfer. Click to add, or drop a course here."
+    <button ref={setNodeRef} onClick={onAdd} title={`${label}: AP, placement, transfer. Click to add, or drop a course here.`}
       className={`print:hidden inline-flex items-center gap-1 rounded-md border-2 border-dashed px-2.5 py-1 text-[13px] font-bold hover:bg-tint hover:text-ink ${isOver ? "border-ink bg-tint text-ink" : "border-ink/40 text-ink-2"}`}><Plus size={13} aria-hidden />AP / transfer credit</button>
   );
 }
@@ -129,6 +138,8 @@ function Legend({ tags, inline }: { tags: Tag[]; inline?: boolean }) {
 }
 
 export default function Board({ plan, slots, suggested, tagFor, issues, onMove, onRemove, onAdd, onStatus, onAddCourse, onOverride, onConfirmGrades }: Props) {
+  const { school } = useSchool();
+  const before = beforeLabel(school);
   const locked = !!suggested?.size;
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor));
   const [active, setActive] = useState<string | null>(null);
@@ -142,7 +153,7 @@ export default function Board({ plan, slots, suggested, tagFor, issues, onMove, 
     const over = e.over?.id;
     if (typeof over !== "string" || !over.startsWith("t:")) return;
     const term = Number(over.slice(2)), code = String(e.active.id);
-    if (plan.courses.find((c) => c.code === code)?.term !== term) { onMove(code, term); setLive(`${code} moved to ${term < 0 ? "before college" : slots.find((x) => x.ordinal === term)?.label ?? "another term"}`); }
+    if (plan.courses.find((c) => c.code === code)?.term !== term) { onMove(code, term); setLive(`${code} moved to ${term < 0 ? before : slots.find((x) => x.ordinal === term)?.label ?? "another term"}`); }
   }
   const dragged = plan.courses.find((c) => c.code === active);
   const row = (c: PlannedCourse) => <CourseRow key={c.code} c={c} tag={c.placeholder ? FREE_TAG : tagFor(c.code)} warnings={issuesFor(c)} slots={slots} onMoveCourse={onMove} onAddCourse={onAddCourse} onOverride={onOverride} onConfirmGrades={onConfirmGrades} candidates={plan.courses.filter((x) => !x.placeholder && x.code !== c.code).map((x) => ({ code: x.code, title: x.title }))} suggested={suggested?.has(c.code)}
@@ -166,9 +177,9 @@ export default function Board({ plan, slots, suggested, tagFor, issues, onMove, 
       <div className="sr-only" aria-live="polite">{live}</div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <Legend tags={legend} inline />
-        {by(-1).length === 0 && !locked && <ApChip onAdd={() => onAdd(-1)} />}
+        {by(-1).length === 0 && !locked && <ApChip label={before} onAdd={() => onAdd(-1)} />}
       </div>
-      {by(-1).length > 0 && <div className="mb-3.5"><TermColumn term={-1} wide empty={false} label="Credit before college (AP, placement, transfer)" credits={sum(-1)} locked={locked} onAdd={() => onAdd(-1)}>{render(-1)}</TermColumn></div>}
+      {by(-1).length > 0 && <div className="mb-3.5"><TermColumn term={-1} wide empty={false} label={before} collapsible credits={sum(-1)} locked={locked} onAdd={() => onAdd(-1)}>{render(-1)}</TermColumn></div>}
       {/* one block per academic year (fall + spring, plus a summer when shown) so a row never reads fall / spring / fall */}
       <div className={`grid items-start gap-x-6 gap-y-3.5 ${years.every((y) => y.length <= 2) ? "@6xl:grid-cols-2" : ""}`}>
         {years.map((yr, yi) => (

@@ -1,12 +1,13 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Printer } from "lucide-react";
+import { ChevronDown, ChevronRight, FileDown } from "lucide-react";
 import Link from "next/link";
-import { use, useMemo } from "react";
+import { use, useMemo, useState } from "react";
+import PrintSheet from "@/components/PrintSheet";
 import { useSchool } from "@/app/providers";
 import { Button, Skeleton } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import { cohortOf, toStudent, visibleSlots, type Plan } from "@/lib/plan";
+import { beforeLabel, cohortOf, toStudent, visibleSlots, type Plan } from "@/lib/plan";
 
 const statusLabel = { completed: "Done", in_progress: "In progress", planned: "" } as const;
 const AUDIT_LABEL: Record<string, string> = { satisfied: "Complete", partial: "In progress", unsatisfied: "Not started", unknown: "Not checked" };
@@ -16,7 +17,8 @@ export default function SharedPlanPage({ params }: { params: Promise<{ token: st
   const { token } = use(params);
   const shared = useQuery({ queryKey: ["shared", token], queryFn: () => api.sharedPlan(token), retry: false, staleTime: Infinity });
   const d = shared.data;
-  const { edition: current } = useSchool();
+  const { edition: current, schools } = useSchool();
+  const [beforeOpen, setBeforeOpen] = useState(true);
   const ed = d ? (d.edition_id ?? current) : null;     // plans saved without an edition fall back to the school's current one
   const cohort = d ? cohortOf(d.data.entry) : null;
   const calendar = useQuery({ queryKey: ["calendar", ed, cohort], queryFn: () => api.calendar(ed!, cohort!), enabled: ed != null && cohort != null, staleTime: Infinity });
@@ -38,16 +40,23 @@ export default function SharedPlanPage({ params }: { params: Promise<{ token: st
       </div>
     );
   }
+  const sch = schools.find((s) => s.slug === d.school);
+  const before = beforeLabel(sch ?? { name: d.school_name ?? "college" });
   const slots = calendar.data ? visibleSlots(calendar.data.slots, plan.courses) : [];
   const by = (t: number) => plan.courses.filter((c) => c.term === t);
   const credits = (t: number) => by(t).reduce((s, c) => s + c.credits, 0);
   const total = plan.courses.reduce((s, c) => s + c.credits, 0);
   const shown = slots.filter((s) => !s.optional || by(s.ordinal).length > 0);
 
-  const Term = ({ label, term }: { label: string; term: number }) => (
+  const Term = ({ label, term, collapsible }: { label: string; term: number; collapsible?: boolean }) => (
     <section aria-label={label} className="rounded-xl bg-surface/65 p-3 print:border print:border-ink/20">
-      <div className="mb-2 flex items-center justify-between px-1.5"><h2 className="font-semibold">{label}</h2><span className="text-[13px] text-ink-2">{credits(term)} cr</span></div>
-      <ul className="space-y-1.5">
+      <div className={`${collapsible && !beforeOpen ? "" : "mb-2 "}flex items-center justify-between px-1.5`}>
+        <h2 className="font-semibold">{collapsible ? (
+          <button onClick={() => setBeforeOpen(!beforeOpen)} aria-expanded={beforeOpen} className="-ml-1 inline-flex items-center gap-1 rounded px-1 hover:bg-tint">{beforeOpen ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />}{label}</button>
+        ) : label}</h2>
+        <span className="text-[13px] text-ink-2">{credits(term)} cr</span>
+      </div>
+      {(!collapsible || beforeOpen) && <ul className="space-y-1.5">
         {by(term).map((c) => (
           <li key={c.code} className="rounded-xl bg-surface px-3 py-2 text-sm print:border print:border-ink/10">
             <b>{c.placeholder ? "Elective" : c.code}</b> <span className="text-ink-3">· {c.credits} cr{statusLabel[c.status] ? ` · ${statusLabel[c.status]}` : ""}</span>
@@ -55,12 +64,14 @@ export default function SharedPlanPage({ params }: { params: Promise<{ token: st
           </li>
         ))}
         {by(term).length === 0 && <li className="px-1.5 text-sm text-ink-3">No courses</li>}
-      </ul>
+      </ul>}
     </section>
   );
 
   return (
     <div className="mx-auto max-w-[1200px] py-2">
+      <PrintSheet title={d.name} schoolName={d.school_name ?? ""} entry={plan.entry} courses={plan.courses} slots={slots} audits={audit.data?.audits ?? []} names={names} beforeLabel={before} unit={sch?.calendar?.unit_label ?? "credits"} degree={calendar.data?.degree_credits} sharedOn={new Date(d.shared_at).toLocaleDateString()} />
+      <div className="print:hidden">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-ink-2">Shared plan, read-only{d.school_name ? ` · ${d.school_name}` : ""}</p>
@@ -68,7 +79,7 @@ export default function SharedPlanPage({ params }: { params: Promise<{ token: st
           <p className="mt-1.5 text-ink-2">Starting {plan.entry.season} {plan.entry.year} · {total} credits · shared {new Date(d.shared_at).toLocaleDateString()}</p>
         </div>
         <div className="flex gap-2 print:hidden">
-          <Button variant="secondary" onClick={() => window.print()}><Printer size={14} aria-hidden />Print / Save as PDF</Button>
+          <Button variant="secondary" onClick={() => window.print()}><FileDown size={14} aria-hidden />Export</Button>
           <Button variant="primary" href="/plan">Make your own plan</Button>
         </div>
       </div>
@@ -84,11 +95,12 @@ export default function SharedPlanPage({ params }: { params: Promise<{ token: st
         </section>
       )}
       <div className="grid items-start gap-3.5 md:grid-cols-2 xl:grid-cols-4 print:grid-cols-4">
-        {by(-1).length > 0 && <div className="md:col-span-2 xl:col-span-4"><Term label="Credit before college" term={-1} /></div>}
+        {by(-1).length > 0 && <div className="md:col-span-2 xl:col-span-4"><Term label={before} term={-1} collapsible /></div>}
         {shown.map((s) => <Term key={s.ordinal} label={s.label} term={s.ordinal} />)}
         {!calendar.data && calendar.isLoading && <Skeleton className="h-40 w-full" />}
       </div>
       <p className="mt-6 text-xs text-ink-2">A snapshot shared by its owner. Results come from the catalog and are not an official degree audit.</p>
+      </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Bot, Ellipsis, GitCompareArrows, ClipboardPaste, Eraser, Printer, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { Bot, Ellipsis, GitCompareArrows, ClipboardPaste, Eraser, FileDown, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSchool } from "../providers";
@@ -19,7 +19,8 @@ import { nextSteps, tallyAudit } from "@/lib/audit";
 import PlanBar from "@/components/PlanBar";
 import { Menu, Popover } from "@/components/Menu";
 import DecisionsPanel, { DecisionsContext, decisionCount } from "@/components/DecisionsPanel";
-import { cohortOf, toStudent, usePlan, visibleSlots, type PlannedCourse } from "@/lib/plan";
+import { beforeLabel, cohortOf, toStudent, usePlan, visibleSlots, type PlannedCourse } from "@/lib/plan";
+import PrintSheet from "@/components/PrintSheet";
 import type { Audit, GeneratedPlan, NodeResult, PlanOptions, PoolRequest, StudentIn } from "@/lib/types";
 import { Select, Checkbox } from "@/components/controls";
 
@@ -130,6 +131,9 @@ export default function PlanPage() {
   return (
     <div className="mx-auto max-w-[1500px]">
       <main className="min-w-0">
+        <PrintSheet title={school ? `${school.theme?.short_name ?? school.name} degree plan` : "Degree plan"} schoolName={school?.name ?? ""} catalogLabel={editions.length > 1 ? editionInfo?.label : null} entry={plan.entry} courses={plan.courses} slots={slots}
+          audits={audits.filter((a) => tracked.includes(a.slug))} names={names} beforeLabel={beforeLabel(school)} unit={unit} degree={degree} />
+        <div className="print:hidden">
         <PlanBar cloud={cloud} />
         <div className="mb-4 print:mb-2">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
@@ -168,7 +172,7 @@ export default function PlanPage() {
                 { label: "What if…", icon: <GitCompareArrows size={14} />, onClick: () => setWhatIf(true), disabled: !plan.courses.length, title: "Compare how your courses count toward other majors" },
                 { label: "Ask buddy", icon: <Bot size={14} />, onClick: () => setAdvisor(true), title: "Ask questions about your plan" },
                 ...(decisionCount(plan.courses) ? [{ label: `Your decisions (${decisionCount(plan.courses)})`, icon: <ShieldCheck size={14} />, onClick: () => setDecisionsOpen(true), title: "Overrides and grade confirmations you've saved" }] : []),
-                { label: "Print or save as PDF", icon: <Printer size={14} />, onClick: () => window.print() },
+                { label: "Export", icon: <FileDown size={14} />, onClick: () => window.print(), title: "Opens a clean copy of your plan. Choose Save as PDF as the destination." },
                 { label: "Clear plan…", icon: <Eraser size={14} />, onClick: () => { if (confirm("Clear your whole plan?")) reset(); }, danger: true, divider: true },
               ]} />
             </div>
@@ -208,6 +212,7 @@ export default function PlanPage() {
           </div>
         )}
         <DecisionsContext.Provider value={{ focus: focusCode, openAll: () => setDecisionsOpen(true), edit: (c) => { setDecisionsOpen(false); setFocusCode(c); }, clearFocus: () => setFocusCode(null) }}><UnitContext.Provider value={unit}><Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} onAddCourse={addCourse} onOverride={setOverride} onConfirmGrades={setGradeFloors} /></UnitContext.Provider></DecisionsContext.Provider>
+        </div>
       </main>
       {decisionsOpen && <DecisionsPanel courses={plan.courses} onClose={() => setDecisionsOpen(false)} onEdit={(c) => { setDecisionsOpen(false); setFocusCode(c); }}
         onUndo={(c) => setOverride(c, null)} onClearGrade={clearGradeFloor} />}
@@ -218,7 +223,7 @@ export default function PlanPage() {
         `School: ${school?.name}. Entry term: ${plan.entry.season} ${plan.entry.year}. Credits planned: ${total} of ${degree}.`,
         `Tracked programs: ${tracked.map((s) => names[s] ?? s).join("; ") || "none"}.`,
         ...slots.map((sl) => { const cs = plan.courses.filter((c) => c.term === sl.ordinal); return cs.length ? `${sl.label}: ${cs.map((c) => `${c.code} ${c.title} (${c.credits} cr, ${c.status})`).join("; ")}` : null; }).filter(Boolean) as string[],
-        plan.courses.some((c) => c.term < 0) ? `Credit before college: ${plan.courses.filter((c) => c.term < 0).map((c) => c.code).join(", ")}` : "",
+        plan.courses.some((c) => c.term < 0) ? `${beforeLabel(school)}: ${plan.courses.filter((c) => c.term < 0).map((c) => c.code).join(", ")}` : "",
         ...(audit.data?.audits ?? []).map((a: Audit) => { const t = tallyAudit(a); return `Audit ${names[a.slug] ?? a.slug}: ${a.status}; done ${t.done}, in progress ${t.inprog}, planned ${t.planned}, to do ${t.missing}. Next steps: ${nextSteps(a, 6).map((x) => x.text).join("; ") || "none"}`; }),
       ].filter(Boolean).join("\n").slice(0, 8800)} />}
       {importing && edition != null && <ImportDialog edition={edition} slots={pickerSlots} have={new Set(plan.courses.map((c) => c.code))} entry={plan.entry} startSeasons={seasons} canMoveStart={!plan.courses.some((c) => c.term >= 0)} onMoveStart={setEntry} onImport={(cs) => cs.forEach(addCourse)} onClose={() => setImporting(false)} />}

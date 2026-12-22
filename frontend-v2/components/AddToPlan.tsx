@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useSchool } from "@/app/providers";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
-import { cohortOf, usePlan, visibleSlots } from "@/lib/plan";
+import { beforeLabel, cohortOf, usePlan, visibleSlots } from "@/lib/plan";
 import { Select } from "@/components/controls";
 
 /** Pick a term and drop a catalog course into the saved plan. Shows where it already is if it is in the plan. */
@@ -21,7 +21,7 @@ export default function AddToPlan({ code, title, credits }: { code: string; titl
   useEffect(() => { if (term === null && slots.length) setTerm(dflt); }, [term, slots.length, dflt]);
   if (!plan) return null;
   const existing = plan.courses.find((c) => c.code === code);
-  const labelOf = (t: number) => (t < 0 ? "before college" : cal.data?.slots.find((s) => s.ordinal === t)?.label ?? "your plan");
+  const labelOf = (t: number) => (t < 0 ? beforeLabel(school) : cal.data?.slots.find((s) => s.ordinal === t)?.label ?? "your plan");
   if (existing) {
     return (
       <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
@@ -33,7 +33,7 @@ export default function AddToPlan({ code, title, credits }: { code: string; titl
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Select label="Term to add to" prefix="Term" value={term ?? dflt} onChange={setTerm} options={[{ value: -1, label: "Before college" }, ...slots.map((s) => ({ value: s.ordinal, label: s.label }))]} />
+      <Select label="Term to add to" prefix="Term" value={term ?? dflt} onChange={setTerm} options={[{ value: -1, label: beforeLabel(school) }, ...slots.map((s) => ({ value: s.ordinal, label: s.label }))]} />
       <Button variant="primary" disabled={!cal.data}
         onClick={() => { const t = term ?? dflt; addCourse({ code, title, credits, term: t, status: t < 0 ? "completed" : "planned", source: t < 0 ? "by_exam" : "resident" }); }}>
         <Plus size={15} aria-hidden />Add to plan
@@ -44,13 +44,13 @@ export default function AddToPlan({ code, title, credits }: { code: string; titl
 
 /** Everything a compact add button needs, computed once per page so a list of cards shares one plan and one calendar. */
 export function useQuickAdd(planApi: Pick<ReturnType<typeof usePlan>, "plan" | "addCourse" | "removeCourse">) {
-  const { edition } = useSchool();
+  const { edition, school } = useSchool();
   const { plan, addCourse, removeCourse } = planApi;
   const cal = useQuery({ queryKey: ["calendar", edition, plan ? cohortOf(plan.entry) : null], queryFn: () => api.calendar(edition!, cohortOf(plan!.entry)), enabled: edition != null && !!plan, staleTime: Infinity });
   const slots = plan && cal.data ? visibleSlots(cal.data.slots, plan.courses).filter((s) => !s.optional || plan.showSummers || plan.courses.some((c) => c.term === s.ordinal)) : [];
   const load = (t: number) => plan?.courses.filter((c) => c.term === t).reduce((x, c) => x + c.credits, 0) ?? 0;
   const dflt = slots.find((s) => !s.optional && load(s.ordinal) < 12)?.ordinal ?? slots[0]?.ordinal ?? 0;
-  const labelOf = (t: number) => (t < 0 ? "before college" : slots.find((s) => s.ordinal === t)?.label ?? "your plan");
+  const labelOf = (t: number) => (t < 0 ? beforeLabel(school) : slots.find((s) => s.ordinal === t)?.label ?? "your plan");
   return { plan, slots, dflt, ready: !!plan && !!cal.data, addCourse, removeCourse, labelOf };
 }
 export type QuickAddCtx = ReturnType<typeof useQuickAdd>;
@@ -81,7 +81,7 @@ export function QuickAdd({ ctx, code, title, credits, suggest }: { ctx: QuickAdd
             {slots.map((s) => (
               <li key={s.ordinal} role="none"><button role="menuitem" autoFocus={s.ordinal === (suggest ?? dflt)} onClick={() => add(s.ordinal)} className={`block w-full px-3 py-1.5 text-left text-sm hover:bg-tint ${s.ordinal === (suggest ?? dflt) ? "font-bold" : ""}`}>{s.label}</button></li>
             ))}
-            <li role="none" className="border-t border-ink/15"><button role="menuitem" onClick={() => add(-1)} className="block w-full px-3 py-1.5 text-left text-sm hover:bg-tint">Before college</button></li>
+            <li role="none" className="border-t border-ink/15"><button role="menuitem" onClick={() => add(-1)} className="block w-full px-3 py-1.5 text-left text-sm hover:bg-tint">{labelOf(-1)}</button></li>
           </ul>
         </>
       )}

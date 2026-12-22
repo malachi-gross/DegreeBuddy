@@ -4,7 +4,7 @@ import { AlertTriangle, ChevronDown, ChevronRight, Info, Plus, ShieldCheck } fro
 import { useSchool } from "@/app/providers";
 import Requisites, { fromResult, type ReqState } from "@/components/Requisites";
 import { api } from "@/lib/api";
-import type { PlannedCourse } from "@/lib/plan";
+import { beforeLabel, type PlannedCourse } from "@/lib/plan";
 import OverridePanel, { type Candidate } from "@/components/OverridePanel";
 import { overrideParts, useDecisions } from "@/components/DecisionsPanel";
 import type { CourseOverride, Issue, Slot } from "@/lib/types";
@@ -26,7 +26,7 @@ interface Props {
 
 /** A plan warning that says what to do: a sentence naming the courses and terms, buttons that fix it, and a "Why?" that opens the full requisite block. */
 export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, onOverride, onConfirmGrades, candidates = [] }: Props) {
-  const { edition } = useSchool();
+  const { edition, school } = useSchool();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -38,7 +38,7 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, on
     setOpen(true); setEditing(true); ref.current?.scrollIntoView({ block: "center", behavior: "smooth" }); decisions?.clearFocus();
   }, [focused, decisions]);
   const d = (issue.detail ?? {}) as Detail;
-  const label = (t: number) => t < 0 ? "college" : slots.find((s) => s.ordinal === t)?.label ?? "another term";
+  const label = (t: number) => t < 0 ? (school?.theme?.short_name ?? "college") : slots.find((s) => s.ordinal === t)?.label ?? "another term";
   const here = label(term);
   const earlier = slots.filter((s) => s.ordinal < term && s.ordinal >= 0 && !s.optional).at(-1);
   const isError = issue.severity === "error";
@@ -70,7 +70,7 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, on
       opts.filter((o) => o.why === "not_in_plan").slice(0, 3).forEach((o) => addEarlier(o.code!));
     } else if (m.options[0]?.text) lines.push(`${m.options[0].text} is needed.`);
   }
-  if (!earlier && lines.length) lines.push("This is your first term. If you've already taken it, add it under Credit before college.");
+  if (!earlier && lines.length) lines.push(`This is your first term. If you've already taken it, add it under ${beforeLabel(school)}.`);
   const cant = (d.unchecked ?? []).map((u) => u.text).filter(Boolean);
   if (cant.length) lines.push(`${isError ? "Also, " : ""}${isError ? "p" : "P"}art of this can't be checked automatically: “${cant.slice(0, 2).join("”, “")}”. Confirm it yourself.`);
   const grades = d.grades ?? [];

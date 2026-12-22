@@ -1,9 +1,10 @@
 "use client";
 import { Check, FileUp, FileText, Loader2, TriangleAlert, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useSchool } from "@/app/providers";
 import { api } from "@/lib/api";
 import type { ImportFileNote, ImportResult, ImportRow, Slot } from "@/lib/types";
-import type { PlannedCourse } from "@/lib/plan";
+import { beforeLabel, type PlannedCourse } from "@/lib/plan";
 import { Button } from "./ui";
 
 type Status = "completed" | "in_progress" | "planned";
@@ -43,6 +44,7 @@ export default function ImportDialog({ edition, slots, have, entry, startSeasons
   edition: number; slots: Slot[]; have: Set<string>; entry: { year: number; season: string }; startSeasons: string[]; canMoveStart: boolean;
   onMoveStart: (e: { year: number; season: string }) => void; onImport: (cs: PlannedCourse[]) => void; onClose: () => void;
 }) {
+  const { school } = useSchool();
   const [items, setItems] = useState<Item[] | null>(null);
   const [notes, setNotes] = useState<ImportFileNote[]>([]);
   const [busy, setBusy] = useState(false);
@@ -179,7 +181,7 @@ export default function ImportDialog({ edition, slots, have, entry, startSeasons
                   )}
                   <label className="flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">Courses with no term go to</span>
                     <select className={sel} value={dflt} onChange={(e) => { const d = +e.target.value; setItems((cur) => cur && cur.map((i) => i.row.term && !i.flags.includes("outside_plan") ? i : { ...i, term: d, status: d < 0 ? "completed" : i.status })); setDflt(d); }}>
-                      <option value={-1}>Before college (done)</option>{slots.map((s) => <option key={s.ordinal} value={s.ordinal}>{s.label}</option>)}
+                      <option value={-1}>{beforeLabel(school)} (done)</option>{slots.map((s) => <option key={s.ordinal} value={s.ordinal}>{s.label}</option>)}
                     </select></label>
                   <ul className="divide-y-2 divide-ink/10 rounded-lg border-2 border-ink">
                     {ordered.map((i) => {
@@ -195,7 +197,7 @@ export default function ImportDialog({ edition, slots, have, entry, startSeasons
                           </div>
                           <div className="col-span-2 grid grid-cols-2 gap-2 sm:contents">
                           <select aria-label={`Term for ${i.code}`} className={sel} value={i.term} onChange={(e) => { const t = +e.target.value; patch(i.row.id, { edited: true, term: t, status: t < 0 ? "completed" : i.status === "completed" && i.term < 0 ? "planned" : i.status }); }}>
-                            <option value={-1}>Before college</option>{slots.map((s) => <option key={s.ordinal} value={s.ordinal}>{s.label}</option>)}
+                            <option value={-1}>{beforeLabel(school)}</option>{slots.map((s) => <option key={s.ordinal} value={s.ordinal}>{s.label}</option>)}
                           </select>
                           <select aria-label={`Status for ${i.code}`} className={sel} value={i.status} disabled={i.term < 0} onChange={(e) => patch(i.row.id, { status: e.target.value as Status })}>
                             {(Object.keys(STATUS_LABEL) as Status[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}

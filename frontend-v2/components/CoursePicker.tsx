@@ -2,14 +2,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useSchool } from "@/app/providers";
 import { api } from "@/lib/api";
-import type { PlannedCourse } from "@/lib/plan";
+import { beforeLabel, type PlannedCourse } from "@/lib/plan";
 import type { PoolRequest, Slot } from "@/lib/types";
 import { Select } from "@/components/controls";
 
 export default function CoursePicker({ edition, term: initialTerm, slots, have, suggest, onPick, onClose }: {
   edition: number; term: number; slots: Slot[]; have: Set<string>; suggest?: PoolRequest; onPick: (c: PlannedCourse) => void; onClose: () => void;
 }) {
+  const { school } = useSchool();
   const [term, setTerm] = useState(initialTerm);
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
@@ -40,7 +42,7 @@ export default function CoursePicker({ edition, term: initialTerm, slots, have, 
             <Search size={16} aria-hidden /><span className="sr-only">Search courses</span>
             <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={suggest ? "Narrow by code or title" : "Search by code or title, e.g. COMP 210"} className="min-w-0 flex-1 bg-transparent outline-none" />
           </label>
-          <Select label="Add to" prefix="Add to" value={term} onChange={setTerm} options={[{ value: -1, label: "Before college" }, ...slots.map((sl) => ({ value: sl.ordinal, label: sl.label }))]} />
+          <Select label="Add to" prefix="Add to" value={term} onChange={setTerm} options={[{ value: -1, label: beforeLabel(school) }, ...slots.map((sl) => ({ value: sl.ordinal, label: sl.label }))]} />
         </div>
         <ul className="-mx-1 flex-1 overflow-y-auto px-1">
           {!suggest && q.length < 2 && <li className="px-2 py-6 text-center text-ink-2">Type at least two characters.</li>}

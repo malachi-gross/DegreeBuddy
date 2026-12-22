@@ -208,3 +208,6 @@ export function usePlan(school: string | undefined, edition?: number | null) {
   };
   return { plan, ...actions, cloud };
 }
+
+/** What the before-college bucket is called for this school: "Credit before UNC", "Credit before NC State". */
+export const beforeLabel = (school?: { name: string; theme?: { short_name?: string } } | null) => `Credit before ${school?.theme?.short_name ?? school?.name ?? "college"}`;
