@@ -19,7 +19,7 @@
 
 Delete the lines to go fully local; paste them back to use the hosted services. `./dev.sh status` shows which mode each piece is in. Production keys live in Railway (backend) and Vercel (frontend), not in `.env`, so editing `.env` never affects the live site. `./scripts/push-catalog.sh` copies the local catalog to the `DATABASE_URL` in `.env` (first launch only; it refuses a non-empty database).
 
-Current setup: Railway project `degreebuddy` (service `api`, domain `api.degreebuddy.com`), Vercel project `degreebuddy` (root `frontend-v2`, domain `app.degreebuddy.com`), Supabase project "Pathfinder (Dev)", DNS at Porkbun. Both Railway and Vercel deploy on every push to `main` of `malachi-gross/DegreeBuddy`.
+Current setup: Railway project `degreebuddy` (service `api`, domain `api.degreebuddy.com`), Vercel project `degreebuddy` (root `frontend-v2`, domain `degreebuddy.com`; `www` redirects to it), Supabase project "Pathfinder (Dev)", DNS at Porkbun. Both Railway and Vercel deploy on every push to `main` of `malachi-gross/DegreeBuddy`.
 
 Recommended default: keep `.env` empty. Develop against local Docker (no keys anywhere on the machine); production keys exist only in Railway and Vercel. For a one-off admin job against Supabase, `railway run <command>` passes Railway's copy to that one command without writing a file. Anyone with a shell where the Railway/Vercel/Supabase CLIs are logged in can read the keys, so log them out where an agent you don't want seeing keys will work.
 
@@ -27,7 +27,7 @@ Run **one** Railway replica (plan state and rate limits are in memory). Everythi
 
 ## 0. Decide the web address
 
-- **With a domain (recommended):** site at `app.yourdomain.com`, API at `api.yourdomain.com`. Sign-in cookies work because both share one registrable domain.
+- **With a domain (recommended):** site at `yourdomain.com` (or a subdomain), API at `api.yourdomain.com`. Sign-in cookies work because both share one registrable domain.
 - **No domain yet:** use the Vercel `*.vercel.app` URL and the `/api` rewrite (Step 5, option B). Sign-in works because the browser only talks to Vercel. Resend can only email *your own* address until you verify a domain, so real students can't sign in until you have one.
 
 ## 1. Supabase
@@ -127,9 +127,9 @@ Sign-in is limited to school email domains (`unc.edu`, `ncsu.edu`, `duke.edu`).
 
 1. vercel.com → Add New → Project → import the repo. **Root Directory** = `frontend-v2`.
 2. Environment variables:
-   - **Option A (domain):** `NEXT_PUBLIC_API_URL=https://api.yourdomain.com`, `NEXT_PUBLIC_SITE_URL=https://app.yourdomain.com`.
+   - **Option A (domain):** `NEXT_PUBLIC_API_URL=https://api.yourdomain.com`, `NEXT_PUBLIC_SITE_URL=https://yourdomain.com`.
    - **Option B (no domain):** `NEXT_PUBLIC_API_URL=/api`, `BACKEND_URL=https://<railway-domain>`, `NEXT_PUBLIC_SITE_URL=https://<project>.vercel.app`. Also set on Railway `DEGREEBUDDY_APP_ORIGIN=https://<project>.vercel.app`.
-3. Deploy. Add the custom domain `app.yourdomain.com` under Settings → Domains (Option A) and create the DNS record Vercel shows.
+3. Deploy. Add the custom domain (`yourdomain.com`, plus `www` as a redirect) under Settings → Domains (Option A) and create the DNS records Vercel shows. On Railway set `DEGREEBUDDY_APP_ORIGIN` and `DEGREEBUDDY_CORS_ORIGINS` to the same `https://yourdomain.com`.
 4. Redeploy after changing any `NEXT_PUBLIC_*` variable (they are baked in at build).
 
 ## 6. Launch checklist
