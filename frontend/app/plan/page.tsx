@@ -194,7 +194,7 @@ export default function PlanPage() {
         {noCredit.length > 0 && (
           <p role="note" className="mb-3 rounded-2xl bg-warn-bg px-3.5 py-2 text-sm print:hidden">
             <strong>{noCredit.length === 1 ? "1 course earns no credit:" : `${noCredit.length} courses earn no credit:`}</strong>{" "}
-            {noCredit.map((n) => `${n.code} (${n.credits} ${unit}, ${n.why})`).join("; ")}. They are over a limit in your requirements and nothing else you track uses them, so they are left out of your total.
+            {noCredit.map((n) => `${n.code} (${n.credits} ${n.credits === 1 ? unit.replace(/s$/, "") : unit}, ${n.why})`).join("; ")}. They are over a limit in your requirements and nothing else you track uses them, so they are left out of your total.
           </p>
         )}
         <ProgressBanner audits={audits} names={names} tracked={tracked} loading={audit.isFetching} error={audit.error ? "Could not check requirements right now." : null} unit={unit}

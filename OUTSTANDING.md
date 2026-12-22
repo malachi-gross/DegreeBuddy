@@ -50,7 +50,7 @@ Still open in Phase 1:
 - [ ] Published equivalents as **data in the pack** exist (`Equivalent` with certainty and source) but nothing reads them yet: wire them into the importer and the course page in Phase 4, and fill UNC, NC State and Duke from their published tables
 - [ ] Registration windows and cart names are empty until confirmed (registrar); `portal` names are filled in for the three schools
 - [ ] Per-rule `source` (url, catalog year, text) for a "Why?" link, and `may_share_with` on rules: these change the rule language and the parsers, so they belong with the next rule-parser pass
-- [ ] Browser check of Phases 1 and 2 (next)
+- [x] Browser check of Phases 1 and 2 (22 Dec 2026, headless Chromium against a restored copy of the real catalogs, 1440 px light and 390 px dark): landing page per school (Duke "34 units", NC State and UNC "120 credits", their own sample courses), Auto-plan on CS + neuroscience + gen-ed (preview, "Planned" labels, Not scheduled reasons), the no-credit warning and total with 2 extra LFIT courses, Import dialog Escape and focus return; no overflow and no console errors. Found and fixed "1 credits". Not checked: 768 px, signed-in flows (plan versions are covered by the API tests), print, a real phone
 
 ## Phase 3: offering history
 - [ ] Migration: `term`, `section` (with linked lecture/discussion groups from day one, for Duke), `seat_reading`, `offering_pattern`, `source_run`

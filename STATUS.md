@@ -30,7 +30,7 @@ Everything parsed sits in **draft** catalog editions. The hosting setup (Supabas
 
 ## 3. What is next
 
-`ROADMAP.md` sets the order: Phase 1 make plans trustworthy (the credit-cap bug first), Phase 2 school packs, Phase 3 offering history, Phase 4 Registration Day, with a working pilot at UNC and NC State targeted for early March 2027. The to-do items for each phase are in `OUTSTANDING.md`.
+`ROADMAP.md` sets the order: Phase 1 make plans trustworthy (done), Phase 2 school packs (done in code; run `sync_schools` after deploy), Phase 3 offering history, Phase 4 Registration Day, with a working pilot at UNC and NC State targeted for early March 2027. The to-do items for each phase are in `OUTSTANDING.md`.
 
 ### Gap between this app and the roadmap (22 Dec 2026)
 - **Trust (Phase 1, done on the backend):** capped courses beyond the limit are reported as earning no credit (`no_credit`, decided across all tracked programs) and left out of the degree total; Auto-plan models caps and re-solves if the audit still finds one. Verified on 769 real programs with `plan_sweep`. Still open: caps that exist only as text in the parsed rules (29 in UNC) and the decision on what "earns no credit" should mean for ordinary courses that share a tag (see `OUTSTANDING.md`, Phase 1).
