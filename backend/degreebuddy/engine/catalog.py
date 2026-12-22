@@ -138,12 +138,10 @@ class CatalogView:
         return view
 
     def offering_for(self, code: str):
-        """The offering history for a course under any code it is known by (cross-listings, retired codes, honors); the best-covered one, or None."""
-        found = [self.offerings[x] for x in self.eq(code) if x in self.offerings]
-        return max(found, key=lambda p: (len(p.terms), p.label is not None)) if found else None
+        """The offering history of exactly this code, or None. Deliberately NOT merged across catalog "same as" links: a student who searches the
+        schedule for COMP 487 finds nothing when only its catalog twin runs, so the plan must not promise it. Real cross-listings are already counted,
+        because a section lists the codes it is taught under (offerings/store.py)."""
+        return self.offerings.get(code)
 
     def announced_for(self, code: str) -> set[str]:
-        out: set[str] = set()
-        for x in self.eq(code):
-            out |= self.announced.get(x, set())
-        return out
+        return set(self.announced.get(code, ()))          # exact code, like offering_for

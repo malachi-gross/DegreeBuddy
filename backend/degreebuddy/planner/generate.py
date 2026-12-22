@@ -49,6 +49,11 @@ class PlanResult:
                 "audits": self.audits, "issues": self.issues, "assumptions": self.assumptions, "skipped": self.skipped, "no_credit": self.no_credit, "offering_notes": self.offering_notes, "stats": self.stats}
 
 
+def difficulty(credits: float, level: int | None) -> int:
+    """A course's weight for balancing terms: credits, scaled up for upper-level work (100-level 2x, 200 3x, 300 4x, 400 5x)."""
+    return int(round(credits)) * (2 + max(0, ((level or 100) - 100) // 100))
+
+
 def _iround(x: float) -> int:
     return int(round(x * SCALE))
 
@@ -137,6 +142,7 @@ class _Model:
                         pools.append((n, mem))
                         for c in mem:
                             score[c] = score.get(c, 0) + 1
+        self.named_subjects = {c.split()[0] for c in seeds}      # subjects the tracked programs name courses in
         self.score, self.seeds = score, seeds    # how many requirement pools list a course, and the courses requirements name outright
         cand: set[str] = set(seeds)
         explicit: set[str] = set(seeds)       # named by code in a requirement or requisite: schedulable even if the title looks like a practicum
@@ -660,6 +666,17 @@ class _Model:
             if t >= self.first_free and not self.slots[t].spec.optional:
                 m.Add(mx >= ld)
         obj.append((0 if fast else 40) * mx)
+        if not fast:
+            # balance difficulty, not just credits: an upper-level course counts for more than an intro course, so one term does not get
+            # four hard courses while another gets five easy ones
+            wl: dict[int, list] = {}
+            for (c, t), v in self.x.items():
+                if not self.slots[t].spec.optional:
+                    wl.setdefault(t, []).append(difficulty(self.cr[c], cat.info(c).level) * v)
+            mxw = m.NewIntVar(0, 100000, "maxweighted")
+            for t, terms_ in wl.items():
+                m.Add(mxw >= sum(terms_))
+            obj.append(4 * mxw)
         if fast:
             for t, ld in self.load.items():
                 if t >= self.first_free:
@@ -680,9 +697,21 @@ class _Model:
             if p and p.label in ("rare", "new") and c not in self.student_reps:
                 obj.append((250 if fast else 50) * v)               # avoid courses that ran once or twice when anything else will do
             lvl = cat.info(c).level or 100
-            obj.append((abs(lvl - (100 + 50 * prog[t])) // 50) * 3 * v)
+            if lvl >= 600:
+                obj.append((125 if fast else 25) * v)         # graduate-level courses are a last resort in an undergraduate plan (BIOS 650 where STOR 155 was an option)
+            if c in self.seeds:
+                obj.append((abs(lvl - (100 + 50 * prog[t])) // 50) * 3 * v)       # a course a requirement names sits near its level: 100s early, 400s late
+            else:
+                # a filler pick (any course in a pool will do): the student would rather take an intro course than a 400-level seminar, one with no
+                # prerequisites (those pull in extra required courses), and one in a subject the plan already uses
+                scale = 5 if fast else 1
+                obj.append(scale * (max(0, lvl - 200) // 100 * 10 + (6 if self._has_prereqs(c) else 0) + (0 if c.split()[0] in self.named_subjects else 4)) * v)
             obj.append(int(abs(cat.info(c).credits_min - 3.0) * 4) * v)          # prefer ordinary ~3-credit courses over 1-credit labs / 6-credit intensives when a pool allows either
         m.Minimize(sum(obj))
+
+    def _has_prereqs(self, c: str) -> bool:
+        r = self.cat.requisites_for(c)
+        return r is not None and r.root is not None
 
     def _dependents(self) -> dict[str, int]:
         """For each candidate course, how many other candidates need it, directly or through a chain of prerequisites."""

@@ -1,0 +1,111 @@
+"""Swap engine: replacements are proposed from the pools and "one of" groups the dropped course counted toward, and checked with the real audit."""
+import pytest
+pytest.importorskip("ortools")
+from degreebuddy.offerings import compute_pattern
+from degreebuddy.planner.swap import find_swaps
+from degreebuddy.tests.test_planner import C, cat_of, sec, sel, student
+
+CODES = ["AAA 100", "AAA 200", "AAA 300", "BBB 100", "BBB 200", "BBB 300", "CCC 100", "CCC 200", "DDD 100"]
+REQS = {"AAA 300": {"root": C("AAA 200")}, "BBB 300": {"root": C("BBB 200")}}
+
+
+def plan(*pairs): return student(*[(c, t, "planned", None) for c, t in pairs])
+def codes(res): return [s.code for s in res.swaps]
+
+
+def test_a_course_in_a_pick_pool_can_be_replaced_by_another_pool_member():
+    prog = {"p": {"sections": [sec("Pick two", sel([{"codes": ["BBB 100", "CCC 100", "CCC 200"]}], min_courses=2))]}}
+    cat = cat_of(CODES, REQS, prog)
+    res = find_swaps(cat, plan(("BBB 100", 0), ("CCC 100", 1)), ["p"], "BBB 100")
+    assert res.needed and codes(res) == ["CCC 200"]                  # CCC 100 is already in the plan
+    s = res.swaps[0]
+    assert (s.certainty, s.term, s.credit_delta) == ("sure", 0, 0.0)
+
+
+def test_a_required_course_has_no_replacement_and_says_so():
+    prog = {"p": {"sections": [sec("Core", {"type": "all_of", "children": [C("AAA 100"), C("BBB 100")]})]}}
+    res = find_swaps(cat_of(CODES, REQS, prog), plan(("AAA 100", 0), ("BBB 100", 1)), ["p"], "AAA 100")
+    assert res.needed and res.swaps == [] and "advisor" in res.message
+
+
+def test_a_course_no_requirement_uses_can_just_be_dropped():
+    prog = {"p": {"sections": [sec("Core", C("AAA 100"))]}}
+    res = find_swaps(cat_of(CODES, REQS, prog), plan(("AAA 100", 0), ("DDD 100", 1)), ["p"], "DDD 100")
+    assert res.needed is False and "without a replacement" in res.message
+
+
+def test_a_replacement_that_would_miss_a_prerequisite_is_blocked_with_the_reason():
+    prog = {"p": {"sections": [sec("Pick", sel([{"codes": ["AAA 100", "AAA 300"]}], min_courses=1))]}}
+    cat = cat_of(CODES, REQS, prog)
+    res = find_swaps(cat, plan(("AAA 100", 0)), ["p"], "AAA 100")        # AAA 300 needs AAA 200, which is not in the plan
+    assert res.swaps == [] or all(s.code != "AAA 300" for s in res.swaps)
+    assert any(b["code"] == "AAA 300" and b["reasons"] for b in res.blocked)
+
+
+def test_a_one_of_group_offers_its_other_options():
+    prog = {"p": {"sections": [sec("Pick", {"type": "any_of", "children": [C("BBB 100"), C("CCC 100"), C("DDD 100")]})]}}
+    res = find_swaps(cat_of(CODES, REQS, prog), plan(("BBB 100", 0)), ["p"], "BBB 100")
+    assert sorted(codes(res)) == ["CCC 100", "DDD 100"]
+
+
+def test_every_swap_offered_really_leaves_the_audit_no_worse():
+    from degreebuddy.engine import Enrollment, StudentRecord, audit_programs
+    prog = {"p": {"sections": [
+        sec("A", sel([{"codes": ["BBB 100", "CCC 100", "CCC 200"]}], min_courses=1)),
+        sec("B", sel([{"codes": ["CCC 200", "DDD 100"]}], min_courses=1))]}}
+    cat = cat_of(CODES, REQS, prog)
+    st = plan(("BBB 100", 0), ("CCC 200", 1))
+    base, _ = audit_programs(cat, st, ["p"])
+    res = find_swaps(cat, st, ["p"], "CCC 200")
+    assert res.needed                       # B needs CCC 200 or DDD 100; A is covered by BBB 100
+    assert codes(res) == ["DDD 100"]        # CCC 100 would leave B unmet, so it is blocked, not offered
+    assert any(b["code"] == "CCC 100" for b in res.blocked)
+    for sw in res.swaps:
+        trial = StudentRecord([e for e in st.enrollments if e.code != "CCC 200"] + [Enrollment(sw.code, sw.term, "planned")], st.profile)
+        after, _ = audit_programs(cat, trial, ["p"])
+        assert after[0].percent >= base[0].percent - 0.05
+
+
+def test_history_rules_out_a_course_that_has_not_run():
+    prog = {"p": {"sections": [sec("Pick two", sel([{"codes": ["BBB 100", "CCC 100", "CCC 200", "DDD 100"]}], min_courses=2))]}}
+    cat = cat_of(CODES, REQS, prog)
+    covered = [f"{y}-{s}" for y in range(2021, 2027) for s in ("fall", "spring")][1:-1]
+    cat.offerings = {"CCC 200": compute_pattern("CCC 200", set(), covered), "DDD 100": compute_pattern("DDD 100", set(covered), covered),
+                     "CCC 100": compute_pattern("CCC 100", {t for t in covered if t.endswith("fall")}, covered)}
+    res = find_swaps(cat, plan(("BBB 100", 0), ("DDD 100", 1)), ["p"], "BBB 100", term_key="2027-spring")
+    assert codes(res) == []                                           # CCC 200 never runs, CCC 100 is fall-only and the term is spring
+    why = {b["code"]: b["reasons"][0] for b in res.blocked}
+    assert "no sections" in why["CCC 200"] and "only run in the fall" in why["CCC 100"]
+    res = find_swaps(cat, plan(("BBB 100", 0), ("DDD 100", 1)), ["p"], "BBB 100", term_key="2026-fall")
+    assert codes(res) == ["CCC 100"]
+
+
+def test_a_course_that_is_not_planned_is_an_error():
+    prog = {"p": {"sections": [sec("Core", C("AAA 100"))]}}
+    with pytest.raises(ValueError):
+        find_swaps(cat_of(CODES, REQS, prog), plan(("AAA 100", 0)), ["p"], "BBB 100")
+    done = student(("AAA 100", 0, "completed", "A"))
+    with pytest.raises(ValueError):
+        find_swaps(cat_of(CODES, REQS, prog), done, ["p"], "AAA 100")          # a finished course is not swapped
+
+
+def test_nothing_is_changed_in_the_students_record():
+    prog = {"p": {"sections": [sec("Pick", sel([{"codes": ["BBB 100", "CCC 100"]}], min_courses=1))]}}
+    st = plan(("BBB 100", 0))
+    find_swaps(cat_of(CODES, REQS, prog), st, ["p"], "BBB 100")
+    assert [(e.code, e.term) for e in st.enrollments] == [("BBB 100", 0)]
+
+
+def test_flexibility_labels_follow_what_replacements_exist():
+    from degreebuddy.planner.swap import flexibility
+    prog = {"p": {"sections": [
+        sec("Core", C("AAA 100")),
+        sec("Pick", {"type": "any_of", "children": [C("BBB 100"), C("CCC 100"), C("DDD 100")]}),
+        sec("Pair", sel([{"codes": ["CCC 200", "BBB 200"]}], min_courses=1))]}}
+    cat = cat_of(CODES, REQS, prog)
+    st = plan(("AAA 100", 0), ("BBB 100", 0), ("CCC 200", 0))
+    got = {r["code"]: r for r in flexibility(cat, st, ["p"], 0)}
+    assert got["AAA 100"]["label"] == "critical" and got["AAA 100"]["options"] == 0     # required, nothing can stand in
+    assert got["BBB 100"]["label"] == "flexible" and got["BBB 100"]["sure"] == 2          # CCC 100 and DDD 100
+    assert got["CCC 200"]["label"] == "watch" and got["CCC 200"]["options"] == 1          # only BBB 200
+    assert flexibility(cat, st, ["p"], 3) == []

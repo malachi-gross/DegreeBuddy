@@ -48,8 +48,8 @@ def parse_results(page_html: str, subject: str) -> dict[str, list[SectionRow]]:
     soup = BeautifulSoup(page_html, "lxml")
     table = soup.select_one("#results-table")
     if table is None:
-        if re.search(r"Found\s*<strong>\s*0\s*</strong>\s*course", page_html):
-            return {}
+        if re.search(r"Found\s*<strong>\s*0\s*</strong>\s*course", page_html) or "No results found" in page_html:
+            return {}                           # the page's own words for a subject with no courses in these terms (EXPR)
         raise UNCHistoryError(f"no results table for {subject}: the page layout changed")
     heads = [th.get_text(strip=True) for th in table.select("thead th")]
     terms = []

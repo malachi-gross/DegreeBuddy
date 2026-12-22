@@ -5,6 +5,7 @@ import os
 from degreebuddy.core.env import env
 import re
 import threading
+import time
 from collections import OrderedDict
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -138,6 +139,20 @@ class GenerateIn(BaseModel):
     options: PlanOptionsIn = Field(default_factory=PlanOptionsIn)
 
 
+class SwapIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    student: StudentIn
+    programs: list[str] = Field(min_length=1, max_length=12)
+    code: str = Field(max_length=24)
+
+
+class FlexIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    student: StudentIn
+    programs: list[str] = Field(min_length=1, max_length=12)
+    term: int = Field(ge=0, le=40)
+
+
 class RequisiteIn(BaseModel):
     model_config = {"extra": "forbid"}
     student: StudentIn
@@ -162,23 +177,26 @@ class PoolIn(BaseModel):
 
 class CatalogCache:
     """Published editions never change, so a built CatalogView is reusable. Small LRU keeps memory bounded."""
-    def __init__(self, size: int = 4):
-        self.size, self._d = size, OrderedDict()
+    def __init__(self, size: int = 4, ttl: float = 600.0):
+        # the catalog itself never changes, but offering history is loaded while the server runs: rebuild a view after `ttl` seconds
+        self.size, self.ttl, self._d = size, ttl, OrderedDict()
 
     def get(self, s: Session, edition_id: int) -> CatalogView:
-        if edition_id in self._d:
+        hit = self._d.get(edition_id)
+        if hit is not None and time.monotonic() - hit[0] < self.ttl:
             self._d.move_to_end(edition_id)
-            return self._d[edition_id]
+            return hit[1]
         ed = s.get(CatalogEdition, edition_id)
         if ed is None or not servable(ed):
             raise HTTPException(404, "edition not found")
         view = CatalogView.from_db(s, edition_id, EngineConfig.from_dict(ed.school.config.get("engine")))
-        self._d[edition_id] = view
+        self._d[edition_id] = (time.monotonic(), view)
         while len(self._d) > self.size:
             self._d.popitem(last=False)
         return view
 
 
+_SWAP_SLOTS = threading.BoundedSemaphore(int(env("DEGREEBUDDY_MAX_SWAPS", "4")))   # swaps re-audit dozens of candidates: bounded too
 _GEN_SLOTS = threading.BoundedSemaphore(int(env("DEGREEBUDDY_MAX_PLANNERS", "2")))   # the solver is CPU-heavy: bound concurrency
 
 
@@ -235,6 +253,46 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
         finally:
             _GEN_SLOTS.release()
         return res.to_dict()
+
+    def _term_key(cat, record, term: int) -> str | None:
+        cal = Calendar.from_cohort(cat.cfg.terms, record.profile.cohort)
+        return cal.slot(term).key if cal is not None and term >= 0 else None
+
+    def _swap_inputs(cat, body):
+        missing = [p for p in body.programs if p not in cat.programs]
+        if missing:
+            raise HTTPException(404, f"unknown program(s): {', '.join(missing)}")
+        return body.student.to_record(cat.cfg)
+
+    @r.post("/plan/swaps")
+    def swaps(edition_id: int, body: SwapIn, s: Session = Depends(db)):
+        """Replacements for one planned course (it is full, cancelled, clashes). Each is checked with the audit and the prerequisites; nothing is saved."""
+        from degreebuddy.planner.swap import find_swaps
+        cat = cache.get(s, edition_id)
+        record = _swap_inputs(cat, body)
+        code = re.sub(r"\s+", " ", body.code.strip().upper())
+        enr = next((e for e in record.enrollments if cat.rep(e.code) == cat.rep(code) and e.status == "planned"), None)
+        if enr is None:
+            raise HTTPException(404, "that course is not a planned course in this plan")
+        if not _SWAP_SLOTS.acquire(blocking=False):
+            raise HTTPException(429, "busy; try again in a moment")
+        try:
+            return find_swaps(cat, record, body.programs, code, term_key=_term_key(cat, record, enr.term)).to_dict()
+        finally:
+            _SWAP_SLOTS.release()
+
+    @r.post("/plan/flexibility")
+    def flexibility(edition_id: int, body: FlexIn, s: Session = Depends(db)):
+        """"What if I don't get in?" for every planned course of one term: flexible, watch or critical, with the replacements behind each label."""
+        from degreebuddy.planner.swap import flexibility as flex
+        cat = cache.get(s, edition_id)
+        record = _swap_inputs(cat, body)
+        if not _SWAP_SLOTS.acquire(blocking=False):
+            raise HTTPException(429, "busy; try again in a moment")
+        try:
+            return {"term": body.term, "courses": flex(cat, record, body.programs, body.term, term_key=_term_key(cat, record, body.term))}
+        finally:
+            _SWAP_SLOTS.release()
 
     @r.post("/requisites/check")
     def requisites(edition_id: int, body: RequisiteIn, s: Session = Depends(db)):

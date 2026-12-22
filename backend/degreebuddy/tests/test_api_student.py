@@ -108,3 +108,21 @@ def test_unassigned_credits_count_toward_total_credit_rules():
     assert audit_program(cat, st, "p").status == Status.PARTIAL
     st.unassigned_credits = 3
     assert audit_program(cat, st, "p").status == Status.SATISFIED
+
+
+def test_swap_and_flexibility_endpoints(client_and_ids):
+    pytest.importorskip("ortools")
+    c, eid = client_and_ids
+    st = {"enrollments": [E("COMP 110", 0), E("COMP 210", 1)], "profile": {"cohort": "2026-spring"}}
+    url = f"/editions/{eid}/plan/swaps"
+    r = c.post(url, json={"student": st, "programs": ["cs-major"], "code": "comp 210"})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["dropped"] == "COMP 210" and d["term"] == 1 and {"swaps", "blocked", "needed", "message"} <= d.keys()
+    assert c.post(url, json={"student": st, "programs": ["cs-major"], "code": "MATH 100"}).status_code == 404     # not in the plan
+    assert c.post(url, json={"student": st, "programs": ["nope"], "code": "COMP 210"}).status_code == 404
+    f = c.post(f"/editions/{eid}/plan/flexibility", json={"student": st, "programs": ["cs-major"], "term": 1})
+    assert f.status_code == 200, f.text
+    rows = f.json()["courses"]
+    assert [x["code"] for x in rows] == ["COMP 210"] and rows[0]["label"] in ("flexible", "watch", "critical")
+    assert c.post(f"/editions/{eid}/plan/flexibility", json={"student": st, "programs": ["cs-major"], "term": 99}).status_code == 422

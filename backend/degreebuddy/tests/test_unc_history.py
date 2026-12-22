@@ -79,6 +79,7 @@ def test_a_layout_change_is_an_error_not_an_empty_schedule():
     with pytest.raises(UNCHistoryError):
         parse_results(page([], heads=["Fall 2026"]), "COMP")                                   # header is not a term
     assert parse_results('<html>Found <strong>0</strong> course(s)</html>', "ZZZZ") == {}
+    assert parse_results('<html><h1 class="text-center text-muted">No results found.<br /> Try adjusting your search filters above.</h1></html>', "EXPR") == {}
 
 
 def test_a_failing_subject_fails_the_whole_read_after_retries():
