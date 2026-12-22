@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight, Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Pause, Play } from "lucide-react";
@@ -41,6 +41,16 @@ function SchoolCard({ s, hasPlan, onPick }: { s: School; hasPlan: boolean; onPic
   );
 }
 
+/** A slim banner under the school cards: these now, more on the way. */
+function ComingSoonCard() {
+  return (
+    <div className="mt-5 flex items-center gap-4 rounded-xl border-2 border-dashed border-ink/50 bg-tint/60 px-5 py-4">
+      <span className="grid size-11 shrink-0 place-items-center rounded-full border-2 border-dashed border-ink/50 text-ink-2"><Plus size={20} aria-hidden /></span>
+      <span><b className="block font-display text-xl">More schools coming soon</b><span className="text-sm text-ink-2">We’re adding more catalogs. Check back soon.</span></span>
+    </div>
+  );
+}
+
 /** The school row under the hero text. Few schools: a plain row. Many (8+): a slow marquee that stops on hover or focus. */
 function SchoolRow({ schools, active, onPreview, onPick, paused }: { schools: School[]; active: string | undefined; onPreview: (slug: string | null) => void; onPick: (slug: string) => void; paused: boolean }) {
   const scroll = schools.length >= 8;
@@ -66,7 +76,7 @@ function SchoolRow({ schools, active, onPreview, onPick, paused }: { schools: Sc
         <div className="flex w-max gap-3 motion-safe:animate-[marquee_45s_linear_infinite] motion-reduce:overflow-x-auto" style={{ animationPlayState: paused ? "paused" : "running" }}>
           {schools.map((s) => chip(s))}{schools.map((s) => chip(s, `dup-${s.slug}`))}
         </div>
-      ) : <div className="flex flex-wrap gap-3">{schools.map((s) => chip(s))}</div>}
+      ) : <div className="flex flex-wrap gap-3">{schools.map((s) => chip(s))}<span className="flex items-center gap-2 rounded-xl border-2 border-dashed border-ink/50 px-4 py-2.5 font-bold text-ink-2"><Plus size={16} aria-hidden />More coming soon</span></div>}
     </div>
   );
 }
@@ -105,35 +115,38 @@ export default function Home() {
   }, [active?.theme.accent]);
   useEffect(() => () => { document.documentElement.style.removeProperty("--landing-accent"); }, []);
   const shown = schools.filter((s) => `${s.name} ${s.theme.short_name ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
-  const cols = schools.length <= 2 ? "sm:grid-cols-2" : schools.length <= 6 ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5";
+  const cols = schools.length <= 2 ? "sm:grid-cols-2" : schools.length === 3 ? "md:grid-cols-3" : schools.length <= 6 ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5";
   return (
     <main className="pb-6">
       <section className="hero-theme -mx-4 -mt-6 bg-gradient-to-b from-tint to-transparent px-4 pb-14 pt-10 transition-colors duration-500 sm:-mx-8 sm:px-8 sm:pt-14" style={heroVars}>
-        <div className="mx-auto grid max-w-[1240px] items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-12">
-          <div className="flex flex-col items-start gap-6 text-left">
-            <h1 className="text-4xl font-bold leading-[1.03] sm:text-5xl lg:min-h-[3.09em] xl:text-6xl">{short ? `Plan your ${short} degree, term by term.` : "Plan your whole degree, term by term."}</h1>
-            <p className="-mt-3 min-h-7 font-display text-xl font-bold text-ink-2">{active?.theme.nickname ? `Go ${active.theme.nickname}.` : ""}</p>
-            <p className="max-w-[52ch] text-lg text-ink-2">DegreeBuddy reads your school’s catalog, checks every requirement for your major and builds a schedule that actually works. Free, no account needed.</p>
-            {schools.length > 1 && (
-              <div className="w-full">
-                <div className="mb-2 flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-ink-2">
-                  <span>{schools.length} schools</span>
-                  {!reduced && <button onClick={() => { setPlaying(!playing); setPinned(null); }} aria-label={playing ? "Pause the school tour" : "Play the school tour"} className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-tint">{playing ? <Pause size={12} aria-hidden /> : <Play size={12} aria-hidden />}{playing ? "Pause" : "Play"}</button>}
+        <div className="mx-auto max-w-[1240px]">
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14">
+            <div className="flex flex-col gap-3">
+              <h1 className="text-4xl font-bold leading-[1.03] sm:text-5xl lg:min-h-[3.09em] xl:text-6xl">{short ? `Plan your ${short} degree, term by term.` : "Plan your whole degree, term by term."}</h1>
+              <p className="min-h-7 font-display text-xl font-bold text-ink-2">{active?.theme.nickname ? `Go ${active.theme.nickname}.` : ""}</p>
+            </div>
+            <div className="flex flex-col items-start gap-6 text-left lg:pt-3">
+              <p className="max-w-[52ch] text-lg text-ink-2">DegreeBuddy reads your school’s catalog, checks every requirement for your major and builds a schedule that actually works. Free, no account needed.</p>
+              {schools.length > 1 && (
+                <div className="w-full">
+                  <div className="mb-2 flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-ink-2">
+                    <span>{schools.length} schools</span>
+                    {!reduced && <button onClick={() => { setPlaying(!playing); setPinned(null); }} aria-label={playing ? "Pause the school tour" : "Play the school tour"} className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-tint">{playing ? <Pause size={12} aria-hidden /> : <Play size={12} aria-hidden />}{playing ? "Pause" : "Play"}</button>}
+                  </div>
+                  <SchoolRow schools={schools} active={active?.slug} paused={!cycling} onPreview={setPreview} onPick={(slug) => { setPinned(slug); chooseSchool(slug); }} />
                 </div>
-                <SchoolRow schools={schools} active={active?.slug} paused={!cycling} onPreview={setPreview} onPick={(slug) => { setPinned(slug); chooseSchool(slug); }} />
-              </div>
-            )}
-            {active && <button onClick={() => go(active.slug)} className="inline-flex items-center gap-2 rounded-[10px] border-2 border-ink bg-accent px-7 py-4 text-lg font-extrabold text-accent-ink shadow-[4px_4px_0_var(--color-ink)] transition-transform hover:-translate-y-0.5">{plans[active.slug] ? "Open my plan" : `Plan at ${short}`}<ArrowRight size={18} aria-hidden /></button>}
+              )}
+              {active && <button onClick={() => go(active.slug)} className="inline-flex items-center gap-2 rounded-[10px] border-2 border-ink bg-accent px-7 py-4 text-lg font-extrabold text-accent-ink shadow-[4px_4px_0_var(--color-ink)] transition-transform hover:-translate-y-0.5">{plans[active.slug] ? "Open my plan" : `Plan at ${short}`}<ArrowRight size={18} aria-hidden /></button>}
+            </div>
           </div>
-          <div className="min-w-0"><HeroApp school={active} /></div>
+          <div className="mt-10 min-w-0 sm:mt-12"><HeroApp school={active} /></div>
         </div>
       </section>
 
       <section id="pick" aria-labelledby="pick-h" className="mx-auto mb-12 mt-6 max-w-[1160px] scroll-mt-6">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-2">Choose your school</span>
-            <h2 id="pick-h" className="text-3xl font-bold sm:text-4xl">{schools.length > 1 ? `${schools.length} schools, each read from its own catalog` : "Your school, read from its own catalog"}</h2>
+            <h2 id="pick-h" className="text-3xl font-bold sm:text-4xl">Choose your school</h2>
           </div>
           {schools.length > 6 && (
             <label className="flex min-w-64 items-center gap-2.5 rounded-[10px] border-2 border-ink bg-surface px-3.5 py-2.5">
@@ -144,6 +157,7 @@ export default function Home() {
         <div className={`grid gap-5 ${cols}`}>
           {shown.map((s) => <SchoolCard key={s.slug} s={s} hasPlan={!!plans[s.slug]} onPick={() => go(s.slug)} />)}
         </div>
+        {!q.trim() && <ComingSoonCard />}
         {shown.length === 0 && <p className="mt-4 text-ink-2">No school matches “{q}”.</p>}
       </section>
 
