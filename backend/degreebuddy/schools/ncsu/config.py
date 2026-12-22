@@ -13,6 +13,7 @@ NCSU = SchoolConfig(
     program_kinds=("major", "minor", "certificate", "concentration", "gen_ed", "other"),
     evaluable_condition_kinds=("gpa", "residency"),
     filter_attributes=("ncsu.gep",),
+    graduate_from=600,                       # 500-level courses are open to advanced undergraduates; 600 and up are graduate-only
     theme={"accent": "#CC0000", "deep": "#1B1B1B", "on_accent": "#FFFFFF", "tint": "#F7E9E9", "short_name": "NC State", "nickname": "Wolfpack", "monogram": "N", "logo": "/schools/ncsu.svg", "logo_kind": "mark"},
     email_domains=("ncsu.edu",),
     sample_plan=SAMPLE_PLAN,

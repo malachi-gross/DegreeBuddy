@@ -28,6 +28,7 @@ class SchoolConfig:
     program_kinds: tuple[str, ...] = ("major", "minor", "certificate", "gen_ed", "other")
     evaluable_condition_kinds: tuple[str, ...] = ()      # condition kinds the audit engine may evaluate for this school
     filter_attributes: tuple[str, ...] = ()  # attribute keys offered as catalog filters
+    graduate_from: int = 700                             # first course number that is graduate-only (UNC and Duke 700, NC State 600); lower numbers can still be open to advanced undergraduates
     attribute_labels: dict[str, str] = field(default_factory=dict)  # course attribute value -> plain-language name for catalog filters and chips
     theme: dict[str, str] = field(default_factory=dict)  # accent (school color), deep (dark companion), on_accent (text color on the accent), tint (pale wash), short_name (header lockup), monogram (one letter, fallback when there is no logo), logo (path under the frontend's /schools/), logo_kind ("mark" = bare symbol beside the name, "wordmark" = full lockup on a white plate that already carries the name);
                                                          # all optional, the UI falls back to a neutral theme
@@ -47,7 +48,7 @@ class SchoolConfig:
         """The plain-data copy stored in School.config (the one place that says which pack fields reach the database)."""
         return {"catalog_year": self.catalog_year, "attribute_namespaces": self.attribute_namespaces, "program_kinds": list(self.program_kinds),
                 "evaluable_condition_kinds": list(self.evaluable_condition_kinds), "theme": self.theme, "attribute_labels": self.attribute_labels,
-                "filter_attributes": list(self.filter_attributes), "engine": self.engine, "email_domains": list(self.email_domains),
+                "filter_attributes": list(self.filter_attributes), "graduate_from": self.graduate_from, "engine": self.engine, "email_domains": list(self.email_domains),
                 "portal": self.portal, "registration": self.registration, "supports": self.supports,
                 "equivalents": [asdict(e) for e in self.equivalents], "sharing_rules": self.sharing_rules,
                 "sample_plan": [[list(c) for c in term] for term in self.sample_plan]}

@@ -87,20 +87,24 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
                 q = q.filter_by(status="published")
             eds = q.order_by(CatalogEdition.label).all()        # oldest catalog year first
             ed = eds[-1] if eds else None                        # the newest year is the default
-            out.append({"slug": sc.slug, "name": sc.name, "theme": sc.config.get("theme", {}), "attribute_labels": sc.config.get("attribute_labels", {}), "filter_attributes": sc.config.get("filter_attributes", []), "email_domains": sc.config.get("email_domains", []), "portal": sc.config.get("portal", {}), "registration": sc.config.get("registration", {}), "supports": sc.config.get("supports", {}), "sample_plan": sc.config.get("sample_plan", []), "calendar": EngineConfig.from_dict(sc.config.get("engine")).public(), "published_edition": ed and {"id": ed.id, "label": ed.label, "status": ed.status}, "editions": [{"id": x.id, "label": x.label, "status": x.status} for x in eds]})
+            out.append({"slug": sc.slug, "name": sc.name, "theme": sc.config.get("theme", {}), "attribute_labels": sc.config.get("attribute_labels", {}), "filter_attributes": sc.config.get("filter_attributes", []), "graduate_from": sc.config.get("graduate_from", 700), "email_domains": sc.config.get("email_domains", []), "portal": sc.config.get("portal", {}), "registration": sc.config.get("registration", {}), "supports": sc.config.get("supports", {}), "sample_plan": sc.config.get("sample_plan", []), "calendar": EngineConfig.from_dict(sc.config.get("engine")).public(), "published_edition": ed and {"id": ed.id, "label": ed.label, "status": ed.status}, "editions": [{"id": x.id, "label": x.label, "status": x.status} for x in eds]})
         return out
 
     @app.get("/editions/{edition_id}/courses")
-    def courses(edition_id: int, q: str | None = None, subject: str | None = None, level: int | None = None, attr: str | None = None, limit: int = Query(25, le=100), offset: int = 0, s: Session = Depends(db)):
+    def courses(edition_id: int, q: str | None = None, subject: list[str] = Query([]), level: int | None = None, level_min: int | None = None, attr: list[str] = Query([]), limit: int = Query(25, le=100), offset: int = 0, s: Session = Depends(db)):
         published_edition(edition_id, s)
         query = s.query(Course).filter_by(edition_id=edition_id)
-        if subject:
-            query = query.filter(Course.subject == subject.upper())
-        if level is not None:  # 1 = 100-level ... 5 = 500 and above
-            digits = func.substr(Course.number, 1, 1)
-            query = query.filter(digits >= "5") if level >= 5 else query.filter(digits == str(level))
-        if attr:  # exact attribute value, any namespace
-            query = query.filter(cast(Course.attributes, String).like(f'%"{attr.replace(chr(34), "")}"%'))
+        subjects = [x.strip().upper() for x in subject if x.strip()]
+        if subjects:  # several departments: a course in any of them
+            query = query.filter(Course.subject.in_(subjects))
+        digits = func.substr(Course.number, 1, 1)
+        if level is not None:  # the hundreds digit: 1 = the 100s ... 9 = the 900s
+            query = query.filter(digits == str(level))
+        if level_min is not None:  # that hundreds digit and above (the school's graduate-only courses)
+            query = query.filter(digits >= str(level_min), digits <= "9")
+        wanted = [x.replace(chr(34), "") for x in attr if x.strip()]
+        if wanted:  # exact attribute values, any namespace; a course carrying any one of them
+            query = query.filter(or_(*[cast(Course.attributes, String).like(f'%"{x}"%') for x in wanted]))
         if q:
             like = f"%{q.strip()}%"
             # a course code matches with or without the space, hyphen or case: "comp550", "COMP-550" and "comp 550" all find COMP 550

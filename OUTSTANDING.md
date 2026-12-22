@@ -90,7 +90,9 @@ Still open in Phase 1:
 
 ## UI and brand (open)
 - [x] Quality-of-life pass (22 Dec 2026): searchable Department and Counts toward dropdowns (`SearchSelect`); catalog search, filters and page live in the address (Back, reload and shared links keep them); per-page tab titles (`useTitle`); named Track buttons, a sticky filter bar and larger tap targets on Programs and the catalog's Add button; landing stops touring other schools once one is chosen; course page grading text tidied
-- [ ] Still open from the crawl: plan page takes about 9 s to load at desktop size on a cold start and shows a blank wait; the plan page has three `h1`s (print sheet and others); no jump-to-letter on the 93-card Programs list; course pages have no "what in my plan needs this" line and the long OR prerequisite lists have no "show more"; invalid-share and 404 pages are bare; the account page took 30 s to settle in one run (not reproduced)
+- [x] Plan page load: profiling showed the wait was the API building the catalog view, three times at once, on the first requests after a restart and again every 10 minutes (calendar, audit and validate each waited 3 to 5 s). Now one build is shared and an expired view is rebuilt in the background; steady state is about 1 s. The first requests after a deploy still wait for the one build (the startup warm-up starts it)
+- [x] Programs page: tracked programs are pinned above the filters; every card has the same layout (concentrations open as a panel and never move the grid)
+- [ ] Still open from the crawl: the plan page has three `h1`s (print sheet and others); no jump-to-letter on the 93-card Programs list; course pages have no "what in my plan needs this" line and the long OR prerequisite lists have no "show more"; invalid-share and 404 pages are bare; the account page took 30 s to settle in one run (not reproduced)
 - [ ] Re-check every page at 390 / 768 / 1440 after each UI change (real device emulation); the landing page and header have not been checked at 768 px; `npm run build` has not been re-run since the redesign; signed-in NC State flows, drag-and-drop on a phone, print preview in dark mode and the share view in dark are not covered by QA
 - [ ] Name: "DegreeBuddy" not checked for existing products or trademarks
 - [ ] School logos (Wikimedia Commons SVGs) and nicknames are in use; permission and brand rules unchecked. Revisit before any public launch
@@ -244,3 +246,5 @@ Decisions: edits are proposal cards the student applies (with Undo); sign-in sta
 - Unverified: Next `/api` rewrite with Buddy's streaming and long turns (option B); prefer a custom domain (option A).
 - Publishing: only editions 1, 3, 4 should be published; older UNC years stay drafts until spot-checked.
 - Single replica only (in-memory plan state, rate limits, catalog cache). Moving to more replicas needs shared state.
+
+- **Graduate cutoff and graduate catalogs.** `graduate_from` (UNC 700, Duke 700, NC State 600) drives the catalog's Level buttons; it reaches production with `python -m degreebuddy.tools.sync_schools`. The NC State and Duke catalogs we ingest are undergraduate-focused (NC State has 1 course numbered 600+, Duke 99 numbered 700+ against UNC's 3,774), so their Graduate button looks nearly empty until graduate catalogs are added.
