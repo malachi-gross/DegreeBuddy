@@ -4,7 +4,7 @@
 |---|---|---|
 | Database | Supabase (Postgres) | catalog + accounts + saved plans |
 | Python API | Railway (Docker, `backend/`) | needs an always-on server (planner, Buddy streaming, in-memory state) |
-| Website | Vercel (`frontend-v2/`) | Next.js |
+| Website | Vercel (`frontend/`) | Next.js |
 | Email | Resend | sign-in links |
 
 ## Local vs hosted (the switch)
@@ -13,15 +13,15 @@
 
 | Key in `.env` | Blank or deleted | Set |
 |---|---|---|
-| `DATABASE_URL` | local Docker Postgres (started for you) | that database, e.g. Supabase |
+| `DATABASE_URL` | `./dev.sh` refuses to start (there is no local database) | the database the API uses (Supabase) |
 | `RESEND_API_KEY` | sign-in links print in the terminal, any email works | real email via Resend |
 | `ANTHROPIC_API_KEY` | Buddy is off | Buddy answers |
 
-Delete the lines to go fully local; paste them back to use the hosted services. `./dev.sh status` shows which mode each piece is in. Production keys live in Railway (backend) and Vercel (frontend), not in `.env`, so editing `.env` never affects the live site. `./scripts/push-catalog.sh` copies the local catalog to the `DATABASE_URL` in `.env` (first launch only; it refuses a non-empty database).
+`DATABASE_URL` is required (the database is hosted; there is no local Postgres). Blank `RESEND_API_KEY` and `ANTHROPIC_API_KEY` still run those pieces locally. `./dev.sh status` shows which mode each piece is in. Production keys live in Railway (backend) and Vercel (frontend), not in `.env`, so editing `.env` never affects the live site.
 
-Current setup: Railway project `degreebuddy` (service `api`, domain `api.degreebuddy.com`), Vercel project `degreebuddy` (root `frontend-v2`, domain `degreebuddy.com`; `www` redirects to it), Supabase project "Pathfinder (Dev)", DNS at Porkbun. Both Railway and Vercel deploy on every push to `main` of `malachi-gross/DegreeBuddy`.
+Current setup: Railway project `degreebuddy` (service `api`, domain `api.degreebuddy.com`), Vercel project `degreebuddy` (root `frontend`, domain `degreebuddy.com`; `www` redirects to it), Supabase project "Pathfinder (Dev)", DNS at Porkbun. Both Railway and Vercel deploy on every push to `main` of `malachi-gross/DegreeBuddy`.
 
-Recommended default: keep `.env` empty. Develop against local Docker (no keys anywhere on the machine); production keys exist only in Railway and Vercel. For a one-off admin job against Supabase, `railway run <command>` passes Railway's copy to that one command without writing a file. Anyone with a shell where the Railway/Vercel/Supabase CLIs are logged in can read the keys, so log them out where an agent you don't want seeing keys will work.
+Dev uses a Supabase database, so `.env` needs `DATABASE_URL` (a dev/non-production project is best); other production keys exist only in Railway and Vercel. For a one-off admin job against Supabase, `railway run <command>` passes Railway's copy to that one command without writing a file. Anyone with a shell where the Railway/Vercel/Supabase CLIs are logged in can read the keys, so log them out where an agent you don't want seeing keys will work.
 
 Run **one** Railway replica (plan state and rate limits are in memory). Everything marked `$` is a command you run yourself. Step 5a lists the backend variables and Step 5b the frontend ones.
 
@@ -56,53 +56,7 @@ Check: `psql "$DATABASE_URL" -c '\dt'` lists `school`, `course`, `program`, `app
 
 ## 3. Load the catalog
 
-Copy catalog data from your local dev database (do **not** copy user tables: `app_user`, `auth_session`, `login_token`, `plan`, `plan_version`, `shared_plan`). The free tier is 500 MB; skipping `raw_page` and `parse_cache` (about 55 MB) saves space and the site doesn't read them.
-
-```
-$ LOCAL='postgresql://pathfinder:pathfinder-dev-only@localhost:5432/pathfinder'
-$ pg_dump "$LOCAL" --data-only --no-owner \
-    -t school -t crawl_run -t catalog_edition -t course -t course_alias \
-    -t requisite_rule -t program -t program_rule -t review_item \
-    -f catalog-data.sql
-$ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "set session_replication_role = replica" -f catalog-data.sql
-```
-
-If the second command complains about `session_replication_role` permission, wrap instead:
-`(echo "SET session_replication_role = replica;"; cat catalog-data.sql) | psql "$DATABASE_URL" -v ON_ERROR_STOP=1`
-(Supabase's `postgres` user is allowed to set it.)
-
-Reset the id counters so new rows don't collide:
-
-```
-$ psql "$DATABASE_URL" <<'SQL'
-select setval(pg_get_serial_sequence('school','id'), (select max(id) from school));
-select setval(pg_get_serial_sequence('crawl_run','id'), (select max(id) from crawl_run));
-select setval(pg_get_serial_sequence('catalog_edition','id'), (select max(id) from catalog_edition));
-select setval(pg_get_serial_sequence('course','id'), (select max(id) from course));
-select setval(pg_get_serial_sequence('course_alias','id'), (select max(id) from course_alias));
-select setval(pg_get_serial_sequence('requisite_rule','id'), (select max(id) from requisite_rule));
-select setval(pg_get_serial_sequence('program','id'), (select max(id) from program));
-select setval(pg_get_serial_sequence('program_rule','id'), (select max(id) from program_rule));
-select setval(pg_get_serial_sequence('review_item','id'), (select max(id) from review_item));
-SQL
-```
-
-### Publish the current editions
-
-The site only serves **published** editions. All editions are drafts now. Publish only the current-year ones (1 UNC, 3 NC State, 4 Duke); publishing an older UNC year would archive the current one.
-
-```
-$ PYTHONPATH=. python - <<'PY'
-from degreebuddy.db.session import make_engine, make_session_factory
-from degreebuddy.ingest.publish import publish_edition
-S = make_session_factory(make_engine())
-for eid in (1, 3, 4):
-    with S() as s:
-        print(eid, publish_edition(s, eid).status)
-PY
-```
-
-If it raises `PublishBlocked`, there are open blocking review items; resolve them in the review tool first (or tell me and I'll look). Older UNC years stay drafts for now.
+The catalog is already loaded in Supabase (the one-time copy from the old local Postgres is done, and the local database has been removed). To add or refresh a school or edition, run the ingest tools against the hosted database, e.g. `DATABASE_URL=... python -m degreebuddy.ingest.cli load unc` from `backend/`, then publish the edition.
 
 ## 4. Resend (email)
 
@@ -125,7 +79,7 @@ Sign-in is limited to school email domains (`unc.edu`, `ncsu.edu`, `duke.edu`).
 
 ## 5b. Vercel (frontend)
 
-1. vercel.com → Add New → Project → import the repo. **Root Directory** = `frontend-v2`.
+1. vercel.com → Add New → Project → import the repo. **Root Directory** = `frontend`.
 2. Environment variables:
    - **Option A (domain):** `NEXT_PUBLIC_API_URL=https://api.yourdomain.com`, `NEXT_PUBLIC_SITE_URL=https://yourdomain.com`.
    - **Option B (no domain):** `NEXT_PUBLIC_API_URL=/api`, `BACKEND_URL=https://<railway-domain>`, `NEXT_PUBLIC_SITE_URL=https://<project>.vercel.app`. Also set on Railway `DEGREEBUDDY_APP_ORIGIN=https://<project>.vercel.app`.

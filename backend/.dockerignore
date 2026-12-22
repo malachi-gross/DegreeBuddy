@@ -1,8 +1,5 @@
 **/__pycache__
 *.db
 data
-app
-database
-backend.py
 degreebuddy/tests
 .venv

@@ -1,4 +1,4 @@
-# Sourced by dev.sh and push-catalog.sh. Clears the hosted keys from the environment, then sets only
+# Sourced by dev.sh. Clears the hosted keys from the environment, then sets only
 # the non-blank ones from the repo-root .env (wherever it is run from). Lines are KEY=VALUE; quotes around VALUE are optional; # starts a comment line.
 HOSTED_KEYS="DATABASE_URL RESEND_API_KEY MAIL_FROM ANTHROPIC_API_KEY DEGREEBUDDY_SECRET DEGREEBUDDY_ADMIN_TOKEN NEXT_PUBLIC_API_URL BACKEND_URL NEXT_PUBLIC_SITE_URL"
 for k in $HOSTED_KEYS; do unset "$k"; done

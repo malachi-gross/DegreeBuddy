@@ -1,7 +1,7 @@
 # degreebuddy: catalog backend (v2)
 
 Multi-school catalog ingestion + rules, built from the Phase 1 spike (`/spike`, kept as the research record).
-The legacy `backend/backend.py` is untouched until this replaces it.
+The v1 backend (`backend.py`, `app/`) has been removed; it is in git history.
 
 ## Layout: shared vs school-specific
 | package | knows about | rule |
@@ -24,7 +24,7 @@ Real example: `schools/ncsu/` (NC State; same CourseLeaf platform, different pag
 cd backend
 python -m pytest degreebuddy/tests                  # 46 tests, SQLite, no network
 TEST_DATABASE_URL=postgresql://... python -m pytest degreebuddy/tests   # same suite on real Postgres (recreates tables: use a throwaway database)
-docker compose up -d db && cp .env.example .env    # real Postgres
+cp .env.example .env                               # set DATABASE_URL to your Supabase database
 DATABASE_URL=... python -m alembic upgrade head
 DATABASE_URL=... python -m degreebuddy.ingest.cli crawl unc      # ~8 min, 1 request/sec
 DATABASE_URL=... python -m degreebuddy.ingest.cli load unc

@@ -1,4 +1,4 @@
-"""Compact, model-readable views of an audit. The math mirrors frontend-v2/lib/audit.ts (tally / nextSteps) so the numbers Buddy
+"""Compact, model-readable views of an audit. The math mirrors frontend/lib/audit.ts (tally / nextSteps) so the numbers Buddy
 quotes match the progress banner the student is looking at."""
 from __future__ import annotations
 import re

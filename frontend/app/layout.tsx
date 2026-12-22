@@ -1,31 +1,22 @@
-// app/layout.tsx
-import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
-import './globals.css';
-import { Providers } from './providers';
-import ConditionalNav from './components/ConditionalNav';
+import type { Metadata } from "next";
+import { Public_Sans, Zilla_Slab } from "next/font/google";
+import "./globals.css";
+import Providers from "./providers";
+import Shell from "@/components/Shell";
 
-const inter = Inter({ subsets: ['latin'] });
+const body = Public_Sans({ subsets: ["latin"], variable: "--font-body", weight: ["400", "500", "600", "700", "800"] });
+const slab = Zilla_Slab({ subsets: ["latin"], variable: "--font-slab", weight: ["500", "600", "700"] });
+export const metadata: Metadata = { metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://degreebuddy.com"), title: "DegreeBuddy", description: "Plan your degree, check every requirement." };
 
-export const metadata: Metadata = {
-  title: 'Pathfinder',
-  description: 'Plan your courses at UNC Chapel Hill',
-};
+// Runs before first paint so a dark-mode student never sees a white flash.
+const THEME_SCRIPT = `try{var t=localStorage.getItem("degreebuddy.theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}`;
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className={inter.className}>
-        <Providers>
-          <div className="min-h-screen bg-gray-50" style={{ minHeight: '100vh' }}>
-            <ConditionalNav />
-            <main>{children}</main>
-          </div>
-        </Providers>
+    <html lang="en" className={`${body.variable} ${slab.variable}`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
+      <body className="min-h-screen antialiased">
+        <Providers><Shell>{children}</Shell></Providers>
       </body>
     </html>
   );

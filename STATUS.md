@@ -12,7 +12,7 @@ Everything parsed sits in **draft** catalog editions. Nothing is published or de
 - **Engine:** three-valued evaluation. `concurrent_only` corequisites are satisfied by the same or an earlier term (flagged for your confirmation, see `OUTSTANDING.md`).
 - **Planner:** schedules a plan that satisfies prerequisites. If a program is infeasible even with extra terms and summers, it drops the minimal set of conflicting requirements, reports them as skipped, and re-solves. Sweep tool: `python -m degreebuddy.tools.plan_sweep --school ncsu|unc`. Last full sweeps: NC State 412/412, UNC 200/200. The solver is non-deterministic, so rerun suspicious programs.
 - **Accounts and sharing:** email-link sign-in, cookie + CSRF, saved plans with optimistic concurrency and history, read-only share links, print/PDF.
-- **Frontend (`frontend-v2/`, Next 15, React 19, Tailwind 4, TanStack Query, dnd-kit, Radix Select):**
+- **Frontend (`frontend/`, Next 15, React 19, Tailwind 4, TanStack Query, dnd-kit, Radix Select):**
   - School-first identity: the page takes the school's colors, logo and short name from its theme; "by DegreeBuddy" is a small credit; footer says the tool is independent. Fonts: Zilla Slab (headings) and Public Sans.
   - Pages: home with school choice (`/`), plan board (`/plan`), catalog with level and requirement filters, programs grouped by degree with concentrations, program detail with requirement overview and sample plan, course page with add-to-plan, sign-in, account, share view.
   - Custom controls in `components/controls.tsx` (no native selects or checkboxes).
@@ -34,13 +34,13 @@ See `OUTSTANDING.md`, "Next session". In short: audit modal and share dialog pol
 
 ## 4. Running locally
 
-- API (from `backend/`), uses the dev Postgres container `backend-db-1`:
-  `DATABASE_URL=postgresql://pathfinder:pathfinder-dev-only@localhost:5432/pathfinder DEGREEBUDDY_ALLOW_DRAFT=1 DEGREEBUDDY_DEV_ALLOW_ANY_EMAIL=1 DEGREEBUDDY_COOKIE_SECURE=0 DEGREEBUDDY_APP_ORIGIN=http://localhost:3000 PYTHONPATH=. python3 -m uvicorn --factory degreebuddy.api.app:create_app --port 8000`
+- API (from `backend/`), uses the hosted Supabase database:
+  `DATABASE_URL=<supabase url> DEGREEBUDDY_ALLOW_DRAFT=1 DEGREEBUDDY_DEV_ALLOW_ANY_EMAIL=1 DEGREEBUDDY_COOKIE_SECURE=0 DEGREEBUDDY_APP_ORIGIN=http://localhost:3000 PYTHONPATH=. python3 -m uvicorn --factory degreebuddy.api.app:create_app --port 8000`
 - The API's `CatalogCache` is never invalidated: restart it after loading rules or changing the planner/engine. School config (theme, labels) is read from the DB each request, so refreshing it needs no restart.
 - Refresh school configs in the DB after editing `schools/*/config.py`: call `get_or_create_school(session, cfg)` for each `all_schools()` (from `degreebuddy.ingest.crawl`, `degreebuddy.schools`) and commit.
-- Frontend: `cd frontend-v2 && npm run dev` (port 3000). To test a production build without disturbing the dev server's `.next`, build a copy of the folder with a symlinked `node_modules`.
+- Frontend: `cd frontend && npm run dev` (port 3000). To test a production build without disturbing the dev server's `.next`, build a copy of the folder with a symlinked `node_modules`.
 - Tests: `python -m pytest -q` from `backend/` (SQLite). Set `TEST_DATABASE_URL` for Postgres.
-- Crawling obeys robots.txt (1.2 s between requests). Raw crawl and parse data are in `spike/data/` (gitignored, local only). The dev Postgres volume `pgdata` is the only copy of loaded rules; there is no backup.
+- Crawling obeys robots.txt (1.2 s between requests). Raw crawl and parse data are in `spike/data/` (gitignored, local only). The database is hosted on Supabase (the old local Docker Postgres was removed; a final dump is in `~/DegreeBuddy-local-db-backup/`, outside the repo).
 
 ## 5. Data caveats
 

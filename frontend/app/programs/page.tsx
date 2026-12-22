@@ -1,122 +1,108 @@
-// app/programs/page.tsx
-'use client';
+"use client";
+import { useQuery } from "@tanstack/react-query";
+import { Check, Plus, Search } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { useSchool } from "../providers";
+import { Button, PageHeader, Skeleton } from "@/components/ui";
+import { api } from "@/lib/api";
+import { usePlan } from "@/lib/plan";
+import type { ProgramSummary } from "@/lib/types";
+import { Checkbox } from "@/components/controls";
 
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { GraduationCap, Award, BookOpen, Loader2 } from 'lucide-react';
-import Link from 'next/link';
-import { programApi } from '@/lib/api';
-import { Program } from '@/types/program';
+const label = (k: string) => k.replace("_", " ");
 
-export default function ProgramsPage() {
-  const [filter, setFilter] = useState<'all' | 'major' | 'minor'>('all');
+/** Split a catalog program name into base title, degree and concentration, so related programs can be grouped on one card. */
+function parseName(name: string) {
+  const [head, ...rest] = name.split("–");
+  const conc = rest.join("–").replace(/\s*Concentration$/i, "").trim() || null;
+  let base = head.trim(), degree = "";
+  const m = base.match(/,\s*Bachelor of [^(]+\(([A-Za-z.]+)\)$/) ?? base.match(/,\s*([A-Z][A-Za-z.]{1,10})$/) ?? base.match(/\s\(([A-Z]{2,4})\)$/);
+  if (m) { degree = m[1]; base = base.slice(0, m.index).trim(); }
+  base = base.replace(/\s+(Major|Minor)$/i, "");
+  return { base, degree, conc };
+}
 
-  const { data: allPrograms, isLoading } = useQuery({
-    queryKey: ['programs'],
-    queryFn: () => programApi.getPrograms(),
-  });
-
-  const programs = allPrograms || [];
-  const majors = programs.filter(p => p.program_type === 'Major');
-  const minors = programs.filter(p => p.program_type === 'Minor');
-
-  const filteredPrograms = filter === 'all' ? programs :
-                          filter === 'major' ? majors : minors;
-
+function TrackButton({ p, on, toggle }: { p: ProgramSummary; on: boolean; toggle: (slug: string) => void }) {
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-4">
-          Academic Programs
-        </h1>
-        <p className="text-gray-700">
-          Explore majors and minors offered at UNC Chapel Hill
-        </p>
-      </div>
-
-      {/* Filter Tabs */}
-      <div className="flex space-x-1 mb-8 bg-gray-100 p-1 rounded-lg w-fit">
-        <button
-          onClick={() => setFilter('all')}
-          className={`px-4 py-2 rounded-md transition-colors ${
-            filter === 'all'
-              ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-gray-700 hover:text-gray-900'
-          }`}
-        >
-          All Programs
-        </button>
-        <button
-          onClick={() => setFilter('major')}
-          className={`px-4 py-2 rounded-md transition-colors ${
-            filter === 'major'
-              ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-gray-700 hover:text-gray-900'
-          }`}
-        >
-          Majors ({majors.length})
-        </button>
-        <button
-          onClick={() => setFilter('minor')}
-          className={`px-4 py-2 rounded-md transition-colors ${
-            filter === 'minor'
-              ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-gray-700 hover:text-gray-900'
-          }`}
-        >
-          Minors ({minors.length})
-        </button>
-      </div>
-
-      {isLoading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-        </div>
-      ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredPrograms.map((program) => (
-            <ProgramCard key={program.program_id} program={program} />
-          ))}
-        </div>
-      )}
-    </div>
+    <Button size="md" variant={on ? "primary" : "ghost"} disabled={!p.has_rules} onClick={() => toggle(p.slug)} aria-pressed={on}>
+      {on ? <><Check size={15} aria-hidden />Tracking</> : <><Plus size={15} aria-hidden />Track</>}
+    </Button>
   );
 }
 
-function ProgramCard({ program }: { program: Program }) {
-  const Icon = program.program_type === 'Major' ? GraduationCap : Award;
-  
+export default function Programs() {
+  const { school, edition } = useSchool();
+  const { plan, toggleProgram } = usePlan(school?.slug, edition);
+  const [kind, setKind] = useState("major");
+  const [text, setText] = useState("");
+  const [onlyAudit, setOnlyAudit] = useState(true);
+  const res = useQuery({ queryKey: ["programs", edition], queryFn: () => api.programs(edition!), enabled: edition != null, staleTime: 10 * 60_000 });
+  const all = res.data ?? [];
+  const ORDER = ["major", "minor", "certificate", "concentration"];
+  const kinds = Array.from(new Set(all.map((p) => p.kind ?? "other"))).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
+  const inKind = all.filter((p) => (p.kind ?? "other") === kind);
+  const list = inKind.filter((p) => (!onlyAudit || p.has_rules) && p.name.toLowerCase().includes(text.toLowerCase()));
+  const hidden = inKind.filter((p) => !p.has_rules && p.name.toLowerCase().includes(text.toLowerCase())).length;
+  const groups = (() => {
+    const map = new Map<string, { key: string; base: string; degree: string; main?: ProgramSummary; concs: { p: ProgramSummary; name: string }[] }>();
+    for (const p of list) {
+      const { base, degree, conc } = parseName(p.name);
+      const key = `${base}|${degree}`;
+      const g = map.get(key) ?? { key, base, degree, concs: [] };
+      if (conc) g.concs.push({ p, name: conc }); else g.main = p;
+      map.set(key, g);
+    }
+    return [...map.values()];
+  })();
+  const count = (k: string) => all.filter((p) => (p.kind ?? "other") === k && (!onlyAudit || p.has_rules)).length;
   return (
-    <Link
-      href={`/programs/${program.program_id}`}
-      className="block bg-white p-6 rounded-lg shadow-sm border hover:shadow-md transition-shadow"
-    >
-      <div className="flex items-start justify-between mb-3">
-        <Icon className="w-8 h-8 text-blue-600" />
-        <span className={`text-sm px-2 py-1 rounded-full ${
-          program.program_type === 'Major'
-            ? 'bg-blue-100 text-blue-700'
-            : 'bg-purple-100 text-purple-700'
-        }`}>
-          {program.program_type}
-        </span>
+    <main className="mx-auto max-w-[1100px]">
+      <PageHeader title="Programs" sub="Track a major or minor and the plan page audits every requirement as you add courses." />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div role="tablist" aria-label="Program type" className="flex flex-wrap gap-1 rounded-md bg-surface p-1.5 shadow-card">
+          {kinds.map((k) => <button key={k} role="tab" aria-selected={k === kind} onClick={() => setKind(k)} className={`rounded-md px-4 py-1.5 text-sm font-semibold capitalize transition-colors ${k === kind ? "bg-accent text-accent-ink" : "text-ink-2 hover:bg-canvas"}`}>{label(k)} <span className="opacity-60">{count(k)}</span></button>)}
+        </div>
+        <label className="flex min-w-48 flex-1 items-center gap-2 rounded-md bg-surface px-4 py-2.5 shadow-card"><Search size={16} aria-hidden /><span className="sr-only">Filter programs</span>
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Filter by name" className="min-w-0 flex-1 bg-transparent outline-none" /></label>
+        <span className="rounded-lg bg-surface px-4 py-2 shadow-card"><Checkbox checked={onlyAudit} onChange={setOnlyAudit}>Audit available</Checkbox></span>
       </div>
-      
-      <h3 className="font-semibold text-gray-900 mb-2">
-        {program.name}
-      </h3>
-      
-      <div className="flex items-center justify-between text-sm text-gray-700">
-        {program.degree_type && (
-          <span>{program.degree_type}</span>
-        )}
-        {program.total_credit_hours && (
-          <span className="flex items-center">
-            <BookOpen className="w-4 h-4 mr-1" />
-            {program.total_credit_hours} hours
-          </span>
-        )}
-      </div>
-    </Link>
+      {!res.data && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 9 }, (_, i) => <Skeleton key={i} className="h-28 rounded-3xl" />)}</div>}
+      <ul className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {groups.map((g) => {
+          const mainOn = g.main && plan?.programs.includes(g.main.slug);
+          const anyOn = mainOn || g.concs.some((c) => plan?.programs.includes(c.p.slug));
+          return (
+            <li key={g.key} className={`flex flex-col gap-3 rounded-xl border-2 border-ink p-4 ${anyOn ? "bg-tint" : "bg-surface"}`}>
+              <div className="flex items-start justify-between gap-2">
+                <Link href={`/programs/${(g.main ?? g.concs[0].p).slug}`} className="font-display text-lg font-bold leading-snug hover:underline">{g.base}</Link>
+                {g.degree && <span className="shrink-0 rounded-md bg-deep px-2 py-0.5 text-xs font-bold text-white">{g.degree}</span>}
+              </div>
+              {g.main && (
+                <div className="flex items-center justify-between gap-2">
+                  {g.main.has_rules ? <span className="text-xs text-ink-2">{!onlyAudit && "Audit available"}</span> : <span className="text-xs text-ink-2" title="Requirements have not been machine-read yet">Coming soon</span>}
+                  <TrackButton p={g.main} on={!!mainOn} toggle={toggleProgram} />
+                </div>
+              )}
+              {g.concs.length > 0 && (
+                <details className="rounded-md bg-canvas" open={!!text || g.concs.some((c) => plan?.programs.includes(c.p.slug))}>
+                  <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">{g.concs.length} concentration{g.concs.length > 1 ? "s" : ""}</summary>
+                  <ul className="divide-y divide-ink/10 px-3 pb-1">
+                    {g.concs.map((c) => (
+                      <li key={c.p.slug} className="flex items-center justify-between gap-2 py-2">
+                        <Link href={`/programs/${c.p.slug}`} className="text-sm hover:underline">{c.name}</Link>
+                        <TrackButton p={c.p} on={!!plan?.programs.includes(c.p.slug)} toggle={toggleProgram} />
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {res.data && groups.length === 0 && <p className="px-2 py-10 text-center text-ink-2">No programs match.</p>}
+      {onlyAudit && hidden > 0 && <p className="mt-4 text-center text-sm text-ink-2">{hidden} more {label(kind)} program{hidden > 1 ? "s" : ""} don’t have requirements loaded yet. <button className="font-semibold underline" onClick={() => setOnlyAudit(false)}>Show them</button></p>}
+    </main>
   );
 }
