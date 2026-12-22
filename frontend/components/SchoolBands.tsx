@@ -63,7 +63,7 @@ function Preview({ school, major }: { school: School; major: Major | null }) {
   );
 }
 
-function MajorSearch({ school, majors, selected, onPick }: { school: School; majors: Major[]; selected: Major | null; onPick: (m: Major) => void }) {
+function MajorSearch({ school, majors, onPick }: { school: School; majors: Major[]; onPick: (m: Major) => void }) {
   const [q, setQ] = useState(""), [open, setOpen] = useState(false), [hi, setHi] = useState(0);
   const id = useId();
   const t = q.trim().toLowerCase();
@@ -119,7 +119,7 @@ function Band({ school, active, majors, count, selected, hasPlan, onOpen, onPick
   if (!active) {
     return (
       <div role="button" tabIndex={0} aria-label={`Explore ${school.name}`} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
-        style={style} className="flex h-[4.25rem] shrink-0 cursor-pointer flex-col justify-center border-b-[3px] border-ink px-4 transition-[filter] hover:brightness-110 focus-visible:outline-4 focus-visible:-outline-offset-8 focus-visible:outline-white lg:h-auto lg:flex-1 lg:justify-start lg:border-b-0 lg:border-r-[3px] lg:p-6 lg:p-8">
+        style={style} className="flex h-[4.25rem] shrink-0 cursor-pointer sm:h-20 flex-col justify-center border-b-[3px] border-ink px-4 transition-[filter] hover:brightness-110 focus-visible:outline-4 focus-visible:-outline-offset-8 focus-visible:outline-white lg:h-auto lg:flex-1 lg:justify-start lg:border-b-0 lg:border-r-[3px] lg:p-6 lg:p-8">
         {head}
         <ul className="mt-5 hidden flex-col gap-2 text-[15px] font-bold opacity-90 lg:flex">
           {pop.slice(0, 5).map((m) => <li key={m.slug} className="flex items-center gap-2.5"><i aria-hidden className="size-[7px] shrink-0 rounded-full bg-current opacity-70" />{m.name}</li>)}
@@ -133,7 +133,7 @@ function Band({ school, active, majors, count, selected, hasPlan, onOpen, onPick
     <section aria-label={school.name} style={style} className="flex min-h-0 flex-1 flex-col border-b-[3px] border-ink px-4 py-3 md:flex-none md:p-6 lg:flex-[2.5] lg:border-b-0 lg:border-r-[3px]">
       {head}
       <div className="mt-3 flex min-h-0 flex-1 flex-col gap-2.5 motion-safe:animate-[buddy-rise_.5s_both] sm:mt-4 sm:gap-3">
-        <MajorSearch school={school} majors={majors} selected={current} onPick={onPick} />
+        <MajorSearch school={school} majors={majors} onPick={onPick} />
         <div className="-mx-4 flex shrink-0 gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
           {pop.map((m) => (
             <button key={m.slug} type="button" aria-pressed={current?.slug === m.slug} onClick={() => onPick(m)}
