@@ -147,7 +147,8 @@ export default function PlanPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2 print:hidden">
               <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
-              <Button variant="secondary" onClick={() => setImporting(true)} title="Paste a transcript or course list"><ClipboardPaste size={14} aria-hidden />Import</Button>
+              <Button variant="secondary" onClick={() => setWhatIf(true)} disabled={!plan.courses.length} title="Compare how your courses count toward other majors"><GitCompareArrows size={14} aria-hidden />What if…</Button>
+              <Button variant="secondary" onClick={() => setAdvisor(true)} title="Ask questions about your plan"><Bot size={14} aria-hidden />Ask buddy</Button>
               <Popover label="Plan settings" title="Start term and summers" button={<><SlidersHorizontal size={14} aria-hidden /><span className="max-sm:sr-only">Starts {plan.entry.season[0].toUpperCase() + plan.entry.season.slice(1)} {plan.entry.year}</span></>} panelClass="w-64">
                 {() => (
                   <div className="space-y-3">
@@ -169,8 +170,7 @@ export default function PlanPage() {
                 )}
               </Popover>
               <Menu label="More actions" button={<><Ellipsis size={16} aria-hidden /><span className="max-sm:sr-only">More</span></>} items={[
-                { label: "What if…", icon: <GitCompareArrows size={14} />, onClick: () => setWhatIf(true), disabled: !plan.courses.length, title: "Compare how your courses count toward other majors" },
-                { label: "Ask buddy", icon: <Bot size={14} />, onClick: () => setAdvisor(true), title: "Ask questions about your plan" },
+                { label: "Import", icon: <ClipboardPaste size={14} />, onClick: () => setImporting(true), title: "Paste a transcript or course list" },
                 ...(decisionCount(plan.courses) ? [{ label: `Your decisions (${decisionCount(plan.courses)})`, icon: <ShieldCheck size={14} />, onClick: () => setDecisionsOpen(true), title: "Overrides and grade confirmations you've saved" }] : []),
                 { label: "Export", icon: <FileDown size={14} />, onClick: () => window.print(), title: "Opens a clean copy of your plan. Choose Save as PDF as the destination." },
                 { label: "Clear plan…", icon: <Eraser size={14} />, onClick: () => { if (confirm("Clear your whole plan?")) reset(); }, danger: true, divider: true },
