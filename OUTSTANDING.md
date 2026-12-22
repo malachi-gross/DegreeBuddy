@@ -1,38 +1,69 @@
 # Outstanding work (running list)
 
-Add items as we find them; delete or move to "Done" when finished. Quick, related fixes are done in place and not listed.
-Longer background lives in `STATUS.md`.
+Grouped by the phases in `ROADMAP.md` (section 9). Add items as we find them; delete them when done (git history keeps the record). Quick, related fixes are done in place and not listed. Background on what exists: `STATUS.md`. Pilot target: a working UNC and NC State pilot in early March 2027. Duke is built three-school-ready; go or no-go for the pilot at the end of Phase 3.
 
-## Next session (start here)
-Done in the DegreeBuddy session: rename (package, env vars with fallbacks, CSRF header, localStorage migration), audit modal and share dialog restyle, quick add-to-plan on catalog cards and sample-plan rows, sample plan as term grid, calendar (.ics) export, course import (paste transcript), AI advisor panel + `/advisor` API (needs `ANTHROPIC_API_KEY`; untested against the live API, covered by unit tests with a fake client), dark mode (tokens in `globals.css`, header toggle, `data-theme` set before first paint), planner preferences (`max_credits`, `light_seasons`), "What if I switch" comparison (`components/WhatIf.tsx`), header avatar chip and favicon, plan toolbar in two rows.
-Brand and landing (this session, chosen from mockups): logo is the waypoint D (`WaypointD` in `components/Brand.tsx`), wordmark reads `[D]egreeBuddy`; favicon `app/icon.svg`; share image `app/opengraph-image.tsx`; school header is school logo | divider | wordmark on the school color (no school name or subtitle); landing page is a centered hero with a themed product picture, the school grid (big colored header cards, search box past 6 schools, scales to 10+), and a trust line. UNC text on the accent is now white (3:1, the large-text bar; the theme test uses 3.0). The header shows nothing until the school loads (no flash). Mockups live in the artifact "DegreeBuddy brand mockups".
-Course import is now drop-and-review (see STATUS.md, "Course import"): spreadsheets, degree-audit and transcript PDFs, Word, CSV and text, parsed on the server in memory, reviewed in a table before anything is added.
-Still to do, in order:
-0. Tune the import against REAL files: the UNC degree audit PDF is done. Still wanted: NC State audit, a transcript and a spreadsheet. Collect a redacted degree-audit PDF, transcript and spreadsheet from UNC and NC State (and each new school) into `samples/import/` (not committed) and add the layouts that fail as tests. Not supported yet: scanned PDFs and images (no OCR), legacy .xls/.doc.
-1. Live test of the advisor with a real key.
-2. Not covered by the QA sweep: signed-in flows in NC State, drag-and-drop on a phone, print preview in dark mode, the share view page (`/s/<token>`) in dark. The new landing page and header have not been checked at 768 px or in dark at 390; `npm run build` has not been re-run since the redesign.
-3. Run the planner tests with a Python that has `ortools` (the anaconda python skips them silently: use the venv in the scratchpad or `pip install ortools`).
-4. Theme sync: a school's theme is a snapshot stored in the database (`school.config`), so editing `schools/*/config.py` does nothing until the DB is updated (I did it by hand for the UNC white text). Add a small command that refreshes the snapshot from the config.
-5. School nickname in the theme data (e.g. "Tar Heel"), if the landing headline should use it; today it uses the short name.
-6. Landing grid with real data for each new school (majors count, logo) as they are added; the mockup's other eight schools were placeholders.
-7. Dev note: after editing components, Next's dev server (Turbopack) can serve stale HTML and cause a hydration error that drops `data-theme`; restarting `npm run dev` clears it. Not a production issue.
+## Phase 0: map the code and pin down what works
+- [x] Code map and gap analysis (`ROADMAP.md` section 0, `STATUS.md` section 3)
+- [ ] Save sample plans as fixtures under `backend/degreebuddy/tests/fixtures/`: the UNC computer science + neuroscience minor plan that exposed the P0 bug, one NC State, one Duke. Reuse the harness in `tests/test_engine_sample_plans.py`
+- [ ] Add failing (xfail) tests for the P0 cap bug and tests protecting what already works: prerequisite warnings, overload flag, duplicate blocking, minor tracking, saving after reload
+- [ ] Record the registrar permission already received (which schools and offices, what is allowed, rate limits, date) in `ROADMAP.md` section 12; this also covers the UNC archive crawl noted under "Catalog years" below
 
-## UI
-Identity direction chosen: school-first (the school's color, name and monogram carry the page; "by DegreeBuddy" is a small credit). See `UI_REVIEW.md` for the review and the mockups' rationale.
-- [x] Phase 1-3 done: school theme as config data (accent, deep, on_accent, tint, short_name, monogram; contrast-tested), Zilla Slab + Public Sans, custom Select/Checkbox/Radio (Radix Select), new button hierarchy, flat 2px-ink look, school-colored header, one dismissible preview strip, independence disclaimer footer, phone header fixed
-- [x] Phase 4, page rework. DONE: plan board (compact rows, folded free electives, icon status menu, legend, consistent dialogs). DONE: catalog filters (level, requirement it counts toward) with plain-language Gen Ed labels from school config. DONE: programs grouped by degree with concentrations, program detail header and requirement list. DONE: quick add-to-plan, sample plan as a term grid, audit modal and share dialog polish, home page
-- [x] Program color palette on the board: school accent, then fixed colors; legend shows them
+## Phase 1: make plans trustworthy
+- [ ] **P0** Courses beyond a cap earn no credit, and Auto-plan never schedules them (first-year seminars, LFIT: the audit text allows one of each). Reproduce first. Suspects: planner ignores select-level `max_courses` / `max_credits` (only `sub` caps are modelled, `planner/generate.py`); capped courses still fill the stated degree total (`engine/audit.py` only notes it); parsed rule lacks the cap
+- [ ] **P0** Auto-plan must not use courses with no offering record (needs Phase 3; until then flag them)
+- [ ] Add a validity invariant to `tools/plan_sweep.py`: no generated plan contains credits the audit rejects
+- [ ] P1 Reload takes about 15 s, shows raw program slugs and no gen ed tab: saved plan and labels must appear together
+- [ ] P1 Programs list takes about 15 s: cache it and show a loading state (`CatalogCache` is also never invalidated, see "Data / product")
+- [ ] P1 Courses with many dependents (COMP 110) are placed too late: favour early placement in the planner objective
+- [ ] P2 Course search ignores spaces, hyphens and case (`comp550`)
+- [ ] P2 Planned, in progress and done must be distinct labels everywhere
+- [ ] P2 Page header summary includes overload terms (21 credits)
+- [ ] P2 "Not scheduled" list: each item says why and what to do
+- [ ] P3 Escape closes the Import dialog and focus returns to its button
+- [ ] Planner intermittent `failed_verification` (nutrition-sciences applied-nutrition, about 40%): fix the engine allocator (maximum matching); see "Second school" below
+- [ ] Run the planner tests with a Python that has `ortools` (the anaconda python skips them silently; use `backend/.venv`)
+
+## Phase 2: school packs
+- [ ] Extend `SchoolConfig` (not a new format): portal and cart names, registration windows, catalog years, equivalents, test-credit rules, sharing rules, `supports` flags, `CourseSource`
+- [ ] Theme sync: a school's theme is a snapshot in the database (`school.config`), so editing `schools/*/config.py` does nothing until the DB is updated. Add a command that refreshes it
+- [ ] Move school names out of the frontend: sample plans and unit counts in `frontend/app/page.tsx`, "Credit before UNC" in `frontend/lib/plan.ts`
+- [ ] Published equivalents with source and certainty ("Counts the same" vs "Ask your advisor"); separate from `CourseAlias` and from a student's own override
+- [ ] Per-rule `source` (url, catalog year, text) for a "Why?" link; `may_share_with` on rules
+- [ ] Add a schema version to saved plan data and migrate old plans instead of discarding them
+- [ ] Exit test: the fictional school in `tests/demo_school.py` works from a pack alone
+
+## Phase 3: offering history
+- [ ] Migration: `term`, `section` (with linked lecture/discussion groups from day one, for Duke), `seat_reading`, `offering_pattern`, `source_run`
+- [ ] `CourseSource` interface next to `SchoolAdapter` (`core/adapter.py`); UNC reader (fall is the default on the history page: request spring separately; check the term on every returned row), then NC State (`TBD` times are "no fixed time", not a conflict); Duke behind a `supports` flag ("Show Open Classes Only" is on by default; instructor hidden)
+- [ ] `offering_label()` as a pure function with the section 5 rules; UNC test cases: COMP 110 every term, COMP 423 once (Spring 2026), COMP 487 none
+- [ ] Planner: no-record courses only if the student locks them, seasonal courses only in season, avoid rare and new for required slots, keep a backup
+- [ ] Show labels on course pages and cards, worded as history ("Ran in 5 of the last 5 falls"), never as a promise
+- [ ] Check 20 courses per school against the public class search; confirm NC State and Duke older terms return complete sections
+- [ ] **Decision, mid-February:** is Duke in the pilot?
+
+## Phase 4: Registration Day pilot
+- [ ] Swap engine: audit plus the planner's repair solve with one course forced out; certainty on every match; handle corequisite fallout (COMP 210 needs COMP 283, MATH 381 or STOR 315)
+- [ ] "What if I don't get in?" labels (Critical, Watch, Flexible), computed in the background and stored until the plan changes
+- [ ] `registration_session` table; every tap saved at once; works without an account
+- [ ] Four phone-first screens (new `/register` route); 390 px with no sideways scroll, 44 px buttons
+- [ ] Seat readings on the server with age shown, back-off, per-school off switch; then alerts (cut first if time runs short)
+- [ ] Exit: 20 students across UNC and NC State finish a practice run. Find out when Fall 2027 registration opens at UNC and NC State
+
+## Phase 5 and 6
+- [ ] Duke reader and linked sections (if not done in the pilot), audit import first with exam and score fields instead of the AP search (tune on NC State and Duke audits and transcripts; collect redacted samples into `samples/import/`, not committed)
+- [ ] Two-for-one finder, life limits (terms away, caps, blocked hours, pre-med), syllabi
+- [ ] Fourth school on a different student system; student paths after enough opt-ins
+
+## UI and brand (open)
+- [ ] Re-check every page at 390 / 768 / 1440 after each UI change (real device emulation); the landing page and header have not been checked at 768 px; `npm run build` has not been re-run since the redesign; signed-in NC State flows, drag-and-drop on a phone, print preview in dark mode and the share view in dark are not covered by QA
 - [ ] Name: "DegreeBuddy" not checked for existing products or trademarks
-- [ ] School logos (Wikimedia Commons SVGs: UNC interlocking NC (recolored white), NC State block S) are in use; you are handling permission. Revisit before any public launch
-- [x] Home page and header checked at 390 and 1440, light and dark (768 still to check)
-- [x] Tag legend on the plan board
-- [x] Header polish: accent gradient, avatar chip for the signed-in user, school logo | divider | DegreeBuddy wordmark
-- [x] Dark mode (CSS tokens)
-- [x] Catalog department filter (new `/editions/{id}/subjects`)
-- [x] Catalog filters: level and requirement-it-counts-toward (done); credit-count filter still missing
-- [x] Pill buttons converted to `Button` (icon-only close buttons, tabs and toggle tiles intentionally left)
-- [x] Add-to-plan from program sample-plan rows and catalog cards
-- [ ] Re-check every page at 390 / 768 / 1440 after each UI change (use real device emulation, not plain `--window-size`)
+- [ ] School logos (Wikimedia Commons SVGs) and nicknames are in use; permission and brand rules unchecked. Revisit before any public launch
+- [ ] Catalog filter by credit count is missing
+- [ ] Landing marquee for 8+ schools is built but unseen with real data
+- [ ] Dev note: after editing components, Next's dev server (Turbopack) can serve stale HTML and drop `data-theme`; restart `npm run dev`
+
+## Later (backlog from before the roadmap, still valid)
+The sections below were written before `ROADMAP.md`. Items there that overlap a phase above are tracked in that phase; the rest stay here.
 
 ## Data / product
 - [x] Program rules for the 160 programs with none: 156 parsed and loaded as drafts (201 of 205 programs now have rules). Remaining 4: coaching-education-minor and sexuality-studies-minor (catalog pages say paused, no requirements), doctor-of-dental-surgery-dds, pharmd (professional degrees)
@@ -55,12 +86,9 @@ Identity direction chosen: school-first (the school's color, name and monogram c
 - [ ] No transfer-credit or AP equivalency lookup; students enter those courses by hand
 - [ ] No advisor or admin view of student plans
 - [ ] No publish gate for the draft edition (the UI shows a "Developer preview" banner on draft editions)
-- [ ] No deploy setup (hosting, environments, secrets, CI)
 - [ ] 4 programs still without rules (see Data / product)
 
 ## Brand and launch
-- [ ] Name: "DegreeBuddy" not checked for existing products or trademarks (degreebuddy.com is bought)
-- [ ] Point degreebuddy.com at the deployment; set `NEXT_PUBLIC_SITE_URL` (used for the share image's absolute URL)
 - [ ] Share image and favicon only checked in headless Chrome; check a real link preview after deploy
 
 ## Hygiene

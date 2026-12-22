@@ -19,7 +19,7 @@
 
 `DATABASE_URL` is required (the database is hosted; there is no local Postgres). Blank `RESEND_API_KEY` and `ANTHROPIC_API_KEY` still run those pieces locally. `./dev.sh status` shows which mode each piece is in. Production keys live in Railway (backend) and Vercel (frontend), not in `.env`, so editing `.env` never affects the live site.
 
-Current setup: Railway project `degreebuddy` (service `api`, domain `api.degreebuddy.com`), Vercel project `degreebuddy` (root `frontend`, domain `degreebuddy.com`; `www` redirects to it), Supabase project "Pathfinder (Dev)", DNS at Porkbun. Both Railway and Vercel deploy on every push to `main` of `malachi-gross/DegreeBuddy`.
+Current setup: Railway project `degreebuddy` (service `api`, domain `api.degreebuddy.com`), Vercel project `degreebuddy` (root `frontend`, domain `degreebuddy.com`; `www` redirects to it), Supabase project "Pathfinder (Dev)" (the name predates the rename; rename it in the Supabase dashboard if you like), DNS at Porkbun. Note that `./dev.sh` now writes to the database in `.env`, so use a separate Supabase project for development once the site has real users. Both Railway and Vercel deploy on every push to `main` of `malachi-gross/DegreeBuddy`.
 
 Dev uses a Supabase database, so `.env` needs `DATABASE_URL` (a dev/non-production project is best); other production keys exist only in Railway and Vercel. For a one-off admin job against Supabase, `railway run <command>` passes Railway's copy to that one command without writing a file. Anyone with a shell where the Railway/Vercel/Supabase CLIs are logged in can read the keys, so log them out where an agent you don't want seeing keys will work.
 

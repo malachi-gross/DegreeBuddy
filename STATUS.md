@@ -1,11 +1,11 @@
 # DegreeBuddy: status
 
-Last updated at commit `64e2ab0`. Running to-do list: `OUTSTANDING.md`. UI review and identity rationale: `UI_REVIEW.md`.
-Everything parsed sits in **draft** catalog editions. Nothing is published or deployed.
+Last updated 22 Dec 2026 (commit `2453958`). Strategy and phases: `ROADMAP.md`. Running to-do list: `OUTSTANDING.md` (grouped by roadmap phase). Hosting: `DEPLOY.md`.
+Everything parsed sits in **draft** catalog editions. The hosting setup (Supabase, Railway, Vercel, degreebuddy.com) exists but has not been run end to end; see `OUTSTANDING.md`, "Hosting".
 
 ## 1. What exists
 
-- **Two schools, both fully loaded as drafts in the dev Postgres:** UNC (edition 1, 205 programs, rules for 201) and NC State (edition 3, 413 programs, all with rules: 48 high, 305 medium, 59 low confidence).
+- **Three schools loaded as drafts in the hosted database:** UNC (edition 1, 205 programs, rules for 201; plus 2023-24 to 2025-26 as editions 7, 6, 5), NC State (edition 3, 413 programs, all with rules: 48 high, 305 medium, 59 low confidence) and Duke (edition 4, 157 programs, all with rules). See the Duke section below and `OUTSTANDING.md`.
 - **Layers:** school adapter -> edition-versioned catalog (Postgres or SQLite via SQLAlchemy 2.0 and Alembic) -> rules engine -> CP-SAT planner -> FastAPI -> Next.js.
 - **Separation:** shared code lives in `backend/degreebuddy/core/`, `engine/`, `planner/`, `api/`. Platform code is in `platforms/`, school code in `schools/<school>/`. `tests/test_separation.py` fails if shared code names a school. A school is plain data in `schools/<school>/config.py` (`SchoolConfig`): calendar engine settings, attribute namespaces, `filter_attributes`, `attribute_labels` (plain-language Gen Ed names), `theme` (accent, deep, on_accent, tint, short_name, monogram, logo, logo_kind) and email domains. `get_or_create_school` copies this into `School.config`; after editing a config, re-run it against the dev DB (see section 4).
 - **Rule language v3.1** (`core/rules.py`): one tree for requisites and requirements (`all_of`, `any_of`, `n_of`, `course`, `select`, `condition`; sections with tracks, `when`/`exempt_if`, double-count rules).
@@ -30,7 +30,14 @@ Everything parsed sits in **draft** catalog editions. Nothing is published or de
 
 ## 3. What is next
 
-See `OUTSTANDING.md`, "Next session". In short: audit modal and share dialog polish, quick add-to-plan on catalog cards, sample plan as a term grid, then 768 px and dark mode checks. Bigger open items: human spot-check of parsed rules, major + concentration as one choice, planner preferences, deploy and publish gate.
+`ROADMAP.md` sets the order: Phase 1 make plans trustworthy (the credit-cap bug first), Phase 2 school packs, Phase 3 offering history, Phase 4 Registration Day, with a working pilot at UNC and NC State targeted for early March 2027. The to-do items for each phase are in `OUTSTANDING.md`.
+
+### Gap between this app and the roadmap (22 Dec 2026)
+- **Trust:** the audit percent covers requirements only and the stated degree total is only a note, so a plan can read 100% while courses beyond a cap (first-year seminars, LFIT) earn no credit. The planner models `sub` caps but no select-level `max_courses` / `max_credits` was found. Reproduce on a fixture before fixing.
+- **School packs:** `SchoolConfig` already holds theme, vocabulary, calendar and credit settings. Missing: portal and cart names, registration windows, published equivalents (with source and certainty), test-credit and sharing rules, `supports` flags, a `CourseSource` for sections and seats. The frontend still names schools in `app/page.tsx` and `lib/plan.ts`.
+- **Offering history, sections, seats:** nothing exists. The planner has no data on which terms a course runs.
+- **Registration Day, swaps, "what if I don't get in":** nothing exists. Reusable: the audit, `validate_plan`, the planner's repair solve, Buddy's proposal cards.
+- **First minute:** import is built (UNC audit PDF tuned); AP search is a course lookup, not exam and score fields.
 
 ## 4. Running locally
 
@@ -38,7 +45,7 @@ See `OUTSTANDING.md`, "Next session". In short: audit modal and share dialog pol
   `DATABASE_URL=<supabase url> DEGREEBUDDY_ALLOW_DRAFT=1 DEGREEBUDDY_DEV_ALLOW_ANY_EMAIL=1 DEGREEBUDDY_COOKIE_SECURE=0 DEGREEBUDDY_APP_ORIGIN=http://localhost:3000 PYTHONPATH=. python3 -m uvicorn --factory degreebuddy.api.app:create_app --port 8000`
 - The API's `CatalogCache` is never invalidated: restart it after loading rules or changing the planner/engine. School config (theme, labels) is read from the DB each request, so refreshing it needs no restart.
 - Refresh school configs in the DB after editing `schools/*/config.py`: call `get_or_create_school(session, cfg)` for each `all_schools()` (from `degreebuddy.ingest.crawl`, `degreebuddy.schools`) and commit.
-- Frontend: `cd frontend && npm run dev` (port 3000). To test a production build without disturbing the dev server's `.next`, build a copy of the folder with a symlinked `node_modules`.
+- `./dev.sh` starts the API and the site together; it needs `DATABASE_URL` in the root `.env` (see `DEPLOY.md`). Frontend alone: `cd frontend && npm run dev` (port 3000). To test a production build without disturbing the dev server's `.next`, build a copy of the folder with a symlinked `node_modules`.
 - Tests: `python -m pytest -q` from `backend/` (SQLite). Set `TEST_DATABASE_URL` for Postgres.
 - Crawling obeys robots.txt (1.2 s between requests). Raw crawl and parse data are in `spike/data/` (gitignored, local only). The database is hosted on Supabase (the old local Docker Postgres was removed; a final dump is in `~/DegreeBuddy-local-db-backup/`, outside the repo).
 

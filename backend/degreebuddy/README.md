@@ -12,6 +12,7 @@ The v1 backend (`backend.py`, `app/`) has been removed; it is in git history.
 | `db/`, `ingest/`, `api/` | models, pipeline stages, HTTP | reach a school only through `schools.get_school()` |
 
 `tests/test_separation.py` enforces this (no school imports, no school vocabulary in shared code).
+Strategy and next phases: `../../ROADMAP.md`. `SchoolConfig` (`schools/base.py`) is the school pack: the roadmap extends it (portal names, registration windows, equivalents, credit and sharing rules, `supports` flags) rather than adding a second format.
 **Adding a school** = a `SchoolConfig` + a small `SchoolAdapter` (see `tests/demo_school.py`, ~25 lines on CourseLeaf) + register it in `schools/__init__.py`.
 Real example: `schools/ncsu/` (NC State; same CourseLeaf platform, different page layout, one-letter subjects, GEP gen-ed). Steps: `ingest.cli crawl <school>`, `load`, export program/requisite docs and parse them offline (`ingest/offline.py`), `load_programs` / `load_requisites`, then `python -m degreebuddy.tools.plan_sweep --school <slug>`. Adding it exposed every place that still assumed UNC (see OUTSTANDING.md).
 
@@ -22,7 +23,7 @@ Real example: `schools/ncsu/` (NC State; same CourseLeaf platform, different pag
 ## Run
 ```
 cd backend
-python -m pytest degreebuddy/tests                  # 46 tests, SQLite, no network
+python -m pytest degreebuddy/tests                  # 141 tests, SQLite, no network
 TEST_DATABASE_URL=postgresql://... python -m pytest degreebuddy/tests   # same suite on real Postgres (recreates tables: use a throwaway database)
 cp .env.example .env                               # set DATABASE_URL to your Supabase database
 DATABASE_URL=... python -m alembic upgrade head
@@ -40,7 +41,7 @@ from it through every term of the pattern, so optional terms (summer) never shif
 ## Auto-planner (`degreebuddy/planner/`)
 `POST /editions/{id}/plan/generate`. A CP-SAT model (OR-Tools) is compiled from the requirement trees and requisites and *proposes* a plan;
 the rules engine then *verifies* it (audit + prerequisite check). Status `failed_verification` means the proposal was rejected and must not be shown as valid.
-Known limits: no course-offering data (which terms a course runs); courses without parsed requisites are scheduled but flagged "prerequisites not checked";
+Known limits: no course-offering data (which terms a course runs; planned in `ROADMAP.md` Phase 3: sections, seats and offering labels); courses without parsed requisites are scheduled but flagged "prerequisites not checked";
 conditions only a person can confirm are assumed met and listed; pools defined by approval/free text or unlabeled attributes are not planned.
 Requirements the planner cannot schedule (course not in the catalog, or permission/placement only) are left out, listed in `skipped`, and still show as unmet in the audit.
 Repeatable courses (catalog text "may be repeated") can be taken in several terms and count once per term.
