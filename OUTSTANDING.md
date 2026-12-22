@@ -176,7 +176,7 @@ Decisions: edits are proposal cards the student applies (with Undo); sign-in sta
 - Not verified with a real model: the loop, tools and UI were exercised with a scripted stand-in (tests and a dev-only fake model in the scratchpad) and the tools against the real UNC catalog. Prompt quality, recommendation quality and latency are unknown until a key is set.
 
 ## Hosting (DEPLOY.md: Supabase + Railway + Vercel)
-- Written and unit-tested (mailer) but NOT run end to end: nothing has been deployed, the Docker image was not built here, and no data was moved to Supabase. Run DEPLOY.md top to bottom and fix whatever breaks.
+- Written and unit-tested (mailer) but NOT run end to end: nothing has been deployed, the Docker image builds and imports but was not run against a database, and no data was moved to Supabase. Run DEPLOY.md top to bottom and fix whatever breaks.
 - Unverified: Next `/api` rewrite with Buddy's streaming and long turns (option B); prefer a custom domain (option A).
 - Publishing: only editions 1, 3, 4 should be published; older UNC years stay drafts until spot-checked.
 - Single replica only (in-memory plan state, rate limits, catalog cache). Moving to more replicas needs shared state.
