@@ -15,7 +15,7 @@ from degreebuddy.db.models import CatalogEdition, Course, CourseAlias, Program, 
 from degreebuddy.db.session import make_engine, make_session_factory
 from degreebuddy.engine.config import EngineConfig
 from degreebuddy.api.account_routes import build_router as build_account_router
-from degreebuddy.api.advisor_routes import build_router as build_advisor_router
+from degreebuddy.api.advisor_routes import build_router as build_advisor_router, default_client as default_advisor_client
 from degreebuddy.api.share_routes import build_router as build_share_router
 from degreebuddy.api.import_routes import build_router as build_import_router
 from degreebuddy.api.student_routes import CatalogCache, build_router, servable
@@ -42,11 +42,12 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
         if not token or not x_admin_token or not hmac.compare_digest(token, x_admin_token):
             raise HTTPException(403, "admin access requires a valid X-Admin-Token")
 
-    app.include_router(build_router(db, CatalogCache()))
+    cache = CatalogCache()
+    app.include_router(build_router(db, cache))
     app.include_router(build_account_router(db, mailer))
     app.include_router(build_share_router(db))
     app.include_router(build_import_router(db))
-    app.include_router(build_advisor_router(db, lambda: advisor_client) if advisor_client else build_advisor_router(db))
+    app.include_router(build_advisor_router(db, (lambda: advisor_client) if advisor_client else default_advisor_client, cache, factory))
 
     @app.get("/health")
     def health():
