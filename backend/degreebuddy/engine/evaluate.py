@@ -33,6 +33,8 @@ class Ctx:
     surplus: dict[str, set[str]] = field(default_factory=dict)       # section -> class reps that overflow
     produced_surplus: dict[str, set[str]] = field(default_factory=dict)
     counted: dict[str, Pick] = field(default_factory=dict)           # every class counted anywhere (audit credit totals)
+    prefer: list = field(default_factory=list)                        # program-wide minimum limits: counting prefers courses that help meet them
+    capped: dict[str, set[str]] = field(default_factory=dict)        # class rep -> sections whose maximum refused it (it is over a cap there)
 
     def class_of(self, code: str) -> str:
         return self.cat.rep(code)
@@ -204,7 +206,10 @@ def _select(n: SelectNode, ctx: Ctx) -> NodeResult:
     bundled = {ctx.class_of(c) for p in matched if len(p.codes) > 1 for c in p.codes}
     matched = [p for p in matched if len(p.codes) > 1 or p.key not in bundled]
     matched.sort(key=lambda p: (-_RANK[p.basis], p.key))      # prefer completed, then in-progress, then planned
-    counted, over = _apply_caps(n, matched, ctx)
+    counted, over, capped = _apply_caps(n, matched, ctx)
+    for p in capped:
+        for c in p.codes:
+            ctx.capped.setdefault(ctx.class_of(c), set()).add(n.label or ctx.owner or "a requirement")
     cnt, cr = len(counted), sum(p.credits for p in counted)
     ok_c = need_c is None or cnt >= need_c
     ok_cr = need_cr is None or cr >= need_cr
@@ -245,6 +250,7 @@ def _apply_caps(n: SelectNode, matched: list[Pick], ctx: Ctx):
     Stops once the minimums are met so surplus can flow to overflow pools."""
     taken: list[Pick] = []
     over: list[Pick] = []
+    capped: list[Pick] = []      # the subset of `over` turned away because a maximum would be broken (not merely surplus)
     def need_more():
         c, cr = len(taken), sum(p.credits for p in taken)
         return (n.min_courses is not None and c < n.min_courses) or (n.min_credits is not None and cr < n.min_credits)
@@ -254,23 +260,25 @@ def _apply_caps(n: SelectNode, matched: list[Pick], ctx: Ctx):
         if s.min_courses or s.min_credits:
             hits = [p for p in ordered if _sub_count(s, [p], ctx)[0]]
             ordered = hits + [p for p in ordered if p not in hits]
+    for lim in ctx.prefer:                    # a program-wide minimum ("two of the courses at 300+") steers which courses get counted
+        hits = [p for p in ordered if any(match_filter(f, p.infos[0], ctx.cat) for f in lim.where) and not any(match_filter(f, p.infos[0], ctx.cat) for f in lim.exclude)]
+        ordered = hits + [p for p in ordered if p not in hits]
     for p in ordered:
-        if not need_more() and not any(_wants(s, taken, ctx) for s in n.sub):
-            over.append(p); continue
         c, cr = len(taken) + 1, sum(q.credits for q in taken) + p.credits
-        if (n.max_courses is not None and c > n.max_courses) or (n.max_credits is not None and cr > n.max_credits):
-            over.append(p); continue
-        bad = False
-        for s in n.sub:
-            if s.max_courses is None and s.max_credits is None:
-                continue
-            sc, scr = _sub_count(s, taken + [p], ctx)
-            if (s.max_courses is not None and sc > s.max_courses) or (s.max_credits is not None and scr > s.max_credits):
-                bad = True
-        if bad:
-            over.append(p); continue
+        breaks = (n.max_courses is not None and c > n.max_courses) or (n.max_credits is not None and cr > n.max_credits)
+        if not breaks:
+            for s in n.sub:
+                if s.max_courses is None and s.max_credits is None:
+                    continue
+                sc, scr = _sub_count(s, taken + [p], ctx)
+                if (s.max_courses is not None and sc > s.max_courses) or (s.max_credits is not None and scr > s.max_credits):
+                    breaks = True
+        if breaks:
+            over.append(p); capped.append(p); continue
+        if not need_more() and not any(_wants(s, taken, ctx) for s in n.sub):
+            over.append(p); continue                     # surplus: nothing more is needed here, so it may flow to overflow pools
         taken.append(p)
-    return taken, over
+    return taken, over, capped
 
 
 def _wants(s: SubLimit, taken, ctx) -> bool:

@@ -72,7 +72,7 @@ Sign-in is limited to school email domains (`unc.edu`, `ncsu.edu`, `duke.edu`).
 
 1. railway.com → New Project → **Deploy from GitHub repo** (push the repo first; I don't push for you).
 2. Service → Settings → **Root Directory** = `backend`. It picks up `railway.json` and the `Dockerfile`; the container runs `alembic upgrade head` then the API.
-3. Variables: `DATABASE_URL`, `DEGREEBUDDY_SECRET`, `DEGREEBUDDY_APP_ORIGIN`, `DEGREEBUDDY_CORS_ORIGINS`, `RESEND_API_KEY`, `MAIL_FROM`, `ANTHROPIC_API_KEY`, optionally `DEGREEBUDDY_ADMIN_TOKEN`.
+3. Variables: `DATABASE_URL`, `DEGREEBUDDY_SECRET`, `DEGREEBUDDY_APP_ORIGIN`, `DEGREEBUDDY_CORS_ORIGINS`, `RESEND_API_KEY`, `MAIL_FROM`, `ANTHROPIC_API_KEY`, optionally `DEGREEBUDDY_ADMIN_TOKEN`. Recommended: `DEGREEBUDDY_WARM_CACHE=1` (builds each school's newest catalog in the background at startup, so the first student after a restart does not wait about 15 s for it).
    Do **not** set `DEGREEBUDDY_DEV_ALLOW_ANY_EMAIL`, `DEGREEBUDDY_ALLOW_DRAFT` or `DEGREEBUDDY_COOKIE_SECURE`.
 4. Settings → Networking → **Generate Domain** (or add custom domain `api.yourdomain.com` and create the CNAME Railway shows).
 5. Check: `$ curl https://<railway-domain>/health` returns OK, and `curl https://<railway-domain>/schools` lists the three schools with a `published_edition`.

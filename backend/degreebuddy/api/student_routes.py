@@ -14,7 +14,7 @@ from degreebuddy.core.rules import Filter, Selector
 from degreebuddy.core.terms import Calendar
 from degreebuddy.db.models import CatalogEdition
 from degreebuddy.engine.pool import match_selector
-from degreebuddy.engine import (CatalogView, EngineConfig, Enrollment, StudentProfile, StudentRecord, audit_program, check_requisites, validate_plan)
+from degreebuddy.engine import (CatalogView, EngineConfig, Enrollment, StudentProfile, StudentRecord, audit_programs, check_requisites, validate_plan)
 from degreebuddy.engine.student import Override, TermInfo
 
 CODE = re.compile(r"^[A-Z&]{1,10} \d{2,4}[A-Z]{0,3}$")
@@ -200,7 +200,8 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
         if missing:
             raise HTTPException(404, f"unknown program(s): {', '.join(missing)}")
         record = body.student.to_record(cat.cfg)
-        return {"audits": [audit_program(cat, _copy(record), slug, assume_planned=body.assume_planned).to_dict() for slug in body.programs]}
+        audits, no_credit = audit_programs(cat, _copy(record), body.programs, assume_planned=body.assume_planned)
+        return {"audits": [a.to_dict() for a in audits], "no_credit": no_credit}     # no_credit: courses over a limit that no tracked program uses
 
     @r.post("/plan/validate")
     def plan(edition_id: int, body: PlanIn, s: Session = Depends(db)):

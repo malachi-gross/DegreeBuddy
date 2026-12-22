@@ -1,4 +1,4 @@
-import type { ImportResult, Calendar, Me, PlanData, PlanMeta, PlanFull, PlanVersionMeta, GeneratedPlan, PlanOptions, PoolFilter, Audit, CourseDetail, CourseSummary, Issue, NodeResult, ProgramDetail, ProgramSummary, School, SharedPlanOut, ShareMeta, StudentIn } from "./types";
+import type { NoCredit, ImportResult, Calendar, Me, PlanData, PlanMeta, PlanFull, PlanVersionMeta, GeneratedPlan, PlanOptions, PoolFilter, Audit, CourseDetail, CourseSummary, Issue, NodeResult, ProgramDetail, ProgramSummary, School, SharedPlanOut, ShareMeta, StudentIn } from "./types";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -43,7 +43,7 @@ export const api = {
   programs: (ed: number) => call<ProgramSummary[]>(`/editions/${ed}/programs`),
   program: (ed: number, slug: string) => call<ProgramDetail>(`/editions/${ed}/programs/${encodeURIComponent(slug)}`),
   audit: (ed: number, student: StudentIn, programs: string[]) =>
-    post<{ audits: Audit[] }>(`/editions/${ed}/audit`, { student, programs }),
+    post<{ audits: Audit[]; no_credit?: NoCredit[] }>(`/editions/${ed}/audit`, { student, programs }),
   validate: (ed: number, student: StudentIn) =>
     post<{ ok: boolean; issues: Issue[] }>(`/editions/${ed}/plan/validate`, { student }),
   pool: (ed: number, include: PoolFilter[], exclude: PoolFilter[], q: string, hide: string[]) =>

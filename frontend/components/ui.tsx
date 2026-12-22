@@ -9,9 +9,11 @@ export const STATUS_STYLE: Record<Status, { bar: string; chip: string; label: st
   not_applicable: { bar: "bg-free", chip: "bg-free text-ink-2", label: "N/A" },
 };
 
-export function StatusChip({ status }: { status: Status }) {
+/** `basis` is how the requirement is met: a requirement met only by planned courses reads "Planned", never "Done". */
+export function StatusChip({ status, basis }: { status: Status; basis?: "completed" | "in_progress" | "planned" | null }) {
   const s = STATUS_STYLE[status];
-  return <span className={`inline-block shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${s.chip}`}>{s.label}</span>;
+  const label = status === "satisfied" && basis === "planned" ? "Planned" : status === "satisfied" && basis === "in_progress" ? "In progress" : s.label;
+  return <span className={`inline-block shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${s.chip}`}>{label}</span>;
 }
 
 export function Bar({ pct, status, label }: { pct: number; status: Status; label: string }) {

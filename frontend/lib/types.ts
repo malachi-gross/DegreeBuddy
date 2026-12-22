@@ -43,7 +43,11 @@ export interface Audit {
   credits_required: number | null;
   gpa: number | null;
   notes: string[];
+  no_credit?: NoCredit[];
 }
+
+/** A course over a limit that no tracked program counts: it earns no credit toward the degree. */
+export interface NoCredit { code: string; credits: number; why: string }
 
 export interface Issue {
   severity: "error" | "warning" | "info";
@@ -59,7 +63,7 @@ export interface Calendar { slots: Slot[]; terms: { name: string; optional: bool
 export interface PlanItem { code: string | null; title: string; credits: number; term: number; kind: "course" | "free_elective"; flags: string[] }
 export interface GeneratedPlan {
   status: "ok" | "verified_with_gaps" | "failed_verification" | "infeasible" | "error";
-  message: string; items: PlanItem[]; terms_used: number; audits: Audit[]; issues: Issue[]; assumptions: string[]; skipped?: { code: string; reason: string }[]; stats: Record<string, unknown>;
+  message: string; items: PlanItem[]; terms_used: number; audits: Audit[]; issues: Issue[]; assumptions: string[]; skipped?: { code: string; reason: string }[]; no_credit?: NoCredit[]; stats: Record<string, unknown>;
 }
 export interface PlanOptions { regular_terms: number; summers: "no" | "avoid" | "use"; load: "light" | "balanced" | "fast"; lock_planned: boolean; max_credits?: number | null; light_seasons?: ("fall" | "spring" | "winter")[] }
 export interface School {

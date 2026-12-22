@@ -19,7 +19,7 @@ function SectionCard({ s, onFill, defaultOpen, focus }: { s: SectionResult; onFi
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
         <span><span className="text-base font-semibold">{s.name}</span>
           {s.credits_stated && <span className="ml-2 whitespace-nowrap text-xs text-ink-2">{s.credits_stated[1] && s.credits_stated[1] !== s.credits_stated[0] ? `${s.credits_stated[0]}–${s.credits_stated[1]}` : s.credits_stated[0]} credits</span>}</span>
-        <span className="flex items-center gap-2"><StatusChip status={s.status} /><ChevronDown size={18} className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden /></span>
+        <span className="flex items-center gap-2"><StatusChip status={s.status} basis={s.basis} /><ChevronDown size={18} className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden /></span>
       </button>
       <div className="mt-2.5"><SegBar t={t} label={`${s.name} progress`} /></div>
       {open && <div className="mt-3.5"><Requirement n={{ ...s, label: null }} onFill={onFill} title={s.name} /></div>}
@@ -32,7 +32,7 @@ function Tile({ s, onFill }: { s: SectionResult; onFill: (p: PoolRequest) => voi
   return (
     <section className={`rounded-lg border-2 border-ink bg-surface p-4 ${open ? "sm:col-span-2 lg:col-span-3" : ""}`}>
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="w-full text-left">
-        <span className="flex items-start justify-between gap-2"><span className="font-semibold leading-snug">{s.name}</span><StatusChip status={s.status} /></span>
+        <span className="flex items-start justify-between gap-2"><span className="font-semibold leading-snug">{s.name}</span><StatusChip status={s.status} basis={s.basis} /></span>
         <span className="mt-2.5 block"><SegBar t={tally(s)} label={`${s.name} progress`} /></span>
       </button>
       {open && <div className="mt-3.5"><Requirement n={{ ...s, label: null }} onFill={onFill} title={s.name} /></div>}

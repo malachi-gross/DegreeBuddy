@@ -69,6 +69,14 @@ class CatalogView:
         if ra != rb:
             self._parent[max(ra, rb)] = min(ra, rb)
 
+    def code_union(self, codes: tuple[str, ...]) -> frozenset[str]:
+        """Every code that denotes any course in `codes`, cached: a requirement can list hundreds of codes and is tested against every course."""
+        cache = self.__dict__.setdefault("_code_unions", {})
+        hit = cache.get(codes)
+        if hit is None:
+            hit = cache[codes] = frozenset().union(*(self.eq(c) for c in codes))
+        return hit
+
     def eq(self, code: str) -> frozenset[str]:
         """Every code that denotes the same course (always includes `code`)."""
         if code not in self._parent and code not in self.courses:

@@ -19,7 +19,7 @@ Everything parsed sits in **draft** catalog editions. The hosting setup (Supabas
 
 ## 2. Verified state at the last commit
 
-- 207 backend tests pass (plus 5 expected failures that pin the P0 cap bug) (`cd backend && python -m pytest -q`).
+- 218 backend tests pass (`cd backend && python -m pytest -q`).
 - `tsc --noEmit`, `eslint app components lib` and the production `npm run build` pass.
 - Screenshots at 1440 and 390 px (real phone emulation) showed no horizontal overflow for the pages touched.
 - Known flake: nutrition-sciences applied-nutrition concentration fails planner verification about 40% of the time (the engine's greedy overlap allocation). German education concentration skips 30 requirements and takes about 10 s.
@@ -33,7 +33,7 @@ Everything parsed sits in **draft** catalog editions. The hosting setup (Supabas
 `ROADMAP.md` sets the order: Phase 1 make plans trustworthy (the credit-cap bug first), Phase 2 school packs, Phase 3 offering history, Phase 4 Registration Day, with a working pilot at UNC and NC State targeted for early March 2027. The to-do items for each phase are in `OUTSTANDING.md`.
 
 ### Gap between this app and the roadmap (22 Dec 2026)
-- **Trust:** the audit percent covers requirements only and the stated degree total is only a note, so a plan can read 100% while courses beyond a cap (first-year seminars, LFIT) earn no credit. The planner models `sub` caps but no select-level `max_courses` / `max_credits` was found. Reproduce on a fixture before fixing.
+- **Trust (Phase 1, done on the backend):** capped courses beyond the limit are reported as earning no credit (`no_credit`, decided across all tracked programs) and left out of the degree total; Auto-plan models caps and re-solves if the audit still finds one. Verified on 769 real programs with `plan_sweep`. Still open: caps that exist only as text in the parsed rules (29 in UNC) and the decision on what "earns no credit" should mean for ordinary courses that share a tag (see `OUTSTANDING.md`, Phase 1).
 - **School packs:** `SchoolConfig` already holds theme, vocabulary, calendar and credit settings. Missing: portal and cart names, registration windows, published equivalents (with source and certainty), test-credit and sharing rules, `supports` flags, a `CourseSource` for sections and seats. The frontend still names schools in `app/page.tsx` and `lib/plan.ts`.
 - **Offering history, sections, seats:** nothing exists. The planner has no data on which terms a course runs.
 - **Registration Day, swaps, "what if I don't get in":** nothing exists. Reusable: the audit, `validate_plan`, the planner's repair solve, Buddy's proposal cards.

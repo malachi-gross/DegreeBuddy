@@ -1,4 +1,5 @@
 "use client";
+import { SkippedList } from "@/components/SkippedList";
 import { useQuery } from "@tanstack/react-query";
 import { Ellipsis, GitCompareArrows, ClipboardPaste, Eraser, FileDown, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import Link from "next/link";
@@ -111,7 +112,8 @@ export default function PlanPage() {
     };
   }, [audit.data, order, genEd, names, tracked]);
 
-  if (!plan || !saved || edition == null || !calendar.data) {
+  // wait for the program list too: it carries the names and the gen-ed tab, so the plan and its labels appear together (never raw slugs)
+  if (!plan || !saved || edition == null || !calendar.data || (plan.programs.length > 0 && !programs.data && !programs.error)) {
     return calendar.error ? <p className="px-3 py-10 text-ink-2">This school does not start terms in that season. Pick another entry term.</p> : <PlanSkeleton />;
   }
   const seasons = (school?.calendar?.terms ?? [{ name: "fall", optional: false }, { name: "spring", optional: false }]).map((t) => t.name);
@@ -121,7 +123,10 @@ export default function PlanPage() {
   // default landing term for "find courses": the first regular term that is not yet a full load
   const load = (t: number) => plan.courses.filter((c) => c.term === t).reduce((x, c) => x + c.credits, 0);
   const nextTerm = slots.find((sl) => !sl.optional && load(sl.ordinal) < 12)?.ordinal ?? 0;
-  const total = plan.courses.reduce((s, c) => s + c.credits, 0);
+  const planned = plan.courses.reduce((s, c) => s + c.credits, 0);
+  const noCredit = audit.data?.no_credit ?? [];                                       // courses over a limit that no tracked program counts
+  const total = planned - noCredit.reduce((s, n) => s + n.credits, 0);               // what actually counts toward the degree
+  const overloads = slots.filter((sl) => load(sl.ordinal) > sl.credit_max).map((sl) => `${sl.label}: ${load(sl.ordinal)} ${unit}`);
   const issues = validate.data?.issues ?? [];
   const errors = issues.filter((i) => i.severity === "error").length;
   const unchecked = new Set(issues.filter((i) => i.kind === "requisite_unknown").map((i) => i.code)).size;
@@ -177,14 +182,21 @@ export default function PlanPage() {
             </div>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
-            <div className="flex min-w-0 items-center gap-2.5" title={`${total} of ${degree} ${unit} planned`}>
+            <div className="flex min-w-0 items-center gap-2.5" title={`${total} of ${degree} ${unit} planned and counting toward the degree`}>
               <span className="text-sm font-bold tabular-nums text-ink-2">{total} / {degree} {unit}</span>
               <span role="progressbar" aria-label="Planned toward the degree" aria-valuenow={Math.min(100, Math.round((total / (degree || 1)) * 100))} aria-valuemin={0} aria-valuemax={100} className="h-2 w-28 overflow-hidden rounded-sm border-2 border-ink bg-surface sm:w-40"><span className="block h-full bg-accent" style={{ width: `${Math.min(100, (total / (degree || 1)) * 100)}%` }} /></span>
             </div>
+            {overloads.length > 0 && <span className="text-sm font-semibold text-warn-ink" title="Terms above the usual maximum load">Heavy load: {overloads.join(", ")}</span>}
             {editions.length > 1 && editionInfo && <span className="text-sm font-semibold text-ink-2" title={catalogNote ?? "The catalog year your requirements follow"}>{editionInfo.label} catalog</span>}
             {tracked.length === 0 && plan.courses.length > 0 && <Link href="/programs" className="text-sm font-semibold underline underline-offset-2">Track a major or minor to see what is left</Link>}
                       </div>
         </div>
+        {noCredit.length > 0 && (
+          <p role="note" className="mb-3 rounded-2xl bg-warn-bg px-3.5 py-2 text-sm print:hidden">
+            <strong>{noCredit.length === 1 ? "1 course earns no credit:" : `${noCredit.length} courses earn no credit:`}</strong>{" "}
+            {noCredit.map((n) => `${n.code} (${n.credits} ${unit}, ${n.why})`).join("; ")}. They are over a limit in your requirements and nothing else you track uses them, so they are left out of your total.
+          </p>
+        )}
         <ProgressBanner audits={audits} names={names} tracked={tracked} loading={audit.isFetching} error={audit.error ? "Could not check requirements right now." : null} unit={unit}
           onOpen={(slug, section) => setDetail({ slug, section })} onFill={(p) => setPicker({ term: nextTerm, suggest: p })} />
         {preview && (
@@ -192,9 +204,9 @@ export default function PlanPage() {
             <p className="font-semibold">Previewing an auto-generated plan <span className="font-normal text-ink-2">· dashed cards are suggestions. Nothing is saved yet.</span></p>
             <p className="text-sm text-ink-2">{preview.result.message}</p>
             {!!preview.result.skipped?.length && (
-              <p role="note" className="rounded-2xl bg-warn-bg px-3.5 py-2 text-sm">
-                <strong>Not scheduled:</strong> {preview.result.skipped.map((s) => `${s.code} (${s.reason})`).join("; ")}. These stay as open items in your degree audit. Check them with your advisor.
-              </p>
+              <div role="note" className="rounded-2xl bg-warn-bg px-3.5 py-2 text-sm">
+                <SkippedList items={preview.result.skipped} intro={<><strong>Not scheduled by Auto-plan.</strong> These stay open in your degree audit.</>} />
+              </div>
             )}
             <div className="flex flex-wrap gap-2">
               <Button variant="primary" size="lg" onClick={() => { replaceCourses(plan.courses); setLeftOut(preview.result.skipped ?? []); setPreview(null); }}>Accept plan</Button>
@@ -206,7 +218,7 @@ export default function PlanPage() {
         {tracked.length === 0 && plan.courses.length === 0 && programs.data && <Onboarding programs={programs.data} tracked={tracked} onToggle={toggleProgram} />}
         {leftOut.length > 0 && !preview && (
           <div role="note" className="mb-4 flex items-start gap-3 rounded-2xl bg-warn-bg px-4 py-3 text-sm">
-            <p className="flex-1"><strong>Not scheduled by Auto-plan:</strong> {leftOut.map((s) => `${s.code} (${s.reason})`).join("; ")}. They remain open in your degree audit. Check them with your advisor.</p>
+            <div className="flex-1"><SkippedList items={leftOut} intro={<><strong>Not scheduled by Auto-plan.</strong> These remain open in your degree audit.</>} /></div>
             <button onClick={() => setLeftOut([])} aria-label="Dismiss" className="rounded-md p-0.5 hover:bg-surface/70"><X size={16} /></button>
           </div>
         )}

@@ -27,6 +27,8 @@ def test_public_catalog_endpoints(client_and_ids):
     assert c.get("/schools").json()[0]["published_edition"]["id"] == eid
     r = c.get(f"/editions/{eid}/courses", params={"q": "structures"}).json()
     assert r["total"] == 1 and r["items"][0]["code"] == "COMP 210"
+    for q in ("comp210", "COMP-210", "comp 210", "Comp210"):               # spaces, hyphens and case do not matter in a course code
+        assert [x["code"] for x in c.get(f"/editions/{eid}/courses", params={"q": q}).json()["items"]] == ["COMP 210"], q
     subs = c.get(f"/editions/{eid}/subjects").json()
     assert any(x["subject"] == "COMP" and x["count"] >= 1 for x in subs)
     assert c.get(f"/editions/{eid}/courses", params={"subject": "comp"}).json()["total"] >= 1
@@ -80,3 +82,12 @@ def test_draft_switch_is_off_by_default_and_works_when_set(tmp_path, monkeypatch
     assert c.get(f"/editions/{eid}/courses").status_code == 200
     assert c.post(f"/editions/{eid}/plan/validate", json={"student": {}}).status_code == 200
     assert c.get("/schools").json()[0]["published_edition"]["status"] == "draft"
+
+
+def test_startup_cache_warming_never_stops_the_api(client_and_ids, monkeypatch):
+    """DEGREEBUDDY_WARM_CACHE=1 builds the newest catalogs in a background thread at startup; the API answers meanwhile and afterwards."""
+    monkeypatch.setenv("DEGREEBUDDY_WARM_CACHE", "1")
+    c, eid = client_and_ids
+    with c:                                           # entering the client runs the startup hook
+        assert c.get("/health").json() == {"ok": True}
+        assert c.get(f"/editions/{eid}/programs").json()[0]["slug"]

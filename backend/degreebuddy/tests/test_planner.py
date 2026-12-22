@@ -309,3 +309,18 @@ def test_option_validation():
     with pytest.raises(ValueError):
         PlanOptions(max_credits=30)
     assert PlanOptions(max_credits=4).max_credits == 4      # unit-based schools (Duke) have small term caps
+
+
+def test_course_that_many_others_need_is_placed_early():
+    """P1 (ROADMAP Phase 1): a gateway course with many dependents must not drift into a late term just because nothing penalised it."""
+    gate = "GAT 110"
+    dependents = [f"DEP {n}" for n in (201, 202, 203, 204, 205, 206)]
+    codes = [gate] + dependents + [f"FIL {n}" for n in (101, 102, 103, 104, 105, 106, 107, 108)]
+    reqs = {d: {"root": C(gate)} for d in dependents}
+    prog = {"p": {"sections": [sec("Core", {"type": "all_of", "children": [C(gate), *[C(d) for d in dependents]]}),
+                               sec("Filler", sel([{"subjects": ["FIL"]}], min_courses=8))]}}
+    cat = cat_of(codes, reqs, prog, degree_credits=60)
+    for _ in range(5):
+        res = generate_plan(cat, student(), ["p"], PlanOptions(regular_terms=8, load="balanced"))
+        assert res.status in ("ok", "verified_with_gaps"), res.message
+        assert term_of(res, gate) == 0, f"gateway course placed in term {term_of(res, gate)}"

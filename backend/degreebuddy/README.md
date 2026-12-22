@@ -23,7 +23,7 @@ Real example: `schools/ncsu/` (NC State; same CourseLeaf platform, different pag
 ## Run
 ```
 cd backend
-python -m pytest degreebuddy/tests                  # 207 tests + 5 xfail, SQLite, no network
+python -m pytest degreebuddy/tests                  # 218 tests, SQLite, no network
 TEST_DATABASE_URL=postgresql://... python -m pytest degreebuddy/tests   # same suite on real Postgres (recreates tables: use a throwaway database)
 cp .env.example .env                               # set DATABASE_URL to your Supabase database
 DATABASE_URL=... python -m alembic upgrade head
@@ -41,6 +41,7 @@ from it through every term of the pattern, so optional terms (summer) never shif
 ## Auto-planner (`degreebuddy/planner/`)
 `POST /editions/{id}/plan/generate`. A CP-SAT model (OR-Tools) is compiled from the requirement trees and requisites and *proposes* a plan;
 the rules engine then *verifies* it (audit + prerequisite check). Status `failed_verification` means the proposal was rejected and must not be shown as valid.
+Caps and limits: a requirement's `max_courses` / `max_credits` and program-wide `limits` constraints are enforced by the audit (courses over a cap that nothing else uses are reported as `no_credit`, decided across all tracked programs by `audit_programs`) and modelled by the planner, which re-solves when the audit still finds such a course. `plan_sweep` fails if a plan breaks this.
 Known limits: no course-offering data (which terms a course runs; planned in `ROADMAP.md` Phase 3: sections, seats and offering labels); courses without parsed requisites are scheduled but flagged "prerequisites not checked";
 conditions only a person can confirm are assumed met and listed; pools defined by approval/free text or unlabeled attributes are not planned.
 Requirements the planner cannot schedule (course not in the catalog, or permission/placement only) are left out, listed in `skipped`, and still show as unmet in the audit.

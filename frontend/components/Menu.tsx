@@ -22,7 +22,7 @@ export function Popover({ label, button, children, className = "", panelClass = 
     <div ref={root} className={`relative ${className}`} onBlur={(e) => { const n = e.relatedTarget as Node | null; if (open && n && !root.current?.contains(n) && !(n instanceof Element && n.closest('[role="listbox"], [data-radix-popper-content-wrapper]'))) setOpen(false); }}>
       <button ref={btn} type="button" aria-label={label} title={title} aria-expanded={open} aria-controls={open ? id : undefined} aria-haspopup="dialog" onClick={() => setOpen(!open)}
         className={`inline-flex items-center justify-center gap-1.5 rounded-md border-2 px-3 py-1.5 text-sm font-bold transition-colors ${look}`}>{button}</button>
-      {open && <div id={id} className={`absolute right-0 z-40 mt-2 min-w-56 rounded-md border-2 border-ink bg-surface p-3 text-ink shadow-[5px_5px_0_var(--color-accent)] ${panelClass}`}>{children(() => setOpen(false))}</div>}
+      {open && <div id={id} className={`absolute right-0 z-40 mt-2 min-w-56 rounded-md border-2 border-ink bg-surface p-3 text-ink shadow-[5px_5px_0_var(--color-accent)] ${panelClass}`}>{children(() => { setOpen(false); btn.current?.focus(); })}</div>}
     </div>
   );
 }

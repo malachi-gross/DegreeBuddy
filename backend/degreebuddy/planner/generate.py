@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from ortools.sat.python import cp_model
 from degreebuddy.core.rules import Requisites, CourseNode, SelectNode, ConditionNode, GroupNode, NOfNode, ProgramRequirements, walk
 from degreebuddy.core.terms import Calendar
-from degreebuddy.engine import CatalogView, Enrollment, StudentRecord, StudentProfile, Status, audit_program, validate_plan
+from degreebuddy.engine import CatalogView, Enrollment, StudentRecord, StudentProfile, Status, audit_program, audit_programs, validate_plan
 from degreebuddy.engine.applicability import evaluate_applicability
 from degreebuddy.engine.evaluate import enrollment_credits
 from degreebuddy.engine.pool import match_selector, filter_is_unmatchable
@@ -39,12 +39,13 @@ class PlanResult:
     issues: list[dict] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
     skipped: list[dict] = field(default_factory=list)   # requirements left out because no course can be scheduled for them
+    no_credit: list[dict] = field(default_factory=list) # courses in the plan that no tracked program counts and that are over a limit
     message: str = ""
     stats: dict = field(default_factory=dict)
 
     def to_dict(self):
         return {"status": self.status, "message": self.message, "items": [i.to_dict() for i in self.items], "terms_used": self.terms_used,
-                "audits": self.audits, "issues": self.issues, "assumptions": self.assumptions, "skipped": self.skipped, "stats": self.stats}
+                "audits": self.audits, "issues": self.issues, "assumptions": self.assumptions, "skipped": self.skipped, "no_credit": self.no_credit, "stats": self.stats}
 
 
 def _iround(x: float) -> int:
@@ -80,8 +81,10 @@ def _person_gated(r, cat=None) -> bool:
 
 
 class _Model:
-    def __init__(self, cat: CatalogView, student: StudentRecord, programs: list[str], opt: PlanOptions, drop: frozenset[str] = frozenset(), relax: bool = False):
+    def __init__(self, cat: CatalogView, student: StudentRecord, programs: list[str], opt: PlanOptions, drop: frozenset[str] = frozenset(), relax: bool = False, forbid: frozenset[str] = frozenset(), hard_caps: frozenset[str] = frozenset()):
         self.cat, self.student, self.opt = cat, student, opt
+        self.hard_caps = hard_caps                 # labels of capped requirements an earlier attempt overfilled: cap EVERY member, not just the exclusive ones
+        self.forbid = forbid                       # courses an earlier attempt scheduled that earned no credit: never schedule them again
         self.drop = drop                           # requirements left out because together they made the plan infeasible
         self.relax = relax                         # diagnose: put each requirement behind an assumption so the solver can name the ones that conflict
         self.akeys: dict[int, str] = {}            # assumption literal index -> requirement key
@@ -133,6 +136,7 @@ class _Model:
                         pools.append((n, mem))
                         for c in mem:
                             score[c] = score.get(c, 0) + 1
+        self.score, self.seeds = score, seeds    # how many requirement pools list a course, and the courses requirements name outright
         cand: set[str] = set(seeds)
         explicit: set[str] = set(seeds)       # named by code in a requirement or requisite: schedulable even if the title looks like a practicum
         for n, mem in pools:
@@ -171,7 +175,7 @@ class _Model:
                 break
         cand = {c for c in cand if cat.info(c) is not None}
         self.fixed_reps = set(self.fixed_term)
-        self.cands = sorted(c for c in cand if c not in self.fixed_reps and self._plannable(c, c in explicit))
+        self.cands = sorted(c for c in cand if c not in self.fixed_reps and c not in self.forbid and self._plannable(c, c in explicit))
         self.universe = set(self.cands) | self.fixed_reps
 
     def _members(self, n: SelectNode) -> list[str]:
@@ -251,6 +255,11 @@ class _Model:
         timing, t = rel
         return tc < t if timing == "before" else tc <= t
 
+    def at_most(self, expr, k: int):
+        """expr <= k, always (expr may be a plain int: a record already over the limit is not something the planner can undo)."""
+        if not isinstance(expr, int):
+            self.m.Add(expr <= k)
+
     def ge(self, lit, expr, k: int):
         """lit => expr >= k (expr may be a plain int)."""
         if isinstance(expr, int):
@@ -303,6 +312,15 @@ class _Model:
                 return False
             rl = rel(node.timing)
             claimed = ctx["strict"] or node.exclusive
+            if ctx.get("mode") == "req" and (node.max_courses is not None or node.max_credits is not None):
+                # A maximum ("only one first-year seminar") means courses beyond it earn nothing, so never schedule them. Courses that
+                # another requirement also lists stay free: they may be needed there. Only courses that exist to fill this pool are capped.
+                key = node.label or (ctx.get("owner") or "").split(":", 1)[-1]
+                only = [c for c in members if ("*" in self.hard_caps or key in self.hard_caps or self.score.get(c, 0) <= 1) and c not in self.seeds]
+                if node.max_courses is not None:
+                    self.at_most(sum((self.have(c, None) for c in only), 0), node.max_courses)
+                if node.max_credits is not None:
+                    self.at_most(sum((self.cr_of(c) * self.have(c, None) for c in only), 0), _iround(node.max_credits))
             from degreebuddy.engine.pool import match_filter
             def sub_members(s):
                 return [c for c in members if any(match_filter(f, cat.info(c), cat) for f in s.where) and not any(match_filter(f, cat.info(c), cat) for f in s.exclude)]
@@ -443,6 +461,7 @@ class _Model:
                 for t, secs in tracks.items():
                     for sec in secs:
                         self.compile(sec.root, tv[t], {"term": None, "owner": f"{slug}:{sec.name}", "strict": sec.double_count == "forbidden", "mode": "req"})
+        self.compile_limit_constraints()
         for c, by_owner in self.owner_use.items():
             if len(by_owner) > 1:
                 vs = []
@@ -452,6 +471,43 @@ class _Model:
                         self.m.Add(v >= u)
                     vs.append(v)
                 self.m.Add(sum(vs) <= 1)
+
+    def compile_limit_constraints(self):
+        """Constraints that carry `limits` ("at most one first-year seminar", "at least two courses above 400") count courses across the
+        whole program, so they are modelled over every course the plan holds. Same reading as the audit (`engine/audit.py`)."""
+        from degreebuddy.engine.pool import match_filter
+        cat = self.cat
+        for slug, rules in self.rules.items():
+            program_courses: set[str] | None = None        # courses this program's requirements could count (built on first use)
+            for c in rules.constraints:
+                if not c.limits or (c.when is not None and evaluate_applicability(c.when, self.student, cat.rep) is not True):
+                    continue
+                for lim in c.limits:
+                    hit = lambda u: cat.info(u) and any(match_filter(f, cat.info(u), cat) for f in lim.where) and not any(match_filter(f, cat.info(u), cat) for f in lim.exclude)
+                    mem = [u for u in self.universe if hit(u)]
+                    n = sum((self.have(u, None) for u in mem), 0)
+                    cr = sum((self.cr_of(u) * self.have(u, None) for u in mem), 0)
+                    if lim.max_courses is not None:
+                        self.at_most(n, lim.max_courses)
+                    if lim.max_credits is not None:
+                        self.at_most(cr, _iround(lim.max_credits))
+                    if lim.min_courses is None and lim.min_credits is None:
+                        continue
+                    # a minimum counts only courses the program itself uses ("three of the eight major courses at 400+"), not any elective
+                    if program_courses is None:
+                        program_courses = set()
+                        for sec in rules.sections:
+                            for node in walk(sec.root):
+                                if isinstance(node, CourseNode):
+                                    program_courses.update(cat.rep(x) for x in [node.code, *node.aliases, *node.formerly])
+                                elif isinstance(node, SelectNode):
+                                    program_courses.update(self._members(node))
+                    pm = [u for u in mem if u in program_courses]
+                    pn = sum((self.have(u, None) for u in pm), 0)
+                    pcr = sum((self.cr_of(u) * self.have(u, None) for u in pm), 0)
+                    for expr, k in ((pn, lim.min_courses), (pcr, None if lim.min_credits is None else _iround(lim.min_credits))):
+                        if k is not None and not isinstance(expr, int):
+                            self.m.Add(expr >= k)
 
     def compile_course_order(self):
         """Constraint kind course_order: each listed course is taken no later than the next one listed (when both are in the plan)."""
@@ -589,11 +645,41 @@ class _Model:
         for t, sl in enumerate(self.slots):
             prog[t] = seen_regular
             seen_regular += not sl.spec.optional
+        # gateway courses first: the more planned courses (directly or through a chain) need a course, the earlier it should go
+        dependents = self._dependents()
+        for (c, t), v in self.x.items():
+            d = dependents.get(c, 0)
+            if d and t:
+                obj.append(min(d, 8) * (40 if fast else 8) * t * v)       # fast mode's objective is ~40x larger, so is its tolerance
         for (c, t), v in self.x.items():
             lvl = cat.info(c).level or 100
             obj.append((abs(lvl - (100 + 50 * prog[t])) // 50) * 3 * v)
             obj.append(int(abs(cat.info(c).credits_min - 3.0) * 4) * v)          # prefer ordinary ~3-credit courses over 1-credit labs / 6-credit intensives when a pool allows either
         m.Minimize(sum(obj))
+
+    def _dependents(self) -> dict[str, int]:
+        """For each candidate course, how many other candidates need it, directly or through a chain of prerequisites."""
+        cat = self.cat
+        needs: dict[str, set[str]] = {}                 # course -> the courses it requires
+        for c in self.cands:
+            r = cat.requisites_for(c)
+            if r is None or r.root is None:
+                continue
+            for n in walk(r.root):
+                if isinstance(n, CourseNode):
+                    needs.setdefault(c, set()).update(cat.rep(x) for x in [n.code, *n.aliases, *n.formerly] if cat.rep(x) != c)
+        count: dict[str, int] = {}
+        for c in self.cands:
+            seen, stack = set(), list(needs.get(c, ()))
+            while stack:
+                x = stack.pop()
+                if x in seen or x == c:
+                    continue
+                seen.add(x)
+                stack.extend(needs.get(x, ()))
+            for x in seen:
+                count[x] = count.get(x, 0) + 1
+        return count
 
     def solve(self):
         s = cp_model.CpSolver()
@@ -648,11 +734,34 @@ def _without_skipped(cat: CatalogView, drop: set[str], relaxed: frozenset[str] =
 
 
 def generate_plan(cat: CatalogView, student: StudentRecord, programs: list[str], options: PlanOptions | None = None) -> PlanResult:
+    """Plan, then let the audit judge the result: a course that would earn no credit (over a cap that nothing else uses) is forbidden and the
+    plan is solved again, so Auto-plan never hands back credits the audit rejects (ROADMAP Phase 1)."""
+    forbid: frozenset[str] = frozenset()
+    # First try with every capped requirement capped over ALL its members (courses named outright stay free): this almost always
+    # gives a clean plan in one solve. If that cannot be met, fall back to capping only the courses that exist to fill the pool.
+    hard: frozenset[str] = frozenset({"*"})
+    best = _generate_once(cat, student, programs, options, forbid, hard)
+    if best.status in ("infeasible", "error"):
+        hard = frozenset()
+        best = _generate_once(cat, student, programs, options, forbid, hard)
+    for _ in range(2):                               # the audit judges the answer: forbid whatever still earns no credit and solve again
+        useless = {cat.rep(n["code"]) for n in best.no_credit}
+        if not useless:
+            break
+        nf, nh = forbid | useless, hard | {p for n in best.no_credit for p in n.get("pools", [])}
+        again = _generate_once(cat, student, programs, options, nf, nh)
+        if again.status in ("infeasible", "error"):
+            break                                   # that would break a requirement; keep the previous answer and its warning
+        forbid, hard, best = nf, nh, again
+    return best
+
+
+def _generate_once(cat: CatalogView, student: StudentRecord, programs: list[str], options: PlanOptions | None, forbid: frozenset[str], hard_caps: frozenset[str] = frozenset()) -> PlanResult:
     opt = options or PlanOptions()
     missing = [p for p in programs if p not in cat.programs or cat.programs[p].rules is None]
     student = StudentRecord(list(student.enrollments), StudentProfile(**{**student.profile.__dict__, "programs": set(student.profile.programs) | set(programs)}), dict(student.terms))
     def build(drop: frozenset[str] = frozenset(), relax: bool = False, o: PlanOptions | None = None) -> "_Model":
-        M = _Model(cat, student, [p for p in programs if p not in missing], o or opt, drop, relax)
+        M = _Model(cat, student, [p for p in programs if p not in missing], o or opt, drop, relax, forbid, hard_caps)
         M.build_universe(); M.build_vars(); M.compile_programs(); M.compile_course_order(); M.compile_mutual_exclusions(); M.compile_requisites(); M.finish()
         return M
     try:
@@ -660,6 +769,8 @@ def generate_plan(cat: CatalogView, student: StudentRecord, programs: list[str],
     except ValueError as e:
         return PlanResult("error", message=str(e))
     st = M.solve()
+    if st == cp_model.INFEASIBLE and "*" in hard_caps:
+        return PlanResult("infeasible", message="With every capped requirement capped there is no plan; the caller falls back to capping only the courses that exist to fill a pool.")
     drop: frozenset[str] = frozenset()
     for _ in range(4):          # infeasible: find the requirements that cannot be met together, leave them out and say so
         if st != cp_model.INFEASIBLE:
@@ -719,17 +830,24 @@ def generate_plan(cat: CatalogView, student: StudentRecord, programs: list[str],
         rec.enrollments.append(Enrollment(i.code, i.term, "planned")); have.add(key)
     bad: list[str] = []
     vcat = _without_skipped(cat, set(M.skipped), drop)        # requirements the planner had to leave out must not fail the check
-    for slug in M.programs:
-        record = lambda: StudentRecord(list(rec.enrollments), student.profile, rec.terms, rec.unassigned_credits)
-        a = audit_program(vcat, record(), slug)
-        # the audit shown to the student is the real one: requirements that were left out still read as unmet there
-        res.audits.append((audit_program(cat, record(), slug) if vcat is not cat else a).to_dict())
+    record = lambda: StudentRecord(list(rec.enrollments), student.profile, rec.terms, rec.unassigned_credits)
+    checked, no_credit = audit_programs(vcat, record(), list(M.programs))
+    # the audit shown to the student is the real one: requirements that were left out still read as unmet there
+    shown, shown_nc = (checked, no_credit) if vcat is cat else audit_programs(cat, record(), list(M.programs))
+    res.audits = [a.to_dict() for a in shown]
+    res.no_credit = shown_nc
+    gaps: list[str] = []
+    for a in checked:
         for c in a.constraints:
             if c["status"] == "unsatisfied":
-                bad.append(f"{slug}: {c['text'][:60]}")
+                if c.get("limits") and not any(l["over_max"] for l in c["limits"]):
+                    gaps.append(f"{a.slug}: {c['text'][:80]}")       # an unmet minimum the planner cannot fully model (e.g. it spans alternative tracks)
+                else:
+                    bad.append(f"{a.slug}: {c['text'][:60]}")
         for s in a.sections:
             if s.result.status in (Status.UNSATISFIED, Status.PARTIAL):
-                bad.append(f"{slug}: {s.name}")
+                bad.append(f"{a.slug}: {s.name}")
+    bad += [f"{n['code']} would earn no credit ({n['why']})" for n in no_credit]
     issues = validate_plan(vcat, rec)
     res.issues = [i.to_dict() for i in issues if i.severity != "info"]
     errs = [i for i in issues if i.severity == "error"]
@@ -738,6 +856,8 @@ def generate_plan(cat: CatalogView, student: StudentRecord, programs: list[str],
         res.message = "The planner's proposal did not pass the rules engine, so it should not be trusted: " + "; ".join(bad + [f"{i.code}: prerequisites" for i in errs])[:400]
     else:
         unknown = [a["slug"] for a in res.audits if a["status"] == "unknown"]
-        res.status = "verified_with_gaps" if unknown or res.assumptions else "ok"
+        if gaps:
+            res.assumptions.append("Not fully planned, check these in your degree audit: " + "; ".join(gaps) + ".")
+        res.status = "verified_with_gaps" if unknown or gaps or res.assumptions else "ok"
         res.message = "Every requirement the engine can check is satisfied." + (" Some items still need a person to confirm; see the notes." if res.status != "ok" else "")
     return res

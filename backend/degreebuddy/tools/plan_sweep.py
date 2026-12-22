@@ -2,7 +2,9 @@
 
     DATABASE_URL=... python -m degreebuddy.tools.plan_sweep [--school unc] [--cohort 2027-fall] [--terms 8] [--json out.json] [slug ...]
 
-Exit status is 1 if any program is infeasible, fails verification, crashes or takes longer than --slow seconds (default 10).
+Each program is planned together with the school's general-education framework(s), the way students track them (--no-gen-ed to turn that off).
+Exit status is 1 if any program is infeasible, fails verification, crashes, takes longer than --slow seconds (default 10), or the plan breaks
+the validity invariant: no scheduled course may earn no credit (over a cap), and no maximum in a limit constraint may be exceeded (ROADMAP Phase 1).
 Run it after loading new program rules: it found every planner bug fixed so far.
 """
 from __future__ import annotations
@@ -13,9 +15,20 @@ import time
 from sqlalchemy import select
 from degreebuddy.db.models import CatalogEdition, School
 from degreebuddy.db.session import make_engine, make_session_factory
-from degreebuddy.engine import CatalogView, StudentProfile, StudentRecord
+from degreebuddy.engine import CatalogView, Enrollment, StudentProfile, StudentRecord, audit_programs
 from degreebuddy.engine.config import EngineConfig
 from degreebuddy.planner import PlanOptions, generate_plan
+
+
+def invalid(cat, result, progs, cohort) -> list[str]:
+    """The validity invariant: audit the generated plan and report anything the audit rejects."""
+    problems = []
+    student = StudentRecord([Enrollment(i.code, i.term, "planned") for i in result.items if i.code], StudentProfile(cohort=cohort, programs=set(progs)))
+    audits, no_credit = audit_programs(cat, student, progs)
+    problems += [f"{n['code']} earns no credit ({n['why']})" for n in no_credit]
+    for a in audits:
+        problems += [f"{a.slug}: limit broken: {c['text'][:60]}" for c in a.constraints if any(l.get("over_max") for l in c.get("limits", []))]
+    return problems
 
 
 def main(argv=None) -> int:
@@ -26,28 +39,33 @@ def main(argv=None) -> int:
     ap.add_argument("--terms", type=int, default=8)
     ap.add_argument("--slow", type=float, default=10.0)
     ap.add_argument("--json")
+    ap.add_argument("--no-gen-ed", action="store_true")
     a = ap.parse_args(argv)
     rows = []
     with make_session_factory(make_engine())() as s:
         school = s.scalars(select(School).where(School.slug == a.school)).one()
-        ed = s.scalars(select(CatalogEdition).where(CatalogEdition.school_id == school.id).order_by(CatalogEdition.id.desc())).first()
+        ed = s.scalars(select(CatalogEdition).where(CatalogEdition.school_id == school.id).order_by(CatalogEdition.label.desc(), CatalogEdition.id.desc())).first()
         cat = CatalogView.from_db(s, ed.id, EngineConfig.from_dict(school.config.get("engine")))    # the school's own calendar, credit limits and degree total
+        gen_ed = [] if a.no_gen_ed else sorted(g for g, p in cat.programs.items() if p.kind == "gen_ed" and p.rules is not None)
         for slug, p in sorted(cat.programs.items()):
             if p.rules is None or p.kind == "gen_ed" or (a.slugs and slug not in a.slugs):
                 continue
             t = time.time()
             try:
-                r = generate_plan(cat, StudentRecord([], StudentProfile(cohort=a.cohort, programs={slug})), [slug], PlanOptions(regular_terms=a.terms))
-                row = {"slug": slug, "status": r.status, "message": r.message[:200], "skipped": [x["code"] for x in r.skipped]}
+                progs = [slug, *gen_ed]
+                r = generate_plan(cat, StudentRecord([], StudentProfile(cohort=a.cohort, programs=set(progs))), progs, PlanOptions(regular_terms=a.terms))
+                row = {"slug": slug, "status": r.status, "message": r.message[:200], "skipped": [x["code"] for x in r.skipped], "invalid": invalid(cat, r, progs, a.cohort)}
             except Exception as e:  # noqa: BLE001
-                row = {"slug": slug, "status": "crash", "message": f"{type(e).__name__}: {e}"[:200], "skipped": []}
+                row = {"slug": slug, "status": "crash", "message": f"{type(e).__name__}: {e}"[:200], "skipped": [], "invalid": []}
             row["seconds"] = round(time.time() - t, 1)
             rows.append(row)
-            flag = "" if row["status"] in ("ok", "verified_with_gaps") and row["seconds"] <= a.slow else "  <-- check"
+            flag = "" if row["status"] in ("ok", "verified_with_gaps") and row["seconds"] <= a.slow and not row["invalid"] else "  <-- check"
+            if row["invalid"]:
+                flag += "  INVALID: " + "; ".join(row["invalid"])[:160]
             print(f"{slug:62s} {row['status']:20s} {row['seconds']:5.1f}s{flag}", flush=True)
     if a.json:
         json.dump(rows, open(a.json, "w"), indent=1)
-    bad = [r for r in rows if r["status"] not in ("ok", "verified_with_gaps") or r["seconds"] > a.slow]
+    bad = [r for r in rows if r["status"] not in ("ok", "verified_with_gaps") or r["seconds"] > a.slow or r["invalid"]]
     print(f"\n{len(rows)} programs; {len(rows) - len(bad)} fine; {len(bad)} need attention")
     return 1 if bad else 0
 

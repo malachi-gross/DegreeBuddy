@@ -6,11 +6,13 @@ Public routes serve PUBLISHED editions only. Admin routes are disabled unless DE
 from __future__ import annotations
 import hmac
 import os
+import threading
+import time
 from degreebuddy.core.env import env
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import String, cast, func, or_
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session, joinedload, sessionmaker
 from degreebuddy.db.models import CatalogEdition, Course, CourseAlias, Program, ReviewItem, School
 from degreebuddy.db.session import make_engine, make_session_factory
 from degreebuddy.engine.config import EngineConfig
@@ -44,6 +46,26 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
 
     cache = CatalogCache()
     app.include_router(build_router(db, cache))
+
+    def warm_catalogs():
+        """Build the newest catalog of every school in the background, so the first student after a restart does not wait for it
+        (it used to be the first request's problem: about 15 s on a hosted database). Off unless DEGREEBUDDY_WARM_CACHE=1."""
+        if env("DEGREEBUDDY_WARM_CACHE") != "1":
+            return
+        def work():
+            try:
+                with factory() as s:
+                    for sc in s.query(School).all():
+                        q = s.query(CatalogEdition).filter_by(school_id=sc.id).order_by(CatalogEdition.label.desc())
+                        ed = next((e for e in q if servable(e)), None)
+                        if ed is not None:
+                            cache.get(s, ed.id)
+                            program_list(ed.id, s)
+            except Exception:  # noqa: BLE001  warming is an optimisation; a failure must never stop the API
+                pass
+        threading.Thread(target=work, daemon=True, name="warm-catalogs").start()
+
+    app.router.on_startup.append(warm_catalogs)
     app.include_router(build_account_router(db, mailer))
     app.include_router(build_share_router(db))
     app.include_router(build_import_router(db))
@@ -78,7 +100,10 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
             query = query.filter(cast(Course.attributes, String).like(f'%"{attr.replace(chr(34), "")}"%'))
         if q:
             like = f"%{q.strip()}%"
-            query = query.filter(or_(Course.code.ilike(like), Course.title.ilike(like), Course.description.ilike(like)))
+            # a course code matches with or without the space, hyphen or case: "comp550", "COMP-550" and "comp 550" all find COMP 550
+            squashed = "".join(ch for ch in q.upper() if ch.isalnum() or ch == "&")
+            by_code = func.replace(func.replace(func.upper(Course.code), " ", ""), "-", "").like(f"{squashed}%") if len(squashed) >= 3 else Course.code.ilike(like)
+            query = query.filter(or_(Course.code.ilike(like), by_code, Course.title.ilike(like), Course.description.ilike(like)))
         total = query.count()
         rows = query.order_by(Course.code).offset(offset).limit(limit).all()
         return {"total": total, "items": [{"code": c.code, "title": c.title, "credits": [c.credits_min, c.credits_max], "attributes": c.attributes} for c in rows]}
@@ -119,13 +144,24 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
                 "requisites": r and {"rules": r.rules, "confidence": r.confidence, "status": r.status},
                 "aliases": [{"code": a.code, "kind": a.kind} for a in c.aliases], "source_url": c.source_url}
 
+    program_cache: dict[int, tuple[float, list[dict]]] = {}
+
+    def program_list(edition_id: int, s: Session) -> list[dict]:
+        """Every program of an edition, built with ONE joined query and kept for a few minutes: it used to lazy-load each program's rules
+        one by one (hundreds of round trips to a hosted database, about 15 s)."""
+        hit = program_cache.get(edition_id)
+        if hit and time.monotonic() - hit[0] < 300:
+            return hit[1]
+        rows = [{"slug": p.slug, "name": p.name, "kind": p.kind, "has_rules": bool(p.rule and p.rule.status != "rejected" and p.rule.rules.get("sections"))}
+                for p in s.query(Program).filter_by(edition_id=edition_id).options(joinedload(Program.rule)).order_by(Program.name)]
+        program_cache[edition_id] = (time.monotonic(), rows)
+        return rows
+
     @app.get("/editions/{edition_id}/programs")
     def programs(edition_id: int, kind: str | None = None, s: Session = Depends(db)):
         published_edition(edition_id, s)
-        query = s.query(Program).filter_by(edition_id=edition_id)
-        if kind:
-            query = query.filter_by(kind=kind)
-        return [{"slug": p.slug, "name": p.name, "kind": p.kind, "has_rules": bool(p.rule and p.rule.status != "rejected" and p.rule.rules.get("sections"))} for p in query.order_by(Program.name)]
+        rows = program_list(edition_id, s)
+        return [r for r in rows if not kind or r["kind"] == kind]
 
     @app.get("/editions/{edition_id}/programs/{slug}")
     def program(edition_id: int, slug: str, s: Session = Depends(db)):

@@ -23,7 +23,7 @@ def filter_is_unmatchable(f: Filter, cat: CatalogView | None = None) -> bool:
 def match_filter(f: Filter, info: CourseInfo, cat: CatalogView, surplus: dict[str, set[str]] | None = None) -> bool:
     if filter_is_unmatchable(f, cat):
         return False
-    if f.codes and not any(cat.eq(c) & {info.code} or info.code in cat.eq(c) for c in f.codes):
+    if f.codes and info.code not in cat.code_union(tuple(f.codes)):
         return False
     if f.subjects and not (set(f.subjects) & info.subjects):
         return False

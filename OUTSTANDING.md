@@ -9,22 +9,35 @@ Grouped by the phases in `ROADMAP.md` (section 9). Add items as we find them; de
 - [ ] The frontend has no test runner, so minor tracking on the board and duplicate blocking in the UI are unprotected. Backend equivalents are covered (`test_engine.py`, `test_accounts.py`)
 - [ ] Record the registrar permission already received (which schools and offices, what is allowed, rate limits, date) in `ROADMAP.md` section 12; this also covers the UNC archive crawl noted under "Catalog years" below
 
-## Phase 1: make plans trustworthy
-- [ ] **P0** Courses beyond a cap earn no credit, and Auto-plan never schedules them. **Root causes found in Phase 0** (all pinned in `test_p0_caps.py`):
-  1. The planner does not model a requirement's own `max_courses` / `max_credits` (only `sub` caps), so it adds extra capped courses as filler in about 1 run in 5 (`planner/generate.py` around `_count` and the `caps` list)
-  2. Program-wide caps are parsed as constraints (`program_sub_limit`, `max_credits_in_scope`: 4 + 29 in UNC alone; `no_double_count` 17, `min_total_credits` 21) and neither the audit (`engine/audit.py` `_constraint`: "not checked automatically", status unknown) nor the planner uses them
-  3. `min_total_credits` adds up every enrollment, including courses over a cap, and the stated degree total is only a note in `_assemble`
-  Fix order: audit evaluates these constraints and excludes capped courses from totals, then the planner models them, then re-run `plan_sweep` for all three schools. Whether the live UNC rules put the seminar and LFIT caps in selects or in constraints still needs a look at the database
+## Phase 1: make plans trustworthy (built and verified on the backend; see "Phase 1 results")
+Done (code, tests in `test_p0_caps.py`, `test_planner.py`, `test_api.py`):
+- [x] **P0 caps.** The audit evaluates program-wide limits and reports courses over a cap that nothing else uses as `no_credit` (API: top-level `no_credit` on `/audit` and on generated plans; the plan page leaves them out of the degree total and says so). `audit_programs` decides across ALL tracked programs, because a course over a limit in one program but used by another still earns credit. The planner caps capped requirements, models program-wide limits, and `generate_plan` re-solves when the audit still finds a course that earns no credit. A course is only flagged if it has no other role: not named by a tracked requirement, not in another pool, not a prerequisite of a course in the plan
+- [x] Validity invariant in `tools/plan_sweep.py`: each program is planned together with the school's gen-ed framework and fails the sweep if a plan contains a course that earns no credit or exceeds a limit. (The old sweep skipped the gen-ed framework, which is where UNC's seminar and LFIT caps live, so it never saw this bug.) The sweep also now picks the newest catalog year instead of the highest edition id
+- [x] P1 Reload: the plan page waits for the program list, so the plan, names and gen-ed tab appear together and raw slugs never render
+- [x] P1 Programs list: one joined query plus a 5-minute cache (it lazy-loaded every program's rules one by one); optional startup cache warming (`DEGREEBUDDY_WARM_CACHE=1`, see DEPLOY.md)
+- [x] P1 Courses with many dependents are placed early (objective term in `planner/generate.py`, `_dependents`): COMP 110 was in the fourth semester on a real CS plan, now the second; fast mode now finishes the same plan in one term fewer
+- [x] Pool matching was O(courses x codes) per requirement (26 million calls on one program); cached with `CatalogView.code_union`. asian-studies-major-ba-general-concentration went from 13 s to 2.4 s (a known slow program in the old notes)
+- [x] P2 Course search ignores spaces, hyphens and case (`comp550`, `COMP-550`)
+- [x] P2 A requirement met only by planned courses reads "Planned", never "Done" (`StatusChip`); header summary lists heavy-load terms; "Not scheduled" items say why and what to do (`SkippedList`)
+- [x] P3 Escape closes the Import dialog from anywhere and focus returns to the menu button (`lib/useDialog.ts`, reusable for the other dialogs)
+
+Phase 1 results (22 Dec 2026, restored copy of the real catalogs, `plan_sweep` with each program planned together with its school's gen-ed framework):
+- **Exit criterion met:** 769 programs (UNC 200, NC State 412, Duke 157): **0 plans** contain a course that earns no credit or exceeds a limit. Before the fix, 10 of 30 real runs of "computer science + gen-ed" scheduled more than one first-year seminar, and a manual run showed three LFIT courses; now every run has exactly one LFIT and no wasted credit.
+- Statuses: UNC 199 planned + 1 infeasible; NC State 406 planned + 6 `failed_verification`; Duke 157 of 157 (11 "ok", 146 "with gaps"). Median time per program: UNC 1.9 s, NC State 1.1 s, Duke 0.1 s.
+- The remaining flags are **not caused by this work** (checked against the unmodified code):
+  - `romance-languages-major-ba-hispanic-literatures-cultures`: infeasible within 8 terms when planned with gen-ed (language sequence plus Global Language). Allow more terms or look at the rule data
+  - 6 NC State programs sometimes fail with prerequisite errors on upper-level courses (design-studies-ba and its business concentration, english-ba-film-concentration, agricultural-education-bs-agricultural-business-concentration, two mathematics-education programs). Over 6 runs each: old code failed 16 of 36, new code 9 of 36. The old sweep never combined programs with gen-ed, so it did not see these
+  - `real-estate-minor` takes about 16 s in the solver on both old and new code
+- Not verified: the UI changes were type-checked, linted and built (`npm run build` passes) but not clicked through in a browser, and the signed-in and phone layouts are unchecked.
+
+Still open in Phase 1:
+- [ ] **Decision needed (yours):** today a course that only fills a capped requirement (a second first-year seminar, a second LFIT course) is reported as "earns no credit" and left out of the degree total. For LFIT and seminars that matches what you saw in UNC's own audit. But the data cannot tell those apart from an ordinary course that happens to carry the same tag (UNC's "First-Year Launch" courses are normal intro courses), so a manual plan could be told a real course earns nothing. Alternative: say only "does not count toward this requirement" and keep the credits in the total
+- [ ] 29 UNC `max_credits_in_scope` constraints (and similar) are text only, with no machine-readable `limits`, so neither the audit nor the planner can enforce them (e.g. "no more than one first-year seminar among the eight major courses" for the Asian studies concentrations). The rule parser prompt and the re-parse of those programs are needed; until then they stay "not checked automatically"
+- [ ] A minimum that spans alternative tracks (english-comparative-major-ba) is not fully planned: the plan is returned as "verified with gaps" with the limit listed, not failed
 - [ ] **P0** Auto-plan must not use courses with no offering record (needs Phase 3; until then flag them)
-- [ ] Add a validity invariant to `tools/plan_sweep.py`: no generated plan contains credits the audit rejects
-- [ ] P1 Reload takes about 15 s, shows raw program slugs and no gen ed tab: saved plan and labels must appear together
-- [ ] P1 Programs list takes about 15 s: cache it and show a loading state (`CatalogCache` is also never invalidated, see "Data / product")
-- [ ] P1 Courses with many dependents (COMP 110) are placed too late: favour early placement in the planner objective
-- [ ] P2 Course search ignores spaces, hyphens and case (`comp550`)
-- [ ] P2 Planned, in progress and done must be distinct labels everywhere
-- [ ] P2 Page header summary includes overload terms (21 credits)
-- [ ] P2 "Not scheduled" list: each item says why and what to do
-- [ ] P3 Escape closes the Import dialog and focus returns to its button
+- [ ] The programs-list cache and `CatalogCache` are never invalidated: restart the API after loading rules (cache entry lives 5 minutes)
+- [ ] Click through the Phase 1 UI changes in a browser (no-credit note and total, "Planned" vs "Done", heavy-load summary, Not scheduled list, Escape on Import, plan page waiting for the program list), at 390 and 1440 px, light and dark; the frontend has no test runner
+- [ ] `romance-languages-major-ba-hispanic-literatures-cultures` infeasible with gen-ed, 6 NC State programs with flaky prerequisite errors, `real-estate-minor` solver time (see results above)
 - [ ] Planner intermittent `failed_verification` (nutrition-sciences applied-nutrition, about 40%): fix the engine allocator (maximum matching); see "Second school" below
 - [ ] Run the planner tests with a Python that has `ortools` (the anaconda python skips them silently; use `backend/.venv`)
 
