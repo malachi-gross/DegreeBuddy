@@ -57,8 +57,7 @@ export default function Catalog() {
       <label className="sticky top-2 z-10 mb-4 flex items-center gap-3 rounded-md bg-surface px-5 py-3.5 shadow-pop">
         <Search size={18} aria-hidden /><span className="sr-only">Search courses</span>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Try “COMP 210”, “statistics” or “Africa”" className="min-w-0 flex-1 bg-transparent text-base outline-none" />
-        <SearchSelect label="Department" placeholder="Search departments (COMP, Biology…)" className="max-w-40" value={subject} onChange={(v) => { setSubject(v); setPage(0); }}
-          options={[{ value: "", label: "All subjects" }, ...(subjects.data ?? []).map((s) => ({ value: s.subject, label: `${s.subject} (${s.count})` }))]} />
+
         <span className="hidden text-sm text-ink-2 sm:inline" aria-live="polite">{res.data ? `${total.toLocaleString()} course${total === 1 ? "" : "s"}` : ""}</span>
       </label>
       <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
@@ -67,12 +66,14 @@ export default function Catalog() {
           <button key={n} type="button" aria-pressed={level === n} onClick={() => { setLevel(level === n ? 0 : n); setPage(0); }}
             className={`rounded-md border-2 border-ink px-3 py-1 text-sm font-semibold ${level === n ? "bg-deep text-white" : "bg-surface hover:bg-tint"}`}>{label}</button>
         ))}
+        <SearchSelect label="Department" placeholder="Search departments (COMP, Biology…)" prefix="Department" className="max-w-full" value={subject} onChange={(v) => { setSubject(v); setPage(0); }}
+          options={[{ value: "", label: "All subjects" }, ...(subjects.data ?? []).map((s) => ({ value: s.subject, label: `${s.subject} (${s.count})` }))]} />
         {(attrs.data?.length ?? 0) > 0 && (
           <SearchSelect label="Requirement it satisfies" placeholder="Search requirements" prefix="Counts toward" className="max-w-full sm:ml-2" value={attr} onChange={(v) => { setAttr(v); setPage(0); }}
             options={[{ value: "", label: "Anything" }, ...(attrs.data ?? []).map((a) => {
-              // students know the abbreviation (FC-AESTH) better than the long name, so it leads; schools whose tags are already plain names show just the name
+              // students know the abbreviation (FC-AESTH) better than the long name, so it is the main line and the full name sits under it as a subtitle; schools whose tags are already plain names show just the name
               const name = labelOf(a.value);
-              return { value: a.value, label: name === a.value ? `${a.value} (${a.count})` : `${a.value} · ${name} (${a.count})`, short: a.value };
+              return { value: a.value, label: `${a.value} (${a.count})`, hint: name === a.value ? undefined : name, short: a.value };
             })]} />
         )}
         {filtered && <button type="button" onClick={() => { setSubject(""); setLevel(0); setAttr(""); setPage(0); }} className="ml-auto inline-flex items-center gap-1 text-sm font-semibold underline"><X size={14} aria-hidden />Clear filters</button>}
