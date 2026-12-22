@@ -47,7 +47,7 @@ The site is live (degreebuddy.com on Vercel, api.degreebuddy.com on Railway, Sup
 
 - API (from `backend/`), uses the hosted Supabase database:
   `DATABASE_URL=<supabase url> DEGREEBUDDY_ALLOW_DRAFT=1 DEGREEBUDDY_DEV_ALLOW_ANY_EMAIL=1 DEGREEBUDDY_COOKIE_SECURE=0 DEGREEBUDDY_APP_ORIGIN=http://localhost:3000 PYTHONPATH=. python3 -m uvicorn --factory degreebuddy.api.app:create_app --port 8000`
-- The API's `CatalogCache` entries expire after 10 minutes, so newly loaded offering history appears on its own; restart the API after changing rules, the planner or the engine. School config (theme, labels) is read from the DB each request, so refreshing it needs no restart.
+- The API's `CatalogCache` rebuilds a view older than 10 minutes in the background while the old one keeps being served, so newly loaded offering history appears on its own and nobody waits; concurrent first requests share one build (about 1 s locally, more on a small server). Restart the API after changing rules, the planner or the engine. School config (theme, labels) is read from the DB each request, so refreshing it needs no restart.
 - Refresh school configs in the DB after editing `schools/*/config.py`: call `get_or_create_school(session, cfg)` for each `all_schools()` (from `degreebuddy.ingest.crawl`, `degreebuddy.schools`) and commit.
 - `./dev.sh` starts the API and the site together; it needs `DATABASE_URL` in the root `.env` (see `DEPLOY.md`). Frontend alone: `cd frontend && npm run dev` (port 3000). To test a production build without disturbing the dev server's `.next`, build a copy of the folder with a symlinked `node_modules`.
 - Tests: `python -m pytest -q` from `backend/` (SQLite). Set `TEST_DATABASE_URL` for Postgres.

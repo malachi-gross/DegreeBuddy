@@ -176,24 +176,52 @@ class PoolIn(BaseModel):
 
 
 class CatalogCache:
-    """Published editions never change, so a built CatalogView is reusable. Small LRU keeps memory bounded."""
+    """A built CatalogView is expensive (about a second of database reading), so views are reused. Small LRU keeps memory bounded.
+    The catalog never changes once published, but offering history is loaded while the server runs, so a view older than `ttl`
+    seconds is rebuilt: the student who asks meanwhile gets the old view at once and the rebuild happens in the background.
+    Only the very first build for an edition makes anyone wait, and concurrent first requests share one build instead of each doing their own."""
     def __init__(self, size: int = 4, ttl: float = 600.0):
-        # the catalog itself never changes, but offering history is loaded while the server runs: rebuild a view after `ttl` seconds
         self.size, self.ttl, self._d = size, ttl, OrderedDict()
+        self._guard = threading.Lock()
+        self._building: dict[int, threading.Lock] = {}      # one lock per edition: the first build runs once
+        self._refreshing: set[int] = set()
 
-    def get(self, s: Session, edition_id: int) -> CatalogView:
-        hit = self._d.get(edition_id)
-        if hit is not None and time.monotonic() - hit[0] < self.ttl:
-            self._d.move_to_end(edition_id)
-            return hit[1]
+    def _build(self, s: Session, edition_id: int) -> CatalogView:
         ed = s.get(CatalogEdition, edition_id)
         if ed is None or not servable(ed):
             raise HTTPException(404, "edition not found")
         view = CatalogView.from_db(s, edition_id, EngineConfig.from_dict(ed.school.config.get("engine")))
-        self._d[edition_id] = (time.monotonic(), view)
-        while len(self._d) > self.size:
-            self._d.popitem(last=False)
+        with self._guard:
+            self._d[edition_id] = (time.monotonic(), view)
+            self._d.move_to_end(edition_id)
+            while len(self._d) > self.size:
+                self._d.popitem(last=False)
         return view
+
+    def _refresh(self, bind, edition_id: int) -> None:
+        try:
+            with Session(bind) as s2:
+                self._build(s2, edition_id)
+        except Exception:  # noqa: BLE001  a failed refresh keeps serving the old view and tries again on the next request
+            pass
+        finally:
+            with self._guard:
+                self._refreshing.discard(edition_id)
+
+    def get(self, s: Session, edition_id: int) -> CatalogView:
+        with self._guard:
+            hit = self._d.get(edition_id)
+            if hit is not None:
+                self._d.move_to_end(edition_id)
+                if time.monotonic() - hit[0] >= self.ttl and edition_id not in self._refreshing:
+                    self._refreshing.add(edition_id)
+                    threading.Thread(target=self._refresh, args=(s.get_bind(), edition_id), daemon=True, name=f"refresh-catalog-{edition_id}").start()
+                return hit[1]
+            lock = self._building.setdefault(edition_id, threading.Lock())
+        with lock:
+            with self._guard:
+                hit = self._d.get(edition_id)
+            return hit[1] if hit is not None else self._build(s, edition_id)
 
 
 _SWAP_SLOTS = threading.BoundedSemaphore(int(env("DEGREEBUDDY_MAX_SWAPS", "4")))   # swaps re-audit dozens of candidates: bounded too
