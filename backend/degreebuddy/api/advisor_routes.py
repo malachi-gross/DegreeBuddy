@@ -7,6 +7,7 @@ import os
 import threading
 import time
 import json
+import logging
 from collections import defaultdict, deque
 from typing import Callable, Literal
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException
@@ -20,6 +21,7 @@ from degreebuddy.advisor.context import PlanState
 from degreebuddy.advisor.tools import ToolBox
 from degreebuddy.db.models import CatalogEdition, Course, User
 
+log = logging.getLogger("degreebuddy.advisor")
 MODEL = env("DEGREEBUDDY_ADVISOR_MODEL", "claude-sonnet-5-5")
 PER_HOUR = int(env("DEGREEBUDDY_ADVISOR_PER_HOUR", "30") or 30)
 
@@ -145,6 +147,8 @@ def build_router(db, client_factory: Callable[[], object | None] = default_clien
         def gen():
             try:
                 for ev in run_turn(client, tb, msgs, model=MODEL, school=school):
+                    if ev["type"] == "done":            # token counts only: never the conversation, the plan or who asked
+                        log.info("buddy turn done: %s", ev.get("usage"))
                     yield sse(ev)
             finally:
                 turns.drop(body.turn_id)

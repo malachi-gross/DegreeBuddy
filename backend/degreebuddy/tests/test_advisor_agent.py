@@ -253,3 +253,15 @@ def test_disabled_without_key_and_status(tmp_path, monkeypatch):
     assert client(app).get("/advisor/status").json() == {"enabled": False}
     c, _ = sign_in(app, mail)
     assert c.post("/advisor/stream", json=body(1, []), headers=H).status_code == 503
+
+
+def test_eval_checks_catch_invented_courses_and_bad_proposals():
+    from degreebuddy.advisor.evals.checks import check_turn, codes_in
+    known = lambda c: c in {"COMP 110", "COMP 210"}              # noqa: E731
+    assert codes_in("Take COMP 210 then MATH 231.") == {"COMP 210", "MATH 231"}
+    done = {"type": "done"}
+    clean = [{"type": "text", "text": "Take COMP 210."}, {"type": "card", "card": {"type": "plan_change", "ops": [{"op": "add", "code": "COMP 210", "term": 1}]}}, done]
+    assert check_turn(clean, known_code=known, plan_codes={"COMP 110"}) == []
+    bad = [{"type": "text", "text": "Take COMP 999."}, {"type": "card", "card": {"type": "plan_change", "ops": [{"op": "add", "code": "COMP 110", "term": 1}]}}]
+    out = check_turn(bad, known_code=known, plan_codes={"COMP 110"})
+    assert any("COMP 999" in p for p in out) and any("already in the plan" in p for p in out) and any("did not finish" in p for p in out)
