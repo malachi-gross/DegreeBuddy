@@ -1,6 +1,6 @@
 # DegreeBuddy: status
 
-Last updated 22 Dec 2026 (`main` at `4d40c03`: Phases 0 to 3 are merged and live). Strategy and phases: `ROADMAP.md`. Running to-do list: `OUTSTANDING.md` (grouped by roadmap phase). Hosting: `DEPLOY.md`.
+Last updated 22 Dec 2026 (`main` includes Phases 0 to 3, registration sessions, the quality-of-life pass, plan-page speed and the multi-select catalog filters; all live). Strategy and phases: `ROADMAP.md`. Running to-do list: `OUTSTANDING.md` (grouped by roadmap phase). Hosting: `DEPLOY.md`.
 The site is live (degreebuddy.com on Vercel, api.degreebuddy.com on Railway, Supabase Postgres). UNC and NC State offering history is loaded in production; Duke has none yet.
 
 ## 1. What exists
@@ -18,12 +18,12 @@ The site is live (degreebuddy.com on Vercel, api.degreebuddy.com on Railway, Sup
 - **Accounts and sharing:** email-link sign-in, cookie + CSRF, saved plans with optimistic concurrency and history, read-only share links, print/PDF.
 - **Frontend (`frontend/`, Next 15, React 19, Tailwind 4, TanStack Query, dnd-kit, Radix Select):**
   - School-first identity: the page takes the school's colors, logo and short name from its theme; "by DegreeBuddy" is a small credit; footer says the tool is independent. Fonts: Zilla Slab (headings) and Public Sans.
-  - Pages: home with school choice (`/`), plan board (`/plan`), catalog with level and requirement filters, programs grouped by degree with concentrations, program detail with requirement overview and sample plan, course page with add-to-plan, sign-in, account, share view.
+  - Pages: home with school choice (`/`), plan board (`/plan`), catalog with search, level (per-school graduate cutoff), and multi-select Department and Counts toward filters kept in the address, programs grouped by degree with concentrations, program detail with requirement overview and sample plan, course page with add-to-plan, sign-in, account, share view.
   - Custom controls in `components/controls.tsx` (no native selects or checkboxes).
 
 ## 2. Verified state at the last commit
 
-- 281 backend tests pass (`cd backend && python -m pytest -q`).
+- 292 backend tests pass (`cd backend && python -m pytest -q`).
 - `tsc --noEmit`, `eslint app components lib` and the production `npm run build` pass.
 - Screenshots at 1440 and 390 px (real phone emulation) showed no horizontal overflow for the pages touched.
 - Known flake: nutrition-sciences applied-nutrition concentration fails planner verification about 40% of the time (the engine's greedy overlap allocation). German education concentration skips 30 requirements and takes about 10 s.
@@ -40,7 +40,7 @@ The site is live (degreebuddy.com on Vercel, api.degreebuddy.com on Railway, Sup
 - **Trust (Phase 1, done on the backend):** capped courses beyond the limit are reported as earning no credit (`no_credit`, decided across all tracked programs) and left out of the degree total; Auto-plan models caps and re-solves if the audit still finds one. Verified on 769 real programs with `plan_sweep`. Still open: caps that exist only as text in the parsed rules (29 in UNC) and the decision on what "earns no credit" should mean for ordinary courses that share a tag (see `OUTSTANDING.md`, Phase 1).
 - **School packs:** `SchoolConfig` already holds theme, vocabulary, calendar and credit settings. Missing: portal and cart names, registration windows, published equivalents (with source and certainty), test-credit and sharing rules, `supports` flags, a `CourseSource` for sections and seats. The frontend still names schools in `app/page.tsx` and `lib/plan.ts`.
 - **Offering history:** built for UNC and NC State; seats are parsed but not stored (permission for seat counts is unconfirmed). Duke needs a reader.
-- **Registration Day:** swaps and "what if I don't get in" exist (backend and plan-page UI). Missing: `registration_session`, the four phone screens, seat readings and alerts.
+- **Registration Day:** swaps, "what if I don't get in" and registration sessions with the `/register` page exist (live). Missing: seat readings and alerts, precomputed swaps, a real run with students.
 - **First minute:** import is built (UNC audit PDF tuned); AP search is a course lookup, not exam and score fields.
 
 ## 4. Running locally
