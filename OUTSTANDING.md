@@ -246,3 +246,5 @@ Decisions: edits are proposal cards the student applies (with Undo); sign-in sta
 - Unverified: Next `/api` rewrite with Buddy's streaming and long turns (option B); prefer a custom domain (option A).
 - Publishing: only editions 1, 3, 4 should be published; older UNC years stay drafts until spot-checked.
 - Single replica only (in-memory plan state, rate limits, catalog cache). Moving to more replicas needs shared state.
+
+- **Graduate cutoff and graduate catalogs.** `graduate_from` (UNC 700, Duke 700, NC State 600) drives the catalog's Level buttons; it reaches production with `python -m degreebuddy.tools.sync_schools`. The NC State and Duke catalogs we ingest are undergraduate-focused (NC State has 1 course numbered 600+, Duke 99 numbered 700+ against UNC's 3,774), so their Graduate button looks nearly empty until graduate catalogs are added.

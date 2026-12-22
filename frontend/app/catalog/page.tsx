@@ -13,7 +13,6 @@ import { useTitle } from "@/lib/useTitle";
 import { QuickAdd, useQuickAdd } from "@/components/AddToPlan";
 
 const PAGE = 24;
-const LEVELS: [number, string][] = [[1, "100s"], [2, "200s"], [3, "300s"], [4, "400s"], [5, "Graduate (500+)"]];
 const cr = (c: [number, number]) => (c[0] === c[1] ? `${c[0]}` : `${c[0]}–${c[1]}`);
 
 export default function Catalog() {
@@ -46,7 +45,10 @@ export default function Catalog() {
   const labelOf = (v: string) => school?.attribute_labels?.[v] ?? v;
   const tagKeys = school?.filter_attributes ?? [];
   useEffect(() => { if (!ready) return; const t = setTimeout(() => { if (text.trim() !== q) { setQ(text.trim()); setPage(0); } }, 250); return () => clearTimeout(t); }, [text, ready]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const res = useQuery({ queryKey: ["catalog", edition, q, page, subject, level, attr], queryFn: () => api.courses(edition!, q, PAGE, page * PAGE, subject, level, attr), enabled: edition != null && ready, placeholderData: (p) => p });
+  // Where graduate-only courses start differs by school (UNC and Duke 700, NC State 600): one button per hundred below it, then a "Graduate" button for it and everything above
+  const gradDigit = Math.max(2, Math.min(9, Math.floor((school?.graduate_from ?? 700) / 100)));
+  const LEVELS: [number, string][] = [...Array.from({ length: gradDigit - 1 }, (_, i): [number, string] => [i + 1, `${(i + 1) * 100}s`]), [gradDigit, `Graduate (${gradDigit * 100}+)`]];
+  const res = useQuery({ queryKey: ["catalog", edition, q, page, subject, level, attr], queryFn: () => api.courses(edition!, q, PAGE, page * PAGE, subject, level && level < gradDigit ? level : 0, attr, level >= gradDigit ? level : 0), enabled: edition != null && ready, placeholderData: (p) => p });
   const subjects = useQuery({ queryKey: ["subjects", edition], queryFn: () => api.subjects(edition!), enabled: edition != null, staleTime: Infinity });
   const attrs = useQuery({ queryKey: ["attributes", edition], queryFn: () => api.attributes(edition!), enabled: edition != null, staleTime: Infinity });
   const filtered = !!(subject.length || level || attr.length);

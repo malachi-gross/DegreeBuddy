@@ -49,7 +49,10 @@ def test_catalog_level_and_attribute_filters(client_and_ids):
     lv = lambda n: c.get(f"/editions/{eid}/courses", params={"level": n, "limit": 100}).json()
     assert {x["code"].split()[1][0] for x in lv(2)["items"]} <= {"2"}
     assert lv(1)["total"] + lv(2)["total"] + lv(3)["total"] + lv(4)["total"] + lv(5)["total"] <= base["total"]
-    assert all(x["code"].split()[1][0] >= "5" for x in lv(5)["items"])
+    assert all(x["code"].split()[1][0] == "5" for x in lv(5)["items"])        # one hundreds digit, not "500 and above"
+    up = lambda n: c.get(f"/editions/{eid}/courses", params={"level_min": n, "limit": 100}).json()
+    assert up(1)["total"] == base["total"] and up(3)["total"] == lv(3)["total"] + lv(4)["total"] + up(5)["total"]   # level_min: that hundred and everything above
+    assert all(x["code"].split()[1][0] >= "3" for x in up(3)["items"])
     assert c.get(f"/editions/{eid}/courses", params={"attr": "NO-SUCH-TAG"}).json()["total"] == 0
     assert isinstance(c.get(f"/editions/{eid}/attributes").json(), list)
 

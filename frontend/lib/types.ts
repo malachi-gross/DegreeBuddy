@@ -71,6 +71,7 @@ export interface School {
   name: string;
   attribute_labels?: Record<string, string>;
   filter_attributes?: string[];
+  graduate_from?: number;
   theme: { accent?: string; deep?: string; on_accent?: string; tint?: string; short_name?: string; nickname?: string; monogram?: string; logo?: string; logo_kind?: "mark" | "wordmark" };
   email_domains?: string[];
   calendar?: { terms: { name: string; optional: boolean }[]; degree_credits: number | null; light_cap?: number; max_credit_choices?: number[]; unit_label?: string; default_course_credits?: number };
