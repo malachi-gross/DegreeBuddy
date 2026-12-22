@@ -109,3 +109,20 @@ def test_flexibility_labels_follow_what_replacements_exist():
     assert got["BBB 100"]["label"] == "flexible" and got["BBB 100"]["sure"] == 2          # CCC 100 and DDD 100
     assert got["CCC 200"]["label"] == "watch" and got["CCC 200"]["options"] == 1          # only BBB 200
     assert flexibility(cat, st, ["p"], 3) == []
+
+
+def test_a_course_nothing_needs_gets_no_look_alike_replacements():
+    # a pool that matches the dropped course exists, but the plan does not rely on it: say so and offer nothing to replace it with
+    prog = {"p": {"sections": [sec("Core", C("AAA 100")), sec("Pick", sel([{"codes": ["BBB 100", "CCC 100", "CCC 200"]}], min_courses=1))]}}
+    cat = cat_of(CODES, REQS, prog)
+    res = find_swaps(cat, plan(("AAA 100", 0), ("BBB 100", 0), ("CCC 100", 0)), ["p"], "CCC 100")        # BBB 100 already fills the pick
+    assert res.needed is False and res.swaps == [] and "without a replacement" in res.message
+
+
+def test_a_replacement_must_count_where_the_dropped_course_counts():
+    # both sections are in the same program section; only a course that fills the *same* requirement may replace it
+    prog = {"p": {"sections": [sec("Foundations", {"type": "all_of", "children": [C("AAA 100"), sel([{"codes": ["BBB 100", "CCC 100"]}], min_courses=1)]})]}}
+    cat = cat_of(CODES, REQS, prog)
+    res = find_swaps(cat, plan(("AAA 100", 0), ("BBB 100", 0)), ["p"], "AAA 100")
+    assert res.swaps == []                                                       # CCC 100 counts for the pick, never for AAA 100
+    assert res.needed and "advisor" in res.message

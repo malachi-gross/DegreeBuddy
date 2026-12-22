@@ -56,6 +56,27 @@ def _section_status(audit) -> dict[str, Status]:
     return {f"{audit.slug}: {s.name}": s.result.status for s in [*audit.sections, *audit.optional_sections]}
 
 
+def _homes(audits: list, rep: str, cat: CatalogView) -> set[tuple]:
+    """Where a course counts, down to the single requirement: (program, section, path to the leaf). A replacement has to count in the same
+    places, so a first-year seminar can never stand in for the English composition course just because both sit in "First-Year Foundations"."""
+    out: set[tuple] = set()
+
+    def leaves(node, slug, name, path, parent=None):
+        kids = node.children
+        if kids:
+            for i, k in enumerate(kids):
+                leaves(k, slug, name, path + (i,), node)
+        elif any(cat.rep(c) == rep for c in node.codes):
+            if parent is not None and parent.type in ("any_of", "n_of") and path:        # "one of these courses": the group is the requirement
+                out.add((slug, name, path[:-1], parent.label or parent.text[:60]))
+            else:
+                out.add((slug, name, path, node.label or node.text[:60]))
+    for a in audits:
+        for sec in [*a.sections, *a.optional_sections]:
+            leaves(sec.result, a.slug, sec.name, ())
+    return out
+
+
 def _worse(base: list, new: list) -> list[str]:
     """What the new audit lost compared with the old one (empty list = no worse)."""
     lost = []
@@ -132,6 +153,8 @@ def find_swaps(cat: CatalogView, student: StudentRecord, programs: list[str], co
     if not _worse(base_audits, without_audits):
         res.needed = False
         res.message = f"{code} is not needed for any requirement you track: you can drop it without a replacement."
+        return res                      # nothing to replace: offering look-alikes here would only mislead
+    homes = _homes(base_audits, cat.rep(code), cat)        # where the dropped course counts: a replacement must count there too
     base_issues = {(i.kind, i.code, i.message) for i in validate_plan(cat, _copy(student, list(student.enrollments)))}
     dropped_info, dropped_cr = cat.info(code), (cat.info(code).credits_min if cat.info(code) else 0.0)
 
@@ -161,6 +184,8 @@ def find_swaps(cat: CatalogView, student: StudentRecord, programs: list[str], co
         trial = rest + [Enrollment(ci.code, enr.term, "planned")]
         new_audits, _ = audit_programs(cat, _copy(student, trial), programs)
         lost = _worse(base_audits, new_audits)
+        gone = homes - _homes(new_audits, cat.rep(c), cat)
+        lost += [f"{slug}: it would not count toward {(label or name)!r}, where {code} counts" for slug, name, _, label in sorted(gone, key=str)]
         issues = validate_plan(cat, _copy(student, trial))
         fresh = [i for i in issues if (i.kind, i.code, i.message) not in base_issues]
         errors = [i for i in fresh if i.severity == "error"]

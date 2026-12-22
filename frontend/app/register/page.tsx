@@ -151,7 +151,7 @@ function Current({ item, busy, onTap, onSwap }: { item: RegItem; busy: boolean; 
     return (
       <Card>
         <h2 className="flex items-center gap-2 text-xl font-bold"><LifeBuoy size={20} aria-hidden />{item.code} is full</h2>
-        {item.swaps.length > 0 ? <p className="mt-1 text-sm text-ink-2">Each option below was checked against your degree audit and prerequisites.</p> : <p className="mt-1 text-sm">{item.swap_message || "No checked replacement was found."} Check with your advisor, or skip it for now.</p>}
+        {item.swaps.length > 0 ? <p className="mt-1 text-sm text-ink-2">Each option below was checked against your degree audit and prerequisites.</p> : <p className="mt-1 text-sm">{item.swap_message || "No checked replacement was found."}{item.needed === false ? "" : " Check with your advisor, or skip it for now."}</p>}
         <ul className="mt-3 space-y-2">
           {item.swaps.map((o) => (
             <li key={o.code} className="rounded-lg border-2 border-ink/20 bg-canvas px-3.5 py-2.5">
