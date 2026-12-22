@@ -4,12 +4,17 @@ Grouped by the phases in `ROADMAP.md` (section 9). Add items as we find them; de
 
 ## Phase 0: map the code and pin down what works
 - [x] Code map and gap analysis (`ROADMAP.md` section 0, `STATUS.md` section 3)
-- [ ] Save sample plans as fixtures under `backend/degreebuddy/tests/fixtures/`: the UNC computer science + neuroscience minor plan that exposed the P0 bug, one NC State, one Duke. Reuse the harness in `tests/test_engine_sample_plans.py`
-- [ ] Add failing (xfail) tests for the P0 cap bug and tests protecting what already works: prerequisite warnings, overload flag, duplicate blocking, minor tracking, saving after reload
+- [x] P0 reproduced offline and pinned by `backend/degreebuddy/tests/test_p0_caps.py` (5 strict xfail tests, plus audit behaviour that must survive). They flip to passing when Phase 1 lands; strict mode then forces the markers to be removed
+- [ ] Still wanted: real-plan fixtures. The plan that exposed P0 (UNC computer science + neuroscience minor) was seen on the live site and is not in the repo. Export it from the app (or save it from an account) into `backend/degreebuddy/tests/fixtures/`, plus one NC State and one Duke plan
+- [ ] The frontend has no test runner, so minor tracking on the board and duplicate blocking in the UI are unprotected. Backend equivalents are covered (`test_engine.py`, `test_accounts.py`)
 - [ ] Record the registrar permission already received (which schools and offices, what is allowed, rate limits, date) in `ROADMAP.md` section 12; this also covers the UNC archive crawl noted under "Catalog years" below
 
 ## Phase 1: make plans trustworthy
-- [ ] **P0** Courses beyond a cap earn no credit, and Auto-plan never schedules them (first-year seminars, LFIT: the audit text allows one of each). Reproduce first. Suspects: planner ignores select-level `max_courses` / `max_credits` (only `sub` caps are modelled, `planner/generate.py`); capped courses still fill the stated degree total (`engine/audit.py` only notes it); parsed rule lacks the cap
+- [ ] **P0** Courses beyond a cap earn no credit, and Auto-plan never schedules them. **Root causes found in Phase 0** (all pinned in `test_p0_caps.py`):
+  1. The planner does not model a requirement's own `max_courses` / `max_credits` (only `sub` caps), so it adds extra capped courses as filler in about 1 run in 5 (`planner/generate.py` around `_count` and the `caps` list)
+  2. Program-wide caps are parsed as constraints (`program_sub_limit`, `max_credits_in_scope`: 4 + 29 in UNC alone; `no_double_count` 17, `min_total_credits` 21) and neither the audit (`engine/audit.py` `_constraint`: "not checked automatically", status unknown) nor the planner uses them
+  3. `min_total_credits` adds up every enrollment, including courses over a cap, and the stated degree total is only a note in `_assemble`
+  Fix order: audit evaluates these constraints and excludes capped courses from totals, then the planner models them, then re-run `plan_sweep` for all three schools. Whether the live UNC rules put the seminar and LFIT caps in selects or in constraints still needs a look at the database
 - [ ] **P0** Auto-plan must not use courses with no offering record (needs Phase 3; until then flag them)
 - [ ] Add a validity invariant to `tools/plan_sweep.py`: no generated plan contains credits the audit rejects
 - [ ] P1 Reload takes about 15 s, shows raw program slugs and no gen ed tab: saved plan and labels must appear together
