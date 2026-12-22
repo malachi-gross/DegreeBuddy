@@ -1,7 +1,7 @@
 "use client";
 import * as RadixSelect from "@radix-ui/react-select";
-import { ArrowLeftRight, Check, ChevronDown } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeftRight, Check, ChevronDown, Search } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 export interface Option<T extends string | number> { value: T; label: string; hint?: string; icon?: ReactNode }
 
@@ -45,6 +45,70 @@ export function Select<T extends string | number>({ value, onChange, options, la
         </RadixSelect.Content>
       </RadixSelect.Portal>
     </RadixSelect.Root>
+  );
+}
+
+/** A dropdown with a search box, for long lists (157 subjects, 30 requirement tags). Type to narrow, arrow keys and Enter to choose, Escape to close.
+ *  Same look and props as `Select`; the list stays short on screen because only the matches are drawn. */
+export function SearchSelect<T extends string | number>({ value, onChange, options, label, prefix, className = "", placeholder = "Search…" }: {
+  value: T; onChange: (v: T) => void; options: Option<T>[]; label: string; prefix?: ReactNode; className?: string; placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [hi, setHi] = useState(0);
+  const [flip, setFlip] = useState(false);          // open toward the left when the button is near the right edge of the screen
+  const root = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const id = useId();
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return t ? options.filter((o) => o.label.toLowerCase().includes(t) || o.hint?.toLowerCase().includes(t)) : options;
+  }, [options, q]);
+  const current = options.find((o) => o.value === value);
+  const close = (refocus = true) => { setOpen(false); setQ(""); if (refocus) btn.current?.focus(); };
+  useEffect(() => { setHi(0); }, [q, open]);
+  useEffect(() => { if (open) field.current?.focus(); }, [open]);
+  useEffect(() => { list.current?.children[hi]?.scrollIntoView({ block: "nearest" }); }, [hi]);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) close(false); };
+    document.addEventListener("pointerdown", down);
+    return () => document.removeEventListener("pointerdown", down);
+  }, [open]);
+  const pick = (o: Option<T>) => { onChange(o.value); close(); };
+  return (
+    <div ref={root} className="relative min-w-0">
+      <button ref={btn} type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => { if (open) close(); else { const r = btn.current?.getBoundingClientRect(); setFlip(!!r && r.left + 330 > window.innerWidth); setOpen(true); } }}
+        className={`inline-flex min-w-0 max-w-full items-center gap-2 rounded-md border-2 border-ink bg-surface px-3 py-1.5 text-sm font-bold text-ink transition-colors hover:bg-tint ${className}`}>
+        {prefix && <span className="shrink-0 text-xs font-bold uppercase tracking-wide opacity-70">{prefix}</span>}
+        <span className="min-w-0 truncate">{current?.label ?? ""}</span><ChevronDown size={15} aria-hidden className="shrink-0" />
+      </button>
+      {open && (
+        <div className={`absolute ${flip ? "right-0" : "left-0"} top-full z-[100] mt-1.5 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-md border-2 border-ink bg-surface text-ink shadow-[5px_5px_0_var(--color-accent)]`}>
+          <div className="flex items-center gap-2 border-b-2 border-ink/15 px-3 py-2"><Search size={15} aria-hidden className="shrink-0 text-ink-2" />
+            <input ref={field} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={`Search ${label}`} role="combobox" aria-expanded aria-controls={id} aria-activedescendant={shown[hi] ? `${id}-${hi}` : undefined}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(h + 1, shown.length - 1)); }
+                else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+                else if (e.key === "Enter") { e.preventDefault(); if (shown[hi]) pick(shown[hi]); }
+                else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+              }}
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none focus-visible:!outline-none" /></div>
+          <ul ref={list} id={id} role="listbox" aria-label={label} className="max-h-72 overflow-y-auto p-1">
+            {shown.map((o, i) => (
+              <li key={String(o.value)} id={`${id}-${i}`} role="option" aria-selected={o.value === value} onPointerDown={(e) => e.preventDefault()} onClick={() => pick(o)} onMouseMove={() => setHi(i)}
+                className={`flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold ${i === hi ? "bg-tint shadow-[inset_0_0_0_2px_var(--color-ink)]" : ""} ${o.value === value ? "font-bold" : ""}`}>
+                <span className="min-w-0 flex-1">{o.label}{o.hint && <span className="block text-xs font-normal text-ink-2">{o.hint}</span>}</span>
+                {o.value === value && <Check size={15} aria-hidden className="shrink-0" />}
+              </li>
+            ))}
+            {shown.length === 0 && <li className="px-3 py-3 text-sm text-ink-2">No match for “{q}”.</li>}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 

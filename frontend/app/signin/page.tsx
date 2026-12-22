@@ -1,4 +1,5 @@
 "use client";
+import { useTitle } from "@/lib/useTitle";
 import Link from "next/link";
 import { useState } from "react";
 import { useSchool } from "@/app/providers";
@@ -7,6 +8,7 @@ import { Card, Button } from "@/components/ui";
 
 export default function SignIn() {
   const { school } = useSchool();
+  useTitle("Sign in", school?.theme?.short_name ?? school?.name);
   const [email, setEmail] = useState("");
   const [state, setState] = useState<{ kind: "idle" | "sending" | "sent" | "error"; msg?: string }>({ kind: "idle" });
   const domain = school?.email_domains?.[0];

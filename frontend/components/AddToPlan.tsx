@@ -73,7 +73,7 @@ export function QuickAdd({ ctx, code, title, credits, suggest }: { ctx: QuickAdd
   return (
     <span className="relative inline-block" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
       <button disabled={!ready} aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}
-        className="inline-flex items-center gap-1 rounded-md border-2 border-ink bg-surface px-2.5 py-0.5 text-xs font-bold hover:bg-tint disabled:opacity-40"><Plus size={13} aria-hidden />Add</button>
+        className="inline-flex min-h-8 items-center gap-1 rounded-md border-2 border-ink bg-surface px-3 py-1 text-xs font-bold hover:bg-tint disabled:opacity-40 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4"><Plus size={13} aria-hidden />Add</button>
       {open && (
         <>
           <button aria-label="Close menu" tabIndex={-1} className="fixed inset-0 z-20 cursor-default" onClick={() => setOpen(false)} />

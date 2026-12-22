@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Ellipsis, ListChecks, GitCompareArrows, ClipboardPaste, Eraser, FileDown, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTitle } from "@/lib/useTitle";
 import { useEffect, useMemo, useState } from "react";
 import { useSchool } from "../providers";
 import BuddyPanel from "@/components/buddy/BuddyPanel";
@@ -41,6 +42,7 @@ function useDebounced<T>(v: T, ms = 350): T {
 export default function PlanPage() {
   const router = useRouter();
   const { school, edition, editions, editionInfo, catalogOverride, setCatalogOverride, catalogNote, setEntry: reportEntry } = useSchool();
+  useTitle("My plan", school?.theme?.short_name ?? school?.name);
   const { plan: saved, addCourse, removeCourse, moveCourse, setStatus, setEntry, setShowSummers, replaceCourses, setOverride, setGradeFloors, clearGradeFloor, reset, cloud, toggleProgram } = usePlan(school?.slug, edition);
   useEffect(() => { if (saved?.entry) reportEntry(saved.entry); }, [saved?.entry?.year, saved?.entry?.season, reportEntry]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [picker, setPicker] = useState<{ term: number; suggest?: PoolRequest } | null>(null);

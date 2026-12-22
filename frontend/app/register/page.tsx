@@ -8,6 +8,7 @@ import { OfferingChip } from "@/components/OfferingTag";
 import { Select } from "@/components/controls";
 import { Button, Card } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { useTitle } from "@/lib/useTitle";
 import { cohortOf, toStudent, usePlan } from "@/lib/plan";
 import type { RegItem, RegSession } from "@/lib/types";
 
@@ -18,6 +19,7 @@ const key = (school: string) => `degreebuddy.registration.${school}`;
 /** Registration day. DegreeBuddy never signs in to the school's portal or enrolls anyone: the student enrolls there, then taps here, and every tap is saved at once. */
 export default function RegisterPage() {
   const { school, edition } = useSchool();
+  useTitle("Registration day", school?.theme?.short_name ?? school?.name);
   const { plan, addCourse, removeCourse } = usePlan(school?.slug, edition);
   const [token, setToken] = useState<string | null>(null);
   const [session, setSession] = useState<RegSession | null>(null);

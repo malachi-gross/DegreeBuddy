@@ -86,6 +86,7 @@ export default function Home() {
   useEffect(() => {
     try { setPlans(Object.fromEntries(schools.map((s) => [s.slug, hasContent(localStorage.getItem(`degreebuddy.plan.v2.${s.slug}`))]))); } catch { /* private mode */ }
   }, [schools]);
+  useEffect(() => { if (localStorage.getItem("degreebuddy.school")) setPlaying(false); }, []);   // already chose a school: show it, do not tour the others
   useEffect(() => { setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
   const cycling = playing && !reduced && !pinned && !preview && schools.length > 1;
   useEffect(() => {

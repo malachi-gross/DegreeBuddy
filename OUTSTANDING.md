@@ -89,6 +89,8 @@ Still open in Phase 1:
 - [ ] Fourth school on a different student system; student paths after enough opt-ins
 
 ## UI and brand (open)
+- [x] Quality-of-life pass (22 Dec 2026): searchable Department and Counts toward dropdowns (`SearchSelect`); catalog search, filters and page live in the address (Back, reload and shared links keep them); per-page tab titles (`useTitle`); named Track buttons, a sticky filter bar and larger tap targets on Programs and the catalog's Add button; landing stops touring other schools once one is chosen; course page grading text tidied
+- [ ] Still open from the crawl: plan page takes about 9 s to load at desktop size on a cold start and shows a blank wait; the plan page has three `h1`s (print sheet and others); no jump-to-letter on the 93-card Programs list; course pages have no "what in my plan needs this" line and the long OR prerequisite lists have no "show more"; invalid-share and 404 pages are bare; the account page took 30 s to settle in one run (not reproduced)
 - [ ] Re-check every page at 390 / 768 / 1440 after each UI change (real device emulation); the landing page and header have not been checked at 768 px; `npm run build` has not been re-run since the redesign; signed-in NC State flows, drag-and-drop on a phone, print preview in dark mode and the share view in dark are not covered by QA
 - [ ] Name: "DegreeBuddy" not checked for existing products or trademarks
 - [ ] School logos (Wikimedia Commons SVGs) and nicknames are in use; permission and brand rules unchecked. Revisit before any public launch

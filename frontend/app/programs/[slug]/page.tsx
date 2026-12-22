@@ -1,4 +1,5 @@
 "use client";
+import { useTitle } from "@/lib/useTitle";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { use } from "react";
@@ -17,6 +18,7 @@ export default function ProgramPage({ params }: { params: Promise<{ slug: string
   const quick = useQuickAdd(planApi);
   const summary = useQuery({ queryKey: ["programs", edition], queryFn: () => api.programs(edition!), enabled: edition != null, staleTime: 10 * 60_000 });
   const q = useQuery({ queryKey: ["program", edition, slug], queryFn: () => api.program(edition!, slug), enabled: edition != null, retry: false });
+  useTitle(q.data?.name ?? slug, school?.theme?.short_name ?? school?.name);
   if (q.error) return <main className="mx-auto max-w-3xl"><Card>Program not found. <Link href="/programs" className="font-semibold underline">Back to programs</Link></Card></main>;
   const p = q.data;
   if (!p) return <main className="mx-auto max-w-5xl space-y-4"><Skeleton className="h-28 rounded-xl" /><Skeleton className="h-48 rounded-xl" /></main>;

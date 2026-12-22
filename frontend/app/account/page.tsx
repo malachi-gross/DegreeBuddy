@@ -1,4 +1,5 @@
 "use client";
+import { useTitle } from "@/lib/useTitle";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,6 +9,7 @@ import { useMe } from "@/lib/auth";
 import { Card, Button } from "@/components/ui";
 
 export default function Account() {
+  useTitle("Account");
   const me = useMe();
   const qc = useQueryClient();
   const router = useRouter();

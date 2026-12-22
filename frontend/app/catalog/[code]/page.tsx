@@ -9,12 +9,14 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import AddToPlan from "@/components/AddToPlan";
 import { Card, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useTitle } from "@/lib/useTitle";
 
 export default function CoursePage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = use(params);
   const { school, edition } = useSchool();
   const decoded = decodeURIComponent(code);
   const q = useQuery({ queryKey: ["course", edition, decoded], queryFn: () => api.course(edition!, decoded), enabled: edition != null, retry: false });
+  useTitle(q.data ? `${q.data.code} ${q.data.title}` : decoded, school?.theme?.short_name ?? school?.name);
   if (q.error) return <main className="mx-auto max-w-3xl"><Card><p>Course not found.</p><Link href="/catalog" className="font-semibold underline">Back to the catalog</Link></Card></main>;
   const c = q.data;
   if (!c) return <main className="mx-auto max-w-3xl space-y-4"><Skeleton className="h-48 rounded-xl" /><Skeleton className="h-32 rounded-xl" /></main>;
@@ -30,7 +32,7 @@ export default function CoursePage({ params }: { params: Promise<{ code: string 
           <p className="mt-1 text-xl text-ink-3">{c.title}</p>
           <div className="mt-3 flex flex-wrap gap-2 text-sm font-semibold">
             <span className="rounded-md bg-surface/80 px-3 py-1">{c.credits[0] === c.credits[1] ? unitWord(c.credits[0], unit) : `${c.credits[0]}–${c.credits[1]} ${unit}`}</span>
-            {c.grading && <span className="rounded-md bg-surface/80 px-3 py-1">{c.grading}</span>}
+            {c.grading && <span className="rounded-md bg-surface/80 px-3 py-1">{c.grading.replace(/\.$/, "")}</span>}
           </div>
           <OfferingLine offering={c.offering} />
           <div className="mt-4"><AddToPlan code={c.code} title={c.title} credits={c.credits[0]} /></div>

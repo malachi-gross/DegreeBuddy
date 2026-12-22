@@ -3,12 +3,13 @@ import { OfferingChip } from "@/components/OfferingTag";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSchool } from "../providers";
 import { Button, PageHeader, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { usePlan } from "@/lib/plan";
-import { Select } from "@/components/controls";
+import { SearchSelect } from "@/components/controls";
+import { useTitle } from "@/lib/useTitle";
 import { QuickAdd, useQuickAdd } from "@/components/AddToPlan";
 
 const PAGE = 24;
@@ -23,11 +24,28 @@ export default function Catalog() {
   const [subject, setSubject] = useState("");
   const [level, setLevel] = useState(0);
   const [attr, setAttr] = useState("");
+  const [ready, setReady] = useState(false);          // the address has been read: until then the list is not fetched with empty filters
+  useTitle("Course catalog", school?.theme?.short_name ?? school?.name);
+  // The search, filters and page live in the address, so Back, a reload or a shared link keeps them.
+  useEffect(() => {
+    const u = new URLSearchParams(window.location.search);
+    setText(u.get("q") ?? ""); setQ((u.get("q") ?? "").trim()); setSubject(u.get("subject") ?? ""); setLevel(Number(u.get("level")) || 0); setAttr(u.get("attr") ?? ""); setPage(Math.max(0, (Number(u.get("page")) || 1) - 1));
+    setReady(true);
+  }, []);
+  const firstRun = useRef(true);
+  useEffect(() => {
+    if (!ready) return;
+    if (firstRun.current) { firstRun.current = false; return; }
+    const u = new URLSearchParams();
+    if (q) u.set("q", q); if (subject) u.set("subject", subject); if (level) u.set("level", String(level)); if (attr) u.set("attr", attr); if (page) u.set("page", String(page + 1));
+    const qs = u.toString();
+    window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
+  }, [ready, q, subject, level, attr, page]);
   const quick = useQuickAdd(usePlan(school?.slug, edition));
   const labelOf = (v: string) => school?.attribute_labels?.[v] ?? v;
   const tagKeys = school?.filter_attributes ?? [];
-  useEffect(() => { const t = setTimeout(() => { setQ(text.trim()); setPage(0); }, 250); return () => clearTimeout(t); }, [text]);
-  const res = useQuery({ queryKey: ["catalog", edition, q, page, subject, level, attr], queryFn: () => api.courses(edition!, q, PAGE, page * PAGE, subject, level, attr), enabled: edition != null, placeholderData: (p) => p });
+  useEffect(() => { if (!ready) return; const t = setTimeout(() => { if (text.trim() !== q) { setQ(text.trim()); setPage(0); } }, 250); return () => clearTimeout(t); }, [text, ready]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const res = useQuery({ queryKey: ["catalog", edition, q, page, subject, level, attr], queryFn: () => api.courses(edition!, q, PAGE, page * PAGE, subject, level, attr), enabled: edition != null && ready, placeholderData: (p) => p });
   const subjects = useQuery({ queryKey: ["subjects", edition], queryFn: () => api.subjects(edition!), enabled: edition != null, staleTime: Infinity });
   const attrs = useQuery({ queryKey: ["attributes", edition], queryFn: () => api.attributes(edition!), enabled: edition != null, staleTime: Infinity });
   const filtered = !!(subject || level || attr);
@@ -39,7 +57,7 @@ export default function Catalog() {
       <label className="sticky top-2 z-10 mb-4 flex items-center gap-3 rounded-md bg-surface px-5 py-3.5 shadow-pop">
         <Search size={18} aria-hidden /><span className="sr-only">Search courses</span>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Try “COMP 210”, “statistics” or “Africa”" className="min-w-0 flex-1 bg-transparent text-base outline-none" />
-        <Select label="Department" className="max-w-40" value={subject} onChange={(v) => { setSubject(v); setPage(0); }}
+        <SearchSelect label="Department" placeholder="Search departments (COMP, Biology…)" className="max-w-40" value={subject} onChange={(v) => { setSubject(v); setPage(0); }}
           options={[{ value: "", label: "All subjects" }, ...(subjects.data ?? []).map((s) => ({ value: s.subject, label: `${s.subject} (${s.count})` }))]} />
         <span className="hidden text-sm text-ink-2 sm:inline" aria-live="polite">{res.data ? `${total.toLocaleString()} course${total === 1 ? "" : "s"}` : ""}</span>
       </label>
@@ -50,7 +68,7 @@ export default function Catalog() {
             className={`rounded-md border-2 border-ink px-3 py-1 text-sm font-semibold ${level === n ? "bg-deep text-white" : "bg-surface hover:bg-tint"}`}>{label}</button>
         ))}
         {(attrs.data?.length ?? 0) > 0 && (
-          <Select label="Requirement it satisfies" prefix="Counts toward" className="max-w-full sm:ml-2" value={attr} onChange={(v) => { setAttr(v); setPage(0); }}
+          <SearchSelect label="Requirement it satisfies" placeholder="Search requirements" prefix="Counts toward" className="max-w-full sm:ml-2" value={attr} onChange={(v) => { setAttr(v); setPage(0); }}
             options={[{ value: "", label: "Anything" }, ...(attrs.data ?? []).map((a) => ({ value: a.value, label: `${labelOf(a.value)} (${a.count})` }))]} />
         )}
         {filtered && <button type="button" onClick={() => { setSubject(""); setLevel(0); setAttr(""); setPage(0); }} className="ml-auto inline-flex items-center gap-1 text-sm font-semibold underline"><X size={14} aria-hidden />Clear filters</button>}

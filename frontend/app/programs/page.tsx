@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { usePlan } from "@/lib/plan";
 import type { ProgramSummary } from "@/lib/types";
 import { Checkbox } from "@/components/controls";
+import { useTitle } from "@/lib/useTitle";
 
 const label = (k: string) => k.replace("_", " ");
 
@@ -25,7 +26,7 @@ function parseName(name: string) {
 
 function TrackButton({ p, on, toggle }: { p: ProgramSummary; on: boolean; toggle: (slug: string) => void }) {
   return (
-    <Button size="md" variant={on ? "primary" : "ghost"} disabled={!p.has_rules} onClick={() => toggle(p.slug)} aria-pressed={on}>
+    <Button size="md" variant={on ? "primary" : "ghost"} disabled={!p.has_rules} onClick={() => toggle(p.slug)} aria-pressed={on} aria-label={`${on ? "Stop tracking" : "Track"} ${p.name}`} className="min-h-9 [@media(pointer:coarse)]:min-h-11">
       {on ? <><Check size={15} aria-hidden />Tracking</> : <><Plus size={15} aria-hidden />Track</>}
     </Button>
   );
@@ -34,6 +35,7 @@ function TrackButton({ p, on, toggle }: { p: ProgramSummary; on: boolean; toggle
 export default function Programs() {
   const { school, edition } = useSchool();
   const { plan, toggleProgram } = usePlan(school?.slug, edition);
+  useTitle("Majors & minors", school?.theme?.short_name ?? school?.name);
   const [kind, setKind] = useState("major");
   const [text, setText] = useState("");
   const [onlyAudit, setOnlyAudit] = useState(true);
@@ -59,13 +61,14 @@ export default function Programs() {
   return (
     <main className="mx-auto max-w-[1100px]">
       <PageHeader title="Programs" sub="Track a major or minor and the plan page audits every requirement as you add courses." />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="sticky top-2 z-10 -mx-2 mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-canvas/95 px-2 py-2 backdrop-blur">
         <div role="tablist" aria-label="Program type" className="flex flex-wrap gap-1 rounded-md bg-surface p-1.5 shadow-card">
-          {kinds.map((k) => <button key={k} role="tab" aria-selected={k === kind} onClick={() => setKind(k)} className={`rounded-md px-4 py-1.5 text-sm font-semibold capitalize transition-colors ${k === kind ? "bg-accent text-accent-ink" : "text-ink-2 hover:bg-canvas"}`}>{label(k)} <span className="opacity-60">{count(k)}</span></button>)}
+          {kinds.map((k) => <button key={k} role="tab" aria-selected={k === kind} onClick={() => setKind(k)} className={`min-h-9 rounded-md px-4 py-1.5 text-sm font-semibold capitalize transition-colors ${k === kind ? "bg-accent text-accent-ink" : "text-ink-2 hover:bg-canvas"}`}>{label(k)} <span className="opacity-60">{count(k)}</span></button>)}
         </div>
         <label className="flex min-w-48 flex-1 items-center gap-2 rounded-md bg-surface px-4 py-2.5 shadow-card"><Search size={16} aria-hidden /><span className="sr-only">Filter programs</span>
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Filter by name" className="min-w-0 flex-1 bg-transparent outline-none" /></label>
         <span className="rounded-lg bg-surface px-4 py-2 shadow-card"><Checkbox checked={onlyAudit} onChange={setOnlyAudit}>Audit available</Checkbox></span>
+        <span className="text-sm text-ink-2" aria-live="polite">{res.data ? `${groups.length} ${label(kind)}${groups.length === 1 ? "" : "s"}` : ""}</span>
       </div>
       {!res.data && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 9 }, (_, i) => <Skeleton key={i} className="h-28 rounded-3xl" />)}</div>}
       <ul className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -90,7 +93,7 @@ export default function Programs() {
                   <ul className="divide-y divide-ink/10 px-3 pb-1">
                     {g.concs.map((c) => (
                       <li key={c.p.slug} className="flex items-center justify-between gap-2 py-2">
-                        <Link href={`/programs/${c.p.slug}`} className="text-sm hover:underline">{c.name}</Link>
+                        <Link href={`/programs/${c.p.slug}`} className="py-1 text-sm hover:underline">{c.name}</Link>
                         <TrackButton p={c.p} on={!!plan?.programs.includes(c.p.slug)} toggle={toggleProgram} />
                       </li>
                     ))}
