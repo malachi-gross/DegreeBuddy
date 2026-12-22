@@ -1,4 +1,5 @@
 from degreebuddy.schools.base import SchoolConfig
+from degreebuddy.schools.unc.history import UNCHistorySource
 from degreebuddy.schools.unc.sample import SAMPLE_PLAN
 from degreebuddy.schools.unc.adapter import UNCAdapter
 
@@ -25,8 +26,9 @@ UNC = SchoolConfig(
     theme={"accent": "#4B9CD3", "deep": "#13294B", "on_accent": "#FFFFFF", "tint": "#E8F2FA", "short_name": "UNC", "nickname": "Tar Heels", "monogram": "U", "logo": "/schools/unc.svg", "logo_kind": "mark"},
     email_domains=("unc.edu",),
     sample_plan=SAMPLE_PLAN,
+    make_history_source=lambda: UNCHistorySource(),
     portal={"portal": "ConnectCarolina", "cart": "Shopping Cart"},      # registration dates are not filled in until confirmed with the registrar
-    supports={"audit_import": True},
+    supports={"audit_import": True, "offering_history": True},
     engine={"honors_suffix": "H", "term_credit_limits": [12, 18], "degree_credits": 120,
             # UNC's summer has two sessions; modelled as one optional term for now
             "terms": [{"name": "fall", "offset": 0, "credit_min": 12, "credit_max": 18},

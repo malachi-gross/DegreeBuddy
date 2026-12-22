@@ -3,7 +3,7 @@ so shared code never branches on a school id."""
 from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Callable
-from degreebuddy.core.adapter import SchoolAdapter
+from degreebuddy.core.adapter import CourseSource, SchoolAdapter
 
 
 @dataclass(frozen=True)
@@ -40,6 +40,7 @@ class SchoolConfig:
     supports: dict[str, bool] = field(default_factory=dict)  # feature flags per school: "offering_history", "seat_readings", "audit_import", "linked_sections"; absent means False
     equivalents: tuple[Equivalent, ...] = ()             # published test-credit and transfer equivalents
     sharing_rules: dict = field(default_factory=dict)    # how double-counting works: {"default": "no_double_count", "notes": ...}; rule-level overrides live in the rules
+    make_history_source: Callable[[], CourseSource] | None = None   # reads this school's schedule history (offerings/); None = no reader yet
     sample_plan: tuple = ()                              # the landing-page hero: terms of (code, title, kind) with kind 0 major, 1 math/science, 2 general education, 3 elective
 
     def snapshot(self) -> dict:

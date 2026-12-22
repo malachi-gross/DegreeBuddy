@@ -1,6 +1,6 @@
 """Load schedule data from a JSON file into offering history.   python -m degreebuddy.tools.load_offerings --school unc FILE [--announced] [--partial]
 
-FILE is {"2025-fall": [ {SectionRow fields...}, ... ], "2026-spring": [...]}. A term in the file is stored as that term's COMPLETE schedule unless
+FILE is {"2025-fall": [ {SectionRow fields...}, ... ], ...} or {"terms": {...}, "announced": ["2027-spring"]} (what `read_history` writes). A term in the file is stored as that term's COMPLETE schedule unless
 --partial is given (then it is kept but does not count as evidence that a missing course did not run). --announced marks coming terms.
 Reads nothing from the network: the file can come from a registrar export, a hand-checked copy, or a school reader when one exists.
 DATABASE_URL selects the database."""
@@ -13,16 +13,23 @@ from degreebuddy.db.session import make_engine, make_session_factory
 from degreebuddy.offerings.store import recompute_patterns, store_term
 
 
-def load_file(session, school: School, path: Path, *, announced: bool = False, partial: bool = False) -> dict[str, int]:
-    data = json.loads(path.read_text())
+def load_data(session, school: School, data: dict, *, announced: bool = False, partial: bool = False) -> dict[str, int]:
+    """`data` is {term: rows} or {"terms": {term: rows}, "announced": [term, ...]}; the second form lets one file mix past and coming terms."""
+    terms = data["terms"] if isinstance(data.get("terms"), dict) else data
+    coming = set(data.get("announced", [])) if isinstance(data.get("terms"), dict) else set()
     out = {}
-    for term, rows in data.items():
-        store_term(session, school, term, [SectionRow(**r) for r in rows], source=f"file:{path.name}", kind="announced" if announced else "past", complete=not partial)
+    for term, rows in terms.items():
+        kind = "announced" if (announced or term in coming) else "past"
+        store_term(session, school, term, [SectionRow(**r) for r in rows], source="file", kind=kind, complete=not partial)
         out[term] = len(rows)
     codes = {c for (c,) in session.query(Course.code).join(CatalogEdition, Course.edition_id == CatalogEdition.id).filter(CatalogEdition.school_id == school.id)}
     recompute_patterns(session, school, codes)
     session.commit()
     return out
+
+
+def load_file(session, school: School, path: Path, *, announced: bool = False, partial: bool = False) -> dict[str, int]:
+    return load_data(session, school, json.loads(path.read_text()), announced=announced, partial=partial)
 
 
 def main() -> None:

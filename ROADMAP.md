@@ -474,7 +474,7 @@ For the 20-student pilot, watch people use it. Percentages from a group that sma
 
 **Not tested:** Ask Buddy and anything else behind sign-in, export, sharing, and full plans at NC State or Duke.
 
-**Registrar permission:** received (stated by the project owner, 22 Dec 2026; which schools it covers was not stated). **To record here:** which schools and offices granted it, what exactly was allowed (automated reads, past terms, seat counts), any rate limit, and the date. Until that is written down, keep the existing 1.2 s crawl spacing and `robots.txt` handling. The UNC archive crawl in `OUTSTANDING.md` depends on a permission that was also never written down.
+**Registrar permission:** received. Stated by the project owner on 22 Dec 2026: it covers reading all the course and historical (past-term) pages. Not stated: which schools' offices granted it, whether seat counts are included, any rate limit, the date. Until those are written down, readers keep the 1.2 s spacing between requests and honor `robots.txt`; seat readings stay off. The UNC archive crawl in `OUTSTANDING.md` falls under the same permission.
 
 ### Registrar email (kept for reference; already sent)
 

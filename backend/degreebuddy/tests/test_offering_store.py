@@ -117,3 +117,25 @@ def test_load_file(db, tmp_path):
     assert load_file(s, sc, p) == {t: 1 for t in TERMS}
     assert load_patterns(s, sc.id)["COMP 110"].label == "every-term"
     assert s.query(Section).first().meetings[0]["start"] == "09:00"
+
+
+def test_load_data_mixes_past_and_announced_terms(db):
+    from degreebuddy.tools.load_offerings import load_data
+    s, sc = db
+    data = {"terms": {t: [{"course_code": "COMP 110", "section_number": "001"}] for t in TERMS + ["2026-fall"]}, "announced": ["2026-fall"]}
+    assert len(load_data(s, sc, data)) == 11
+    assert {t.code: t.kind for t in s.query(Term)}["2026-fall"] == "announced" and {t.code: t.kind for t in s.query(Term)}["2025-fall"] == "past"
+    assert announced_terms(s, sc.id) == {"COMP 110": {"2026-fall"}}
+
+
+def test_read_history_keeps_the_terms_it_could_read_and_reports_the_rest():
+    from degreebuddy.tools.read_history import read
+    class Src(CourseSource):
+        school_id = "x"
+        def terms(self): return ["2025-fall", "2026-spring", "2027-spring"]
+        def fetch_sections(self, term):
+            if term == "2026-spring": raise RuntimeError("503")
+            return [row("COMP 110")]
+        def is_announced(self, t): return t == "2027-spring"
+    data, announced, errors = read(Src(), None, progress=lambda *_: None)
+    assert sorted(data) == ["2025-fall", "2027-spring"] and announced == ["2027-spring"] and list(errors) == ["2026-spring"]
