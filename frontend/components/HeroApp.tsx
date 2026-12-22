@@ -42,8 +42,8 @@ export function HeroApp({ school, programName, doneTerms = 0 }: { school: School
         )}
         <span className="h-7 w-px bg-current opacity-40" />
         <Wordmark size={22} light ink="var(--color-accent-ink)" paper="var(--color-accent)" tint="var(--color-accent-ink)" className="shrink-0" />
-        <span className="ml-auto hidden gap-5 text-sm @2xl:flex"><b className="border-b-[3px] border-current">My plan</b><span className="opacity-80">Courses</span><span className="opacity-80">Majors &amp; minors</span></span>
-        <span className="ml-auto hidden rounded-full bg-black/15 px-3 py-1 text-xs font-bold @md:block @2xl:ml-4">{programName ?? "B.S. Computer Science"}</span>
+        <span className="ml-auto hidden gap-5 whitespace-nowrap text-sm @2xl:flex"><b className="border-b-[3px] border-current">My plan</b><span className="opacity-80">Courses</span><span className="opacity-80">Majors &amp; minors</span></span>
+        <span className="ml-auto hidden max-w-[40%] truncate rounded-full bg-black/15 px-3 py-1 text-xs font-bold @md:block @2xl:ml-4">{programName ?? "B.S. Computer Science"}</span>
       </div>
       <div className="grid gap-6 p-4 @xl:p-6 @3xl:grid-cols-[1fr_260px]">
         <div className="min-w-0">

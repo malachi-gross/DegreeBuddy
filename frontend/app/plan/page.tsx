@@ -237,7 +237,7 @@ export default function PlanPage() {
       {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail.slug} section={detail.section} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
       {autoOpen && <AutoPlan unit={unit} lightCap={calendar.data.light_cap ?? 15} maxChoices={calendar.data.max_credit_choices ?? [12, 13, 14, 15, 16, 17]} seasons={seasons} edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
       {fresh && !welcomed && programs.data && !preview && (
-        <WelcomeDialog school={school} programs={programs.data} tracked={tracked} onToggle={toggleProgram} entry={plan.entry} seasons={seasons} onEntry={setEntry} onAutoPlan={() => setAutoOpen(true)} onImport={() => setImporting(true)} onClose={() => setWelcomed(true)} />
+        <WelcomeDialog school={school} programs={programs.data} tracked={tracked} onToggle={toggleProgram} entry={plan.entry} seasons={seasons} onEntry={setEntry} onAutoPlan={() => setAutoOpen(true)} onImport={() => setImporting(true)} busy={importing} onClose={() => setWelcomed(true)} />
       )}
       {swapFor && student && <SwapDialog edition={edition} student={student} programs={auditSlugs} code={swapFor} onClose={() => setSwapFor(null)}
         onReplace={(from, o) => { removeCourse(from); addCourse({ code: o.code, title: o.title, credits: o.credits, term: o.term, status: "planned", source: "resident" }); }} />}
@@ -253,7 +253,7 @@ export default function PlanPage() {
       {advisor && <BuddyPanel plan={plan} edition={edition} school={school?.theme?.short_name ?? school?.name ?? "your school"} slots={pickerSlots} names={names}
         storageKey={`degreebuddy.buddy.${school?.slug ?? "x"}.${cloud.activeId ?? "local"}`} onClose={() => setAdvisor(false)}
         replaceCourses={replaceCourses} toggleProgram={toggleProgram} addCourse={addCourse} />}
-      {importing && edition != null && <ImportDialog edition={edition} slots={pickerSlots} have={new Set(plan.courses.map((c) => c.code))} entry={plan.entry} startSeasons={seasons} canMoveStart={!plan.courses.some((c) => c.term >= 0)} onMoveStart={setEntry} onImport={(cs) => cs.forEach(addCourse)} onClose={() => setImporting(false)} />}
+      {importing && edition != null && <ImportDialog edition={edition} slots={pickerSlots} have={new Set(plan.courses.map((c) => c.code))} entry={plan.entry} startSeasons={seasons} canMoveStart={!plan.courses.some((c) => c.term >= 0)} onMoveStart={setEntry} onImport={(cs) => { cs.forEach(addCourse); setWelcomed(true); }} onClose={() => setImporting(false)} />}
       {picker !== null && <CoursePicker key={JSON.stringify(picker)} edition={edition} term={picker.term} suggest={picker.suggest} slots={pickerSlots} have={new Set(plan.courses.map((c) => c.code))} onPick={addCourse} onClose={() => setPicker(null)} />}
     </div>
   );

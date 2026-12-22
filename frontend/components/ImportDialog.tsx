@@ -129,7 +129,7 @@ export default function ImportDialog({ edition, slots, have, entry, startSeasons
   const ordered = items && [...items].sort((a, b) => Number(b.on) - Number(a.on) || Number(b.matched) - Number(a.matched));
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Import courses" className="fixed inset-0 z-30 grid place-items-center bg-ink/40 p-4 print:hidden" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label="Import courses" className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 print:hidden" onClick={onClose}>
       <div ref={panel} tabIndex={-1} className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border-2 border-ink bg-surface shadow-pop outline-none" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start gap-3 border-b-2 border-ink bg-tint px-5 py-4">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg border-2 border-ink bg-surface"><FileUp size={18} aria-hidden /></span>
