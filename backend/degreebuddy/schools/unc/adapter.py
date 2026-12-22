@@ -101,3 +101,15 @@ class UNCAdapter(SchoolAdapter):
         blocks.append({"kind": "attribute_tags", "attribute": "unc.gen_ed", "counts": dict(counts.most_common())})
         return [ProgramRaw(school_id=self.school_id, catalog_year=self.catalog_year, slug="ideas-in-action",
                            name="IDEAs in Action General Education", program_type="gen_ed", url=self.GEN_ED_URL, blocks=blocks)]
+
+
+class UNCArchiveAdapter(UNCAdapter):
+    """An earlier catalog year from catalog.unc.edu/archives/<year>/. The archive's sitemap lists the live paths, so they are moved under the archive prefix."""
+
+    def __init__(self, sitemap_xml: str, label: str):
+        y = int(label[:4])
+        self.prefix = f"/archives/{y}-{y + 1}"
+        self.catalog_year = label
+        super().__init__(sitemap_xml)
+        self.urls = [u if self.prefix in u else u.replace(BASE, BASE + self.prefix, 1) for u in self.urls]
+        self.GEN_ED_URL = f"{BASE}{self.prefix}/undergraduate/ideas-in-action/"

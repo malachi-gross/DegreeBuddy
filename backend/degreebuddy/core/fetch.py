@@ -13,8 +13,9 @@ USER_AGENT = "DegreeBuddyResearchBot/0.1 (degree-planning research; polite crawl
 
 
 class PoliteFetcher:
-    def __init__(self, cache_dir: Path, min_interval: float = 1.2, offline: bool = False):
+    def __init__(self, cache_dir: Path, min_interval: float = 1.2, offline: bool = False, robots_exempt_prefixes: tuple[str, ...] = ()):
         self.offline = offline
+        self.exempt = robots_exempt_prefixes      # path prefixes the site owner has said we may fetch although robots.txt disallows them (set per school, with the reason)
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.min_interval = min_interval
@@ -29,6 +30,8 @@ class PoliteFetcher:
 
     def allowed(self, url: str) -> bool:
         host = urlparse(url)
+        if any(host.path.startswith(p) for p in self.exempt):
+            return True
         base = f"{host.scheme}://{host.netloc}"
         if base not in self._robots:
             rp = urllib.robotparser.RobotFileParser()

@@ -326,3 +326,19 @@ def test_course_missing_from_an_older_catalog_names_the_year():
     cat.label = "2023-24"
     i = [x for x in validate_plan(cat, S(("ZZZ 999", 1, "planned"))) if x.kind == "unknown_course"][0]
     assert i.message == "ZZZ 999 is not in the 2023-24 catalog"
+
+
+# ------------------------------------------------ archived catalog years
+def test_archive_adapter_moves_live_paths_under_the_archive_prefix():
+    from degreebuddy.schools.unc.adapter import UNCArchiveAdapter
+    xml = "<urlset><loc>https://catalog.unc.edu/courses/comp/</loc><loc>https://catalog.unc.edu/undergraduate/programs-study/x-major-ba/</loc><loc>https://catalog.unc.edu/undergraduate/ideas-in-action/</loc></urlset>"
+    a = UNCArchiveAdapter(xml, "2024-25")
+    assert a.course_page_urls() == ["https://catalog.unc.edu/archives/2024-2025/courses/comp/"]
+    assert a.program_page_urls() == ["https://catalog.unc.edu/archives/2024-2025/undergraduate/programs-study/x-major-ba/"]
+    assert a.GEN_ED_URL == "https://catalog.unc.edu/archives/2024-2025/undergraduate/ideas-in-action/" and a.catalog_year == "2024-25"
+
+
+def test_fetcher_exemption_is_limited_to_the_listed_prefix(tmp_path):
+    from degreebuddy.core.fetch import PoliteFetcher
+    f = PoliteFetcher(tmp_path, robots_exempt_prefixes=("/archives/",), offline=True)
+    assert f.allowed("https://catalog.unc.edu/archives/2024-2025/courses/comp/") is True
