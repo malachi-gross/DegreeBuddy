@@ -17,6 +17,7 @@ def main(argv=None):
     ap.add_argument("--limit", type=int)
     ap.add_argument("--cache-dir", default="data/http-cache")
     ap.add_argument("--run-id", type=int, help="crawl run to load (default: latest)")
+    ap.add_argument("--edition", type=int, help="edition id for rules/review/diff/publish/status (default: the school's newest)")
     a = ap.parse_args(argv)
     cfg = get_school(a.school)
     engine = make_engine()
@@ -33,7 +34,10 @@ def main(argv=None):
             parsed = parse.parse_run(s, cfg, run.id)
             ed, st = load.load_edition(s, cfg, parsed, run.id)
             print(f"edition {ed.id} ({ed.label}, {ed.status}):", st, f"| empty pages: {len(parsed.empty_pages)} parse errors: {len(parsed.errors)}"); return
-        ed = s.query(CatalogEdition).join(CatalogEdition.school).filter_by(slug=cfg.slug).order_by(CatalogEdition.id.desc()).first()
+        q = s.query(CatalogEdition).join(CatalogEdition.school).filter_by(slug=cfg.slug)
+        ed = q.filter(CatalogEdition.id == a.edition).one_or_none() if a.edition else q.order_by(CatalogEdition.id.desc()).first()
+        if ed is None:
+            ap.error(f"no edition {a.edition} for {cfg.slug}")
         if a.command == "rules":
             from degreebuddy.ingest.parsers import AnthropicRuleParser
             failures: dict = {}

@@ -7,6 +7,22 @@
 | Website | Vercel (`frontend-v2/`) | Next.js |
 | Email | Resend | sign-in links |
 
+## Local vs hosted (the switch)
+
+`./dev.sh` runs the API (:8000) and site (:3000) on your machine. It reads keys **only** from the root `.env` (gitignored); keys exported in your shell are ignored. Every key is optional:
+
+| Key in `.env` | Blank or deleted | Set |
+|---|---|---|
+| `DATABASE_URL` | local Docker Postgres (started for you) | that database, e.g. Supabase |
+| `RESEND_API_KEY` | sign-in links print in the terminal, any email works | real email via Resend |
+| `ANTHROPIC_API_KEY` | Buddy is off | Buddy answers |
+
+Delete the lines to go fully local; paste them back to use the hosted services. `./dev.sh status` shows which mode each piece is in. Production keys live in Railway (backend) and Vercel (frontend), not in `.env`, so editing `.env` never affects the live site. `./scripts/push-catalog.sh` copies the local catalog to the `DATABASE_URL` in `.env` (first launch only; it refuses a non-empty database).
+
+Current setup: Railway project `degreebuddy` (service `api`, domain `api.degreebuddy.com`), Vercel project `degreebuddy` (root `frontend-v2`, domain `app.degreebuddy.com`), Supabase project "Pathfinder (Dev)", DNS at Porkbun. Both Railway and Vercel deploy on every push to `main` of `malachi-gross/pathfinder`.
+
+Recommended default: keep `.env` empty. Develop against local Docker (no keys anywhere on the machine); production keys exist only in Railway and Vercel. For a one-off admin job against Supabase, `railway run <command>` passes Railway's copy to that one command without writing a file. Anyone with a shell where the Railway/Vercel/Supabase CLIs are logged in can read the keys, so log them out where an agent you don't want seeing keys will work.
+
 Run **one** Railway replica (plan state and rate limits are in memory). Everything marked `$` is a command you run yourself. `.env.example` lists every variable.
 
 ## 0. Decide the web address

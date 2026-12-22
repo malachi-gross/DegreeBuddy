@@ -3,3 +3,7 @@
 
 # real student documents used to tune course import (never commit)
 samples/
+
+# python virtualenvs and catalog dumps
+.venv/
+catalog-data.sql
