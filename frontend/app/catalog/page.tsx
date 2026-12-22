@@ -1,4 +1,5 @@
 "use client";
+import { OfferingChip } from "@/components/OfferingTag";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import Link from "next/link";
@@ -70,7 +71,7 @@ export default function Catalog() {
                 <span className="font-medium leading-snug">{c.title}</span>
               </Link>
               <div className="flex items-end justify-between gap-2 px-4 pb-3">
-                <span className="flex flex-wrap gap-1.5">{tags.map((t) => <span key={t} className="rounded-md bg-gen px-2.5 py-0.5 text-xs font-semibold">{labelOf(t)}</span>)}</span>
+                <span className="flex flex-wrap gap-1.5">{tags.map((t) => <span key={t} className="rounded-md bg-gen px-2.5 py-0.5 text-xs font-semibold">{labelOf(t)}</span>)}<OfferingChip offering={c.offering} /></span>
                 <span className="ml-auto shrink-0"><QuickAdd ctx={quick} code={c.code} title={c.title} credits={c.credits[0]} /></span>
               </div>
             </li>

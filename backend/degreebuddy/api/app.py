@@ -13,7 +13,8 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import Session, joinedload, sessionmaker
-from degreebuddy.db.models import CatalogEdition, Course, CourseAlias, Program, ReviewItem, School
+from degreebuddy.db.models import CatalogEdition, Course, CourseAlias, OfferingPatternRow, Program, ReviewItem, School
+from degreebuddy.offerings import OfferingPattern, describe
 from degreebuddy.db.session import make_engine, make_session_factory
 from degreebuddy.engine.config import EngineConfig
 from degreebuddy.api.account_routes import build_router as build_account_router
@@ -106,7 +107,8 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
             query = query.filter(or_(Course.code.ilike(like), by_code, Course.title.ilike(like), Course.description.ilike(like)))
         total = query.count()
         rows = query.order_by(Course.code).offset(offset).limit(limit).all()
-        return {"total": total, "items": [{"code": c.code, "title": c.title, "credits": [c.credits_min, c.credits_max], "attributes": c.attributes} for c in rows]}
+        hist = offering_info(s, school_id_of(s, edition_id), [c.code for c in rows])
+        return {"total": total, "items": [{"code": c.code, "title": c.title, "credits": [c.credits_min, c.credits_max], "attributes": c.attributes, "offering": hist.get(c.code)} for c in rows]}
 
     @app.get("/editions/{edition_id}/attributes")
     def attributes(edition_id: int, s: Session = Depends(db)):
@@ -139,10 +141,27 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
         if c is None:
             raise HTTPException(404, "course not found")
         r = c.requisite_rule
+        own_codes = [c.code, *(a.code for a in c.aliases)]                 # a cross-listed section counts under every code
+        hist = offering_info(s, school_id_of(s, edition_id), own_codes)
         return {"code": c.code, "title": c.title, "credits": [c.credits_min, c.credits_max], "description": c.description, "grading": c.grading,
                 "repeat_rules": c.repeat_rules, "attributes": c.attributes, "requisites_text": c.requisites_text,
                 "requisites": r and {"rules": r.rules, "confidence": r.confidence, "status": r.status},
-                "aliases": [{"code": a.code, "kind": a.kind} for a in c.aliases], "source_url": c.source_url}
+                "aliases": [{"code": a.code, "kind": a.kind} for a in c.aliases], "source_url": c.source_url,
+                "offering": next((hist[x] for x in own_codes if x in hist), None)}
+
+    def school_id_of(s: Session, edition_id: int) -> int | None:
+        return s.query(CatalogEdition.school_id).filter_by(id=edition_id).scalar()
+
+    def offering_info(s: Session, school_id: int | None, codes: list[str]) -> dict[str, dict | None]:
+        """{code: {"label", "text"}} for the codes we have history for. History, worded as history: never a promise."""
+        if school_id is None or not codes:
+            return {}
+        out: dict[str, dict | None] = {}
+        for row in s.query(OfferingPatternRow).filter(OfferingPatternRow.school_id == school_id, OfferingPatternRow.course_code.in_(codes)):
+            p = OfferingPattern.from_dict(row.data)
+            if p.label is not None:
+                out[row.course_code] = {"label": p.label, "text": describe(p)}
+        return out
 
     program_cache: dict[int, tuple[float, list[dict]]] = {}
 

@@ -253,3 +253,74 @@ class SharedPlan(Base):
     data: Mapped[dict] = mapped_column(JsonType, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# ---- offering history: which terms a course actually ran (school-level, not tied to a catalog edition) ----
+class SourceRun(Base):
+    """One read of a school's schedule data: where it came from, when, what it returned. Every section row points to the run that wrote it."""
+    __tablename__ = "source_run"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    school_id: Mapped[int] = mapped_column(ForeignKey("school.id"))
+    source: Mapped[str] = mapped_column(String(80))                 # "unc-class-search", "file:sections.json", ...
+    term_code: Mapped[str | None] = mapped_column(String(16))      # the term this run covered, when it covers one
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(20), default="running")   # running|ok|failed
+    stats: Mapped[dict] = mapped_column(JsonType, default=dict)
+
+
+class Term(Base):
+    """A school term, and whether we hold its COMPLETE section list. Only `complete` terms count as evidence that a course did not run."""
+    __tablename__ = "term"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    school_id: Mapped[int] = mapped_column(ForeignKey("school.id"))
+    code: Mapped[str] = mapped_column(String(16))                   # "2026-fall"
+    year: Mapped[int] = mapped_column(Integer)
+    season: Mapped[str] = mapped_column(String(10))                 # fall | spring (summer is not counted yet)
+    kind: Mapped[str] = mapped_column(String(12), default="past")   # past | announced (a published schedule for a coming term)
+    complete: Mapped[bool] = mapped_column(default=False)
+    sections: Mapped[list["Section"]] = relationship(back_populates="term", cascade="all, delete-orphan")
+    __table_args__ = (UniqueConstraint("school_id", "code"),)
+
+
+class Section(Base):
+    __tablename__ = "section"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    school_id: Mapped[int] = mapped_column(ForeignKey("school.id"))
+    term_id: Mapped[int] = mapped_column(ForeignKey("term.id", ondelete="CASCADE"))
+    source_run_id: Mapped[int | None] = mapped_column(ForeignKey("source_run.id", ondelete="SET NULL"))
+    course_code: Mapped[str] = mapped_column(String(20))
+    cross_listed: Mapped[list] = mapped_column(JsonType, default=list)     # other codes the same section is taught under
+    section_number: Mapped[str] = mapped_column(String(20), default="")
+    component: Mapped[str] = mapped_column(String(12), default="lecture")  # lecture | lab | discussion | other
+    linked_group: Mapped[str | None] = mapped_column(String(40))           # sections that must be taken together (Duke lecture + discussion)
+    meetings: Mapped[list] = mapped_column(JsonType, default=list)         # [{"days": [0,2,4], "start": "09:00", "end": "09:50"}]; no entry = no fixed time (TBD)
+    mode: Mapped[str] = mapped_column(String(12), default="in-person")
+    status: Mapped[str] = mapped_column(String(12), default="open")        # open | waitlist | closed | cancelled
+    term: Mapped["Term"] = relationship(back_populates="sections")
+    seat_readings: Mapped[list["SeatReading"]] = relationship(back_populates="section", cascade="all, delete-orphan")
+    __table_args__ = (UniqueConstraint("term_id", "course_code", "section_number"), Index("ix_section_school_course", "school_id", "course_code"))
+
+
+class SeatReading(Base):
+    """Seats at one moment. `available` NULL means we do not know (never zero)."""
+    __tablename__ = "seat_reading"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    section_id: Mapped[int] = mapped_column(ForeignKey("section.id", ondelete="CASCADE"), index=True)
+    source_run_id: Mapped[int | None] = mapped_column(ForeignKey("source_run.id", ondelete="SET NULL"))
+    available: Mapped[int | None] = mapped_column(Integer)
+    total: Mapped[int | None] = mapped_column(Integer)
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    section: Mapped["Section"] = relationship(back_populates="seat_readings")
+
+
+class OfferingPatternRow(Base):
+    """The computed label for one course, rebuilt from sections whenever they change (offerings/store.py). A cache, never a source of truth."""
+    __tablename__ = "offering_pattern"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    school_id: Mapped[int] = mapped_column(ForeignKey("school.id"))
+    course_code: Mapped[str] = mapped_column(String(20))
+    data: Mapped[dict] = mapped_column(JsonType, default=dict)     # OfferingPattern.to_dict()
+    label: Mapped[str | None] = mapped_column(String(20))
+    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    __table_args__ = (UniqueConstraint("school_id", "course_code"),)

@@ -52,13 +52,20 @@ Still open in Phase 1:
 - [ ] Per-rule `source` (url, catalog year, text) for a "Why?" link, and `may_share_with` on rules: these change the rule language and the parsers, so they belong with the next rule-parser pass
 - [x] Browser check of Phases 1 and 2 (22 Dec 2026, headless Chromium against a restored copy of the real catalogs, 1440 px light and 390 px dark): landing page per school (Duke "34 units", NC State and UNC "120 credits", their own sample courses), Auto-plan on CS + neuroscience + gen-ed (preview, "Planned" labels, Not scheduled reasons), the no-credit warning and total with 2 extra LFIT courses, Import dialog Escape and focus return; no overflow and no console errors. Found and fixed "1 credits". Not checked: 768 px, signed-in flows (plan versions are covered by the API tests), print, a real phone
 
-## Phase 3: offering history
-- [ ] Migration: `term`, `section` (with linked lecture/discussion groups from day one, for Duke), `seat_reading`, `offering_pattern`, `source_run`
-- [ ] `CourseSource` interface next to `SchoolAdapter` (`core/adapter.py`); UNC reader (fall is the default on the history page: request spring separately; check the term on every returned row), then NC State (`TBD` times are "no fixed time", not a conflict); Duke behind a `supports` flag ("Show Open Classes Only" is on by default; instructor hidden)
-- [ ] `offering_label()` as a pure function with the section 5 rules; UNC test cases: COMP 110 every term, COMP 423 once (Spring 2026), COMP 487 none
-- [ ] Planner: no-record courses only if the student locks them, seasonal courses only in season, avoid rare and new for required slots, keep a backup
-- [ ] Show labels on course pages and cards, worded as history ("Ran in 5 of the last 5 falls"), never as a promise
+## Phase 3: offering history (everything except the live readers is built)
+- [x] Migration `0004`: `source_run`, `term`, `section` (with `linked_group` and `component` for Duke's linked lecture and discussion), `seat_reading` (unknown seats stay NULL), `offering_pattern`. Railway runs `alembic upgrade head` on deploy, so it applies itself; checked on Postgres (0003 to 0004) and against the models
+- [x] `CourseSource` interface next to `SchoolAdapter` (`core/adapter.py`) and a school-neutral `SectionRow`; `offerings/store.py` stores a term (replace, dedupe, partial or empty terms never count as evidence), ingests a source term by term (a failing term is recorded and skipped), recomputes labels, and finds announced terms
+- [x] `offering_label()` is `offerings.compute_pattern` (pure); the three UNC cases pass (COMP 110 every term, COMP 423 once in Spring 2026 = new, COMP 487 no record). When fewer than five terms are covered the thresholds scale, and with no coverage in one season there is no label at all
+- [x] `python -m degreebuddy.tools.load_offerings --school unc FILE` loads a JSON file of sections (no network): this is how data gets in until a reader exists
+- [x] Planner: no-record courses are not scheduled unless the student placed them (reported in "Not scheduled" with a reason), fall-only and spring-only courses stay in season, rare and new courses are avoided when anything else will do and listed with a "keep a backup" note, a published schedule beats history; `use_offerings` turns it all off
+- [x] Labels on course pages and cards, worded as history; checked in a browser on a throwaway Postgres copy with synthetic sections (390 and 1440 px)
+- [ ] **UNC reader** (blocked on you): the public class search must be read to get real sections. Fall is the default on the history page: request spring separately and check the term on every returned row. I have not fetched any school's class search; confirm what the registrar permission covers (which schools, which pages, how fast) first. See "Registrar permission" in `ROADMAP.md`
+- [ ] NC State reader (`TBD` times are "no fixed time", not a conflict); Duke reader behind `supports["offering_history"]` ("Show Open Classes Only" is on by default; instructor hidden)
+- [ ] Cross-listing: a section counts under every code, so a course cross-listed with one that runs is labelled as running (COMP 487 = INLS 509). Check this against the real COMP 487 once data is in; the roadmap expects "no record"
+- [ ] "Keep a backup" is a note, not a second course picked for you; picking a real backup needs the swap engine (Phase 4)
+- [ ] Summer is not counted (only fall and spring labels)
 - [ ] Check 20 courses per school against the public class search; confirm NC State and Duke older terms return complete sections
+- [ ] The "Offering history" assumption and the labels only appear for schools that have data; set `supports["offering_history"]` when a reader lands
 - [ ] **Decision, mid-February:** is Duke in the pilot?
 
 ## Phase 4: Registration Day pilot

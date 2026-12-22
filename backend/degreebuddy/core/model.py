@@ -59,3 +59,17 @@ class ProgramRaw(BaseModel):
     blocks: list[dict] = Field(default_factory=list)  # ordered requirement-tab content, uninterpreted
     sample_plan: list[dict] = Field(default_factory=list)  # [{term, items:[...]}] when the catalog publishes one
     attributes: dict[str, list[str]] = Field(default_factory=dict)
+
+
+class SectionRow(BaseModel):
+    """One section of one course in one term, as a school's schedule source reports it. School-agnostic."""
+    course_code: str                                  # normalized "COMP 110"
+    cross_listed: list[str] = Field(default_factory=list)
+    section_number: str = ""
+    component: str = "lecture"                        # lecture | lab | discussion | other
+    linked_group: str | None = None                   # sections that must be taken together
+    meetings: list[dict] = Field(default_factory=list)  # [{"days": [0..6], "start": "09:00", "end": "09:50"}]; empty = no fixed time ("TBD"), not a conflict
+    mode: str = "in-person"
+    status: str = "open"                              # open | waitlist | closed | cancelled
+    available: int | None = None                      # seats now; None = unknown, never 0
+    total: int | None = None

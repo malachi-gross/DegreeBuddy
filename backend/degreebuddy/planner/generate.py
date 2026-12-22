@@ -39,13 +39,14 @@ class PlanResult:
     issues: list[dict] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
     skipped: list[dict] = field(default_factory=list)   # requirements left out because no course can be scheduled for them
+    offering_notes: list[dict] = field(default_factory=list)   # planned courses whose history says they may not run when planned: {code, term, label, text}
     no_credit: list[dict] = field(default_factory=list) # courses in the plan that no tracked program counts and that are over a limit
     message: str = ""
     stats: dict = field(default_factory=dict)
 
     def to_dict(self):
         return {"status": self.status, "message": self.message, "items": [i.to_dict() for i in self.items], "terms_used": self.terms_used,
-                "audits": self.audits, "issues": self.issues, "assumptions": self.assumptions, "skipped": self.skipped, "no_credit": self.no_credit, "stats": self.stats}
+                "audits": self.audits, "issues": self.issues, "assumptions": self.assumptions, "skipped": self.skipped, "no_credit": self.no_credit, "offering_notes": self.offering_notes, "stats": self.stats}
 
 
 def _iround(x: float) -> int:
@@ -175,7 +176,8 @@ class _Model:
                 break
         cand = {c for c in cand if cat.info(c) is not None}
         self.fixed_reps = set(self.fixed_term)
-        self.cands = sorted(c for c in cand if c not in self.fixed_reps and c not in self.forbid and self._plannable(c, c in explicit))
+        self.student_reps = {cat.rep(e.code) for e in self.student.enrollments}     # courses the student put in their own plan: never second-guessed by history
+        self.cands = sorted(c for c in cand if c not in self.fixed_reps and c not in self.forbid and not self._no_record(c) and self._plannable(c, c in explicit))
         self.universe = set(self.cands) | self.fixed_reps
 
     def _members(self, n: SelectNode) -> list[str]:
@@ -190,6 +192,25 @@ class _Model:
                 seen.add(r); out.append(r)
         return out
 
+    # ------------------------------------------------------------ offering history
+    def _pattern(self, c: str):
+        return self.cat.offering_for(c) if self.opt.use_offerings and self.cat.offerings else None
+
+    def _no_record(self, c: str) -> bool:
+        """History says it did not run in any recent term we checked, no coming schedule lists it, and the student did not put it in their own plan."""
+        p = self._pattern(c)
+        return bool(p and p.label == "no-recent-record" and not self.cat.announced_for(c) and c not in self.student_reps)
+
+    def _slot_blocked(self, c: str, sl) -> bool:
+        """True if this course should not be placed in this term: its school's published schedule for the term leaves it out, or it runs
+        only in the other season. A published schedule beats history."""
+        if sl.key in self.cat.announced_for(c):
+            return False
+        if sl.key in self.cat.announced_terms:
+            return True
+        p = self._pattern(c)
+        return bool(p and p.label in ("fall", "spring") and sl.spec.name != p.label)
+
     def _unschedulable(self, classes: set[str]) -> str | None:
         """Why no course in this class can ever be scheduled by the planner, or None. A completed course is never unschedulable."""
         if any(c in self.fixed_reps for c in classes):
@@ -202,6 +223,9 @@ class _Model:
             r = self.cat.requisites_for(c)
             if _person_gated(r, self.cat):
                 reasons.add("can only be entered with permission or placement")
+                continue
+            if self._no_record(c):
+                reasons.add("had no sections in the recent terms we checked; add it yourself if your school lists it")
                 continue
             return None
         return sorted(reasons)[0] if reasons else None
@@ -222,7 +246,7 @@ class _Model:
         self.x: dict[tuple[str, int], cp_model.IntVar] = {}
         for c in self.cands:
             for t, sl in enumerate(self.slots):
-                if t < self.first_free or (sl.spec.optional and self.opt.summers == "no"):
+                if t < self.first_free or (sl.spec.optional and self.opt.summers == "no") or self._slot_blocked(c, sl):
                     continue
                 self.x[c, t] = m.NewBoolVar(f"x_{c}_{t}")
             vs = [self.x[c, t] for t in range(self.T) if (c, t) in self.x]
@@ -652,6 +676,9 @@ class _Model:
             if d and t:
                 obj.append(min(d, 8) * (40 if fast else 8) * t * v)       # fast mode's objective is ~40x larger, so is its tolerance
         for (c, t), v in self.x.items():
+            p = self._pattern(c)
+            if p and p.label in ("rare", "new") and c not in self.student_reps:
+                obj.append((250 if fast else 50) * v)               # avoid courses that ran once or twice when anything else will do
             lvl = cat.info(c).level or 100
             obj.append((abs(lvl - (100 + 50 * prog[t])) // 50) * 3 * v)
             obj.append(int(abs(cat.info(c).credits_min - 3.0) * 4) * v)          # prefer ordinary ~3-credit courses over 1-credit labs / 6-credit intensives when a pool allows either
@@ -815,6 +842,13 @@ def _generate_once(cat: CatalogView, student: StudentRecord, programs: list[str]
             items.append(PlannedItem(None, "Free elective", M.elective_credits, t, "free_elective"))
     items.sort(key=lambda i: (i.term, i.code or "~"))
     res.items = items
+    if opt.use_offerings and cat.offerings:
+        from degreebuddy.offerings import describe
+        for i in items:
+            p = i.code and cat.offering_for(i.code)
+            if p and p.label in ("rare", "new") and cat.rep(i.code) not in M.student_reps:
+                res.offering_notes.append({"code": i.code, "term": i.term, "label": p.label, "text": (describe(p) or "") + ". Check the schedule of classes and keep a backup in case it does not run."})
+        res.assumptions = [a for a in res.assumptions if "does not say which terms" not in a] + ["Offering history: courses with no sections in recent terms are not scheduled, and fall-only or spring-only courses are placed in their season. This is history, not a promise; check the schedule of classes before you register."]
     res.terms_used = len({i.term for i in items if not M.slots[i.term].spec.optional})
     # ---- verify with the engine (the source of truth)
     rec = StudentRecord(list(student.enrollments) if opt.lock_planned else [e for e in student.enrollments if e.status != "planned"], student.profile, student.terms,

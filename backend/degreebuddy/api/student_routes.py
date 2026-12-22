@@ -128,6 +128,7 @@ class PlanOptionsIn(BaseModel):
     max_credits: float | None = Field(default=None, ge=1, le=24)
     light_seasons: list[Literal["fall", "spring", "winter"]] = Field(default_factory=list, max_length=3)
     time_limit_s: float = Field(default=15.0, ge=1, le=30)
+    use_offerings: bool = True
 
 
 class GenerateIn(BaseModel):
@@ -228,7 +229,7 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
         try:
             o = body.options
             res = generate_plan(cat, body.student.to_record(cat.cfg), body.programs,
-                                PlanOptions(regular_terms=o.regular_terms, summers=o.summers, load=o.load, lock_planned=o.lock_planned, max_credits=o.max_credits, light_seasons=tuple(o.light_seasons), time_limit_s=o.time_limit_s))
+                                PlanOptions(regular_terms=o.regular_terms, summers=o.summers, load=o.load, lock_planned=o.lock_planned, max_credits=o.max_credits, light_seasons=tuple(o.light_seasons), time_limit_s=o.time_limit_s, use_offerings=o.use_offerings))
         except ValueError as e:
             raise HTTPException(422, str(e))
         finally:

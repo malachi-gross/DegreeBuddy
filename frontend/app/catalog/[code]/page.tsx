@@ -1,4 +1,5 @@
 "use client";
+import { OfferingLine } from "@/components/OfferingTag";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { use } from "react";
@@ -31,6 +32,7 @@ export default function CoursePage({ params }: { params: Promise<{ code: string 
             <span className="rounded-md bg-surface/80 px-3 py-1">{c.credits[0] === c.credits[1] ? unitWord(c.credits[0], unit) : `${c.credits[0]}–${c.credits[1]} ${unit}`}</span>
             {c.grading && <span className="rounded-md bg-surface/80 px-3 py-1">{c.grading}</span>}
           </div>
+          <OfferingLine offering={c.offering} />
           <div className="mt-4"><AddToPlan code={c.code} title={c.title} credits={c.credits[0]} /></div>
         </div>
         <div className="p-5 sm:px-7 sm:pb-7">

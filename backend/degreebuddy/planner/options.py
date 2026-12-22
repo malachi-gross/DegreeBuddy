@@ -14,6 +14,7 @@ class PlanOptions:
     light_cap: float | None = None          # None = the school's setting
     max_credits: float | None = None  # student cap for every regular term (never below the term's own minimum)
     light_seasons: tuple = ()         # term names (e.g. "spring") that get the light cap
+    use_offerings: bool = True        # follow offering history when the school has any (no-record courses out, seasonal courses in season, rare ones avoided)
 
     def __post_init__(self):
         if self.summers not in ("no", "avoid", "use"): raise ValueError("summers must be no|avoid|use")

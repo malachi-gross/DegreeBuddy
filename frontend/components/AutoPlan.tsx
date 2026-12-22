@@ -87,7 +87,13 @@ export default function AutoPlan({ edition, plan, programs, names, seasons, unit
               <details className="text-sm"><summary className="cursor-pointer font-semibold">What this plan assumes ({r.assumptions.length})</summary>
                 <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs text-ink-2">{r.assumptions.map((a, i) => <li key={i}>{a}</li>)}</ul></details>
             )}
-            <p className="text-xs text-ink-2">The catalog does not say which terms a course is offered, so check the schedule of classes before you register.</p>
+            {(r.offering_notes?.length ?? 0) > 0 && (
+              <div role="note" className="rounded-2xl bg-warn-bg px-3.5 py-2.5 text-sm">
+                <strong>Keep a backup for {r.offering_notes!.length === 1 ? "this course" : "these courses"}.</strong>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">{r.offering_notes!.map((n) => <li key={n.code}><b>{n.code}</b>: {n.text}</li>)}</ul>
+              </div>
+            )}
+            {!r.assumptions.some((a) => a.startsWith("Offering history")) && <p className="text-xs text-ink-2">Check the schedule of classes before you register: this plan does not know which terms each course runs.</p>}
             <div className="flex gap-2">
               {usable && <button onClick={() => onPreview(r, opt)} className="flex-1 rounded-md bg-ink py-3 font-semibold text-on-ink">Preview on the board</button>}
               <button onClick={() => run.reset()} className="flex-1 rounded-md bg-canvas py-3 font-semibold">Change options</button>

@@ -37,6 +37,9 @@ class CatalogView:
                  links: list[tuple[str, str]] = (), cfg: EngineConfig | None = None):
         self.cfg = cfg or EngineConfig()
         self.label = ""                  # the catalog year this view was built from ("2025-26"), for messages
+        self.offerings: dict = {}        # course code -> OfferingPattern (history of which terms it ran); empty when the school has no schedule data
+        self.announced: dict[str, set[str]] = {}   # course code -> coming terms whose published schedule lists it
+        self.announced_terms: set[str] = set()     # coming terms whose schedule is published (a course missing from one is not offered then)
         self.courses, self.requisites, self.programs = courses, requisites, programs
         self._parent: dict[str, str] = {}
         for a, b in links:
@@ -126,4 +129,21 @@ class CatalogView:
         ed = session.get(CatalogEdition, edition_id)
         view = cls(courses, reqs, programs, links, cfg)
         view.label = ed.label if ed else ""
+        if ed is not None:
+            from degreebuddy.db.models import Term
+            from degreebuddy.offerings.store import announced_terms, load_patterns
+            view.offerings = load_patterns(session, ed.school_id)
+            view.announced = announced_terms(session, ed.school_id)
+            view.announced_terms = {t.code for t in session.query(Term).filter_by(school_id=ed.school_id, kind="announced", complete=True)}
         return view
+
+    def offering_for(self, code: str):
+        """The offering history for a course under any code it is known by (cross-listings, retired codes, honors); the best-covered one, or None."""
+        found = [self.offerings[x] for x in self.eq(code) if x in self.offerings]
+        return max(found, key=lambda p: (len(p.terms), p.label is not None)) if found else None
+
+    def announced_for(self, code: str) -> set[str]:
+        out: set[str] = set()
+        for x in self.eq(code):
+            out |= self.announced.get(x, set())
+        return out

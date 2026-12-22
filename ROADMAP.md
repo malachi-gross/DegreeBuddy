@@ -390,8 +390,9 @@ UNC posted Fall 2024 classes on March 11 and opened carts on March 17, 2024. Duk
 
 ### Phase 3: offering history
 
-- [ ] Write down the registrar permission already received (section 12).
-- [ ] Build UNC and NC State readers, then labels, then Auto-plan rules.
+- [ ] Write down the registrar permission already received (section 12): still needs the details from you.
+- [x] Tables, storage, labels, Auto-plan rules and the labels in the UI are built and tested against fixtures.
+- [ ] Build the UNC and NC State readers (they feed the same tables; waiting on what the permission covers).
 - [ ] **Exit:** the UNC test cases in section 5 pass, and 20 courses per school match a manual check.
 
 ### Phase 4: Registration Day pilot

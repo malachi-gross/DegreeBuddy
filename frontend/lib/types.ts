@@ -63,9 +63,9 @@ export interface Calendar { slots: Slot[]; terms: { name: string; optional: bool
 export interface PlanItem { code: string | null; title: string; credits: number; term: number; kind: "course" | "free_elective"; flags: string[] }
 export interface GeneratedPlan {
   status: "ok" | "verified_with_gaps" | "failed_verification" | "infeasible" | "error";
-  message: string; items: PlanItem[]; terms_used: number; audits: Audit[]; issues: Issue[]; assumptions: string[]; skipped?: { code: string; reason: string }[]; no_credit?: NoCredit[]; stats: Record<string, unknown>;
+  message: string; items: PlanItem[]; terms_used: number; audits: Audit[]; issues: Issue[]; assumptions: string[]; skipped?: { code: string; reason: string }[]; no_credit?: NoCredit[]; offering_notes?: { code: string; term: number; label: string; text: string }[]; stats: Record<string, unknown>;
 }
-export interface PlanOptions { regular_terms: number; summers: "no" | "avoid" | "use"; load: "light" | "balanced" | "fast"; lock_planned: boolean; max_credits?: number | null; light_seasons?: ("fall" | "spring" | "winter")[] }
+export interface PlanOptions { regular_terms: number; summers: "no" | "avoid" | "use"; load: "light" | "balanced" | "fast"; lock_planned: boolean; max_credits?: number | null; light_seasons?: ("fall" | "spring" | "winter")[]; use_offerings?: boolean }
 export interface School {
   slug: string;
   name: string;
@@ -82,7 +82,9 @@ export interface School {
   editions?: { id: number; label: string; status?: string }[];     // every catalog year we have, oldest first
 }
 
-export interface CourseSummary { code: string; title: string; credits: [number, number]; attributes: Record<string, string[]> }
+/** How often a course has run, from the school's schedule history. `text` is worded as history ("Ran in 5 of the last 5 falls"). */
+export interface Offering { label: "every-term" | "fall" | "spring" | "sometimes" | "rare" | "new" | "no-recent-record"; text: string | null }
+export interface CourseSummary { code: string; title: string; credits: [number, number]; attributes: Record<string, string[]>; offering?: Offering | null }
 export interface CourseDetail extends CourseSummary {
   description: string; grading: string | null; repeat_rules: string | null; requisites_text: string; source_url: string;
   requisites: { rules: { root: ReqNode | null; unparsed: string | null }; confidence: string; status: string } | null;

@@ -23,7 +23,7 @@ Real example: `schools/ncsu/` (NC State; same CourseLeaf platform, different pag
 ## Run
 ```
 cd backend
-python -m pytest degreebuddy/tests                  # 225 tests, SQLite, no network
+python -m pytest degreebuddy/tests                  # 255 tests, SQLite, no network
 TEST_DATABASE_URL=postgresql://... python -m pytest degreebuddy/tests   # same suite on real Postgres (recreates tables: use a throwaway database)
 cp .env.example .env                               # set DATABASE_URL to your Supabase database
 DATABASE_URL=... python -m alembic upgrade head
@@ -61,3 +61,7 @@ Sign-in is optional: signed-out students keep their plan in the browser. Signed-
 - **Mail:** `ConsoleMailer` (dev) prints the link to the server log. **Production needs a real mailer** (implement the `Mailer` protocol in `auth/mailer.py`) and the app and API served same-site, because the cookie is `SameSite=Lax`.
 - **Dev only:** `DEGREEBUDDY_DEV_ALLOW_ANY_EMAIL=1` skips the domain allowlist. Never set it in production.
 - Migration `0002` adds `app_user`, `login_token`, `auth_session`, `plan`, `plan_version`.
+
+## Offering history (`offerings/`)
+
+`offerings.compute_pattern` turns the terms a course ran into a label (every term, fall, spring, sometimes, rare, new, no recent record, or none when a season has no coverage). Sections live in `term` / `section` / `seat_reading` tables, loaded with `python -m degreebuddy.tools.load_offerings` or a `CourseSource`. The planner reads the labels through `CatalogView.offerings` (see `planner/generate.py`, `_no_record` and `_slot_blocked`); `PlanOptions.use_offerings=False` ignores them. Wording stays "ran in", never "will run".
