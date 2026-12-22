@@ -119,3 +119,7 @@ export interface ImportRow {
 }
 export interface ImportFileNote { name: string; ok: boolean; message: string | null; code?: string; rows: number }
 export interface ImportResult { files: ImportFileNote[]; rows: ImportRow[] }
+
+export interface SwapOption { code: string; title: string; credits: number; term: number; certainty: "sure" | "check"; credit_delta: number; reasons: string[]; offering: Offering | null }
+export interface SwapResult { dropped: string; term: number; swaps: SwapOption[]; blocked: { code: string; reasons: string[] }[]; needed: boolean; message: string }
+export interface Flex { code: string; label: "flexible" | "watch" | "critical"; needed: boolean; sure: number; options: number; swaps: SwapOption[] }

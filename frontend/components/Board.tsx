@@ -1,6 +1,6 @@
 "use client";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
-import { ChevronDown, ChevronRight, CircleCheck, Circle, Clock, GripVertical, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleCheck, Circle, Clock, GripVertical, LifeBuoy, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { createContext, useContext, useState } from "react";
 import { useSchool } from "@/app/providers";
@@ -28,12 +28,14 @@ interface Props {
   onAddCourse?: (c: PlannedCourse) => void;       // the one-click fixes in requisite warnings
   onOverride?: (code: string, o: CourseOverride | null) => void;
   onConfirmGrades?: (items: { code: string; grade: string }[]) => void;
+  onSwap?: (code: string) => void;                // "can't get into this class"
+  onBackup?: (term: number) => void;              // "what if I don't get in" for one term
 }
 
 const FREE_TAG: Tag = { label: "Elective", color: "#9aa3b2" };     // same label and color as courses that count toward no program
 const STATUS_ICON = { planned: <Circle size={15} />, in_progress: <Clock size={15} />, completed: <CircleCheck size={15} /> } as const;
 
-function CourseRow({ c, tag, warnings, slots, candidates, onOverride, onConfirmGrades, onMoveCourse, onAddCourse, onRemove, onStatus, overlay, suggested }: { c: PlannedCourse; tag: Tag; warnings: Issue[]; candidates?: { code: string; title: string }[]; onOverride?: (code: string, o: CourseOverride | null) => void; onConfirmGrades?: (items: { code: string; grade: string }[]) => void; slots?: Slot[]; onMoveCourse?: (code: string, term: number) => void; onAddCourse?: (c: PlannedCourse) => void; onRemove?: () => void; onStatus?: (s: PlannedCourse["status"]) => void; overlay?: boolean; suggested?: boolean }) {
+function CourseRow({ onSwap, c, tag, warnings, slots, candidates, onOverride, onConfirmGrades, onMoveCourse, onAddCourse, onRemove, onStatus, overlay, suggested }: { onSwap?: () => void; c: PlannedCourse; tag: Tag; warnings: Issue[]; candidates?: { code: string; title: string }[]; onOverride?: (code: string, o: CourseOverride | null) => void; onConfirmGrades?: (items: { code: string; grade: string }[]) => void; slots?: Slot[]; onMoveCourse?: (code: string, term: number) => void; onAddCourse?: (c: PlannedCourse) => void; onRemove?: () => void; onStatus?: (s: PlannedCourse["status"]) => void; overlay?: boolean; suggested?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: c.code, disabled: overlay || suggested });
   const errs = warnings.filter((w) => w.severity === "error");
   const name = c.placeholder ? "Free elective" : c.code;
@@ -49,6 +51,11 @@ function CourseRow({ c, tag, warnings, slots, candidates, onOverride, onConfirmG
         {c.term >= 0 && onStatus && !suggested && !c.placeholder && (
           <Select label={`Status of ${c.code}`} value={c.status} onChange={onStatus} icon={STATUS_ICON[c.status]} className={`!p-1 ${c.status === "planned" ? "text-ink-2" : c.status === "completed" ? "!text-ok" : "!text-part"}`}
             options={[{ value: "planned", label: "Planned" }, { value: "in_progress", label: "In progress" }, { value: "completed", label: "Done" }]} />
+        )}
+        {onSwap && !suggested && c.status === "planned" && c.term >= 0 && !c.placeholder && (
+          <button onClick={onSwap} aria-label={`Can't get into ${c.code}? Find a replacement`} title="Can't get in? Find a replacement" className="print:hidden rounded p-0.5 opacity-0 hover:bg-ink/10 focus-visible:opacity-100 group-hover:opacity-60 group-hover:hover:opacity-100 [@media(hover:none)]:opacity-60">
+            <LifeBuoy size={14} />
+          </button>
         )}
         {onRemove && !suggested && (
           <button onClick={onRemove} aria-label={`Remove ${name}`} className="print:hidden -mr-1 rounded p-0.5 opacity-0 hover:bg-ink/10 focus-visible:opacity-100 group-hover:opacity-60 group-hover:hover:opacity-100 [@media(hover:none)]:opacity-60">
@@ -79,7 +86,7 @@ function FreeGroup({ items, render }: { items: PlannedCourse[]; render: (c: Plan
   );
 }
 
-function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, locked, empty, collapsible }: { term: number; label: string; credits: number; children: React.ReactNode; onAdd: () => void; wide?: boolean; cap?: number; extra?: boolean; locked?: boolean; empty?: boolean; collapsible?: boolean }) {
+function TermColumn({ onBackup, term, label, credits, children, onAdd, wide, cap, extra, locked, empty, collapsible }: { onBackup?: () => void; term: number; label: string; credits: number; children: React.ReactNode; onAdd: () => void; wide?: boolean; cap?: number; extra?: boolean; locked?: boolean; empty?: boolean; collapsible?: boolean }) {
   const unit = short(useContext(UnitContext));
   const [open, setOpen] = useState(true);
   const folded = !!collapsible && !open;
@@ -105,6 +112,7 @@ function TermColumn({ term, label, credits, children, onAdd, wide, cap, extra, l
               </button>
             ) : label}
           </h2>
+          {onBackup && <button onClick={onBackup} title="Which classes need a backup if you don't get in" className="print:hidden shrink-0 rounded px-1.5 py-0.5 text-xs font-bold hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white">Backups</button>}
           <span className={`shrink-0 text-xs font-bold uppercase tracking-wide tabular-nums ${heavy ? "text-[#ffc9bd]" : "opacity-85"}`}>{credits}{cap ? ` / ${cap}` : ""} {unit}{heavy ? " · heavy" : ""}</span>
         </div>
         {cap !== undefined && <div aria-hidden className="mt-1.5 h-1.5 rounded-sm bg-surface/25"><div className={`h-full rounded-sm ${heavy ? "bg-[#ff8a75]" : "bg-accent"}`} style={{ width: `${pct}%` }} /></div>}
@@ -137,7 +145,7 @@ function Legend({ tags, inline }: { tags: Tag[]; inline?: boolean }) {
   );
 }
 
-export default function Board({ plan, slots, suggested, tagFor, issues, onMove, onRemove, onAdd, onStatus, onAddCourse, onOverride, onConfirmGrades }: Props) {
+export default function Board({ plan, slots, suggested, tagFor, issues, onMove, onRemove, onAdd, onStatus, onAddCourse, onOverride, onConfirmGrades, onSwap, onBackup }: Props) {
   const { school } = useSchool();
   const before = beforeLabel(school);
   const locked = !!suggested?.size;
@@ -156,7 +164,7 @@ export default function Board({ plan, slots, suggested, tagFor, issues, onMove, 
     if (plan.courses.find((c) => c.code === code)?.term !== term) { onMove(code, term); setLive(`${code} moved to ${term < 0 ? before : slots.find((x) => x.ordinal === term)?.label ?? "another term"}`); }
   }
   const dragged = plan.courses.find((c) => c.code === active);
-  const row = (c: PlannedCourse) => <CourseRow key={c.code} c={c} tag={c.placeholder ? FREE_TAG : tagFor(c.code)} warnings={issuesFor(c)} slots={slots} onMoveCourse={onMove} onAddCourse={onAddCourse} onOverride={onOverride} onConfirmGrades={onConfirmGrades} candidates={plan.courses.filter((x) => !x.placeholder && x.code !== c.code).map((x) => ({ code: x.code, title: x.title }))} suggested={suggested?.has(c.code)}
+  const row = (c: PlannedCourse) => <CourseRow key={c.code} c={c} tag={c.placeholder ? FREE_TAG : tagFor(c.code)} warnings={issuesFor(c)} slots={slots} onMoveCourse={onMove} onAddCourse={onAddCourse} onOverride={onOverride} onConfirmGrades={onConfirmGrades} candidates={plan.courses.filter((x) => !x.placeholder && x.code !== c.code).map((x) => ({ code: x.code, title: x.title }))} suggested={suggested?.has(c.code)} onSwap={onSwap ? () => onSwap(c.code) : undefined}
     onRemove={() => onRemove(c.code)} onStatus={(st) => onStatus(c.code, st)} />;
   // real courses first, then the free-elective slots folded into one line
   const render = (t: number) => {
@@ -185,7 +193,7 @@ export default function Board({ plan, slots, suggested, tagFor, issues, onMove, 
         {years.map((yr, yi) => (
           <div key={yi} className="grid grid-cols-1 items-start gap-3.5 @xl:[grid-template-columns:repeat(var(--a),minmax(0,1fr))] @3xl:[grid-template-columns:repeat(var(--b),minmax(0,1fr))]" style={{ "--a": Math.min(yr.length, 2), "--b": yr.length } as React.CSSProperties}>
             {yr.map((sl) => (
-              <TermColumn key={sl.ordinal} empty={by(sl.ordinal).length === 0 && loadIssues(sl.ordinal).length === 0} term={sl.ordinal} label={sl.label} credits={sum(sl.ordinal)} cap={sl.credit_max} extra={sl.optional} locked={locked} onAdd={() => onAdd(sl.ordinal)}>
+              <TermColumn key={sl.ordinal} empty={by(sl.ordinal).length === 0 && loadIssues(sl.ordinal).length === 0} term={sl.ordinal} label={sl.label} credits={sum(sl.ordinal)} cap={sl.credit_max} extra={sl.optional} locked={locked} onAdd={() => onAdd(sl.ordinal)} onBackup={onBackup && !locked && by(sl.ordinal).some((c) => c.status === "planned" && !c.placeholder) ? () => onBackup(sl.ordinal) : undefined}>
                 {render(sl.ordinal)}
                 {loadIssues(sl.ordinal).map((i, k) => <p key={k} className="border-t border-t-ink/15 px-3 py-1.5 text-xs text-warn-ink">{i.message}</p>)}
               </TermColumn>

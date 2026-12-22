@@ -10,6 +10,7 @@ import { BuddyAvatar } from "@/components/buddy/BuddyMark";
 import AutoPlan from "@/components/AutoPlan";
 import Detail from "@/components/audit/Detail";
 import ProgressBanner from "@/components/audit/ProgressBanner";
+import { BackupCheck, SwapDialog } from "@/components/SwapDialog";
 import Board, { UnitContext, type Tag } from "@/components/Board";
 import ImportDialog from "@/components/ImportDialog";
 import WhatIf from "@/components/WhatIf";
@@ -46,6 +47,8 @@ export default function PlanPage() {
   const [importing, setImporting] = useState(false);
   const [advisor, setAdvisor] = useState(false);
   const [whatIf, setWhatIf] = useState(false);
+  const [swapFor, setSwapFor] = useState<string | null>(null);
+  const [backupTerm, setBackupTerm] = useState<number | null>(null);
   const [autoOpen, setAutoOpen] = useState(false);
   const [leftOut, setLeftOut] = useState<{ code: string; reason: string }[]>([]);   // requirements the last accepted auto-plan could not schedule
   const [preview, setPreview] = useState<{ result: GeneratedPlan; opt: PlanOptions } | null>(null);
@@ -222,13 +225,17 @@ export default function PlanPage() {
             <button onClick={() => setLeftOut([])} aria-label="Dismiss" className="rounded-md p-0.5 hover:bg-surface/70"><X size={16} /></button>
           </div>
         )}
-        <DecisionsContext.Provider value={{ focus: focusCode, openAll: () => setDecisionsOpen(true), edit: (c) => { setDecisionsOpen(false); setFocusCode(c); }, clearFocus: () => setFocusCode(null) }}><UnitContext.Provider value={unit}><Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} onAddCourse={addCourse} onOverride={setOverride} onConfirmGrades={setGradeFloors} /></UnitContext.Provider></DecisionsContext.Provider>
+        <DecisionsContext.Provider value={{ focus: focusCode, openAll: () => setDecisionsOpen(true), edit: (c) => { setDecisionsOpen(false); setFocusCode(c); }, clearFocus: () => setFocusCode(null) }}><UnitContext.Provider value={unit}><Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} onAddCourse={addCourse} onOverride={setOverride} onConfirmGrades={setGradeFloors} onSwap={student && auditSlugs.length > 0 ? setSwapFor : undefined} onBackup={student && auditSlugs.length > 0 ? setBackupTerm : undefined} /></UnitContext.Provider></DecisionsContext.Provider>
         </div>
       </main>
       {decisionsOpen && <DecisionsPanel courses={plan.courses} onClose={() => setDecisionsOpen(false)} onEdit={(c) => { setDecisionsOpen(false); setFocusCode(c); }}
         onUndo={(c) => setOverride(c, null)} onClearGrade={clearGradeFloor} />}
       {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail.slug} section={detail.section} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
       {autoOpen && <AutoPlan unit={unit} lightCap={calendar.data.light_cap ?? 15} maxChoices={calendar.data.max_credit_choices ?? [12, 13, 14, 15, 16, 17]} seasons={seasons} edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
+      {swapFor && student && <SwapDialog edition={edition} student={student} programs={auditSlugs} code={swapFor} onClose={() => setSwapFor(null)}
+        onReplace={(from, o) => { removeCourse(from); addCourse({ code: o.code, title: o.title, credits: o.credits, term: o.term, status: "planned", source: "resident" }); }} />}
+      {backupTerm !== null && student && <BackupCheck edition={edition} student={student} programs={auditSlugs} term={backupTerm} termLabel={slots.find((x) => x.ordinal === backupTerm)?.label ?? ""} onClose={() => setBackupTerm(null)}
+        onSwap={(c) => { setBackupTerm(null); setSwapFor(c); }} />}
       {whatIf && student && <WhatIf edition={edition} student={student} programs={programs.data ?? []} tracked={tracked} trackedAudits={audit.data?.audits ?? []} names={names} onTrack={toggleProgram} onClose={() => setWhatIf(false)} />}
       {!advisor && (
         <button onClick={() => setAdvisor(true)} title="Ask Buddy about your plan"

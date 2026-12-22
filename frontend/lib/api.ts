@@ -1,4 +1,4 @@
-import type { NoCredit, ImportResult, Calendar, Me, PlanData, PlanMeta, PlanFull, PlanVersionMeta, GeneratedPlan, PlanOptions, PoolFilter, Audit, CourseDetail, CourseSummary, Issue, NodeResult, ProgramDetail, ProgramSummary, School, SharedPlanOut, ShareMeta, StudentIn } from "./types";
+import type { NoCredit, ImportResult, Calendar, Me, PlanData, PlanMeta, PlanFull, PlanVersionMeta, GeneratedPlan, PlanOptions, SwapResult, Flex, PoolFilter, Audit, CourseDetail, CourseSummary, Issue, NodeResult, ProgramDetail, ProgramSummary, School, SharedPlanOut, ShareMeta, StudentIn } from "./types";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -51,6 +51,10 @@ export const api = {
   calendar: (ed: number, cohort: string) => call<Calendar>(`/editions/${ed}/calendar?${new URLSearchParams({ cohort, count: "41" })}`),
   generate: (ed: number, student: StudentIn, programs: string[], options: PlanOptions) =>
     post<GeneratedPlan>(`/editions/${ed}/plan/generate`, { student, programs, options: { ...options, time_limit_s: 20 } }),
+  swaps: (ed: number, student: StudentIn, programs: string[], code: string) =>
+    post<SwapResult>(`/editions/${ed}/plan/swaps`, { student, programs, code }),
+  flexibility: (ed: number, student: StudentIn, programs: string[], term: number) =>
+    post<{ term: number; courses: Flex[] }>(`/editions/${ed}/plan/flexibility`, { student, programs, term }),
   checkRequisites: (ed: number, student: StudentIn, code: string, term: number) =>
     post<NodeResult>(`/editions/${ed}/requisites/check`, { student, code, term }),
 
