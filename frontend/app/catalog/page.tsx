@@ -69,7 +69,11 @@ export default function Catalog() {
         ))}
         {(attrs.data?.length ?? 0) > 0 && (
           <SearchSelect label="Requirement it satisfies" placeholder="Search requirements" prefix="Counts toward" className="max-w-full sm:ml-2" value={attr} onChange={(v) => { setAttr(v); setPage(0); }}
-            options={[{ value: "", label: "Anything" }, ...(attrs.data ?? []).map((a) => ({ value: a.value, label: `${labelOf(a.value)} (${a.count})` }))]} />
+            options={[{ value: "", label: "Anything" }, ...(attrs.data ?? []).map((a) => {
+              // students know the abbreviation (FC-AESTH) better than the long name, so it leads; schools whose tags are already plain names show just the name
+              const name = labelOf(a.value);
+              return { value: a.value, label: name === a.value ? `${a.value} (${a.count})` : `${a.value} · ${name} (${a.count})`, short: a.value };
+            })]} />
         )}
         {filtered && <button type="button" onClick={() => { setSubject(""); setLevel(0); setAttr(""); setPage(0); }} className="ml-auto inline-flex items-center gap-1 text-sm font-semibold underline"><X size={14} aria-hidden />Clear filters</button>}
       </div>

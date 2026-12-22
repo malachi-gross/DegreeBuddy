@@ -3,7 +3,7 @@ import * as RadixSelect from "@radix-ui/react-select";
 import { ArrowLeftRight, Check, ChevronDown, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
-export interface Option<T extends string | number> { value: T; label: string; hint?: string; icon?: ReactNode }
+export interface Option<T extends string | number> { value: T; label: string; hint?: string; icon?: ReactNode; short?: string }   // short: what the closed button shows instead of the full label
 
 /** Custom dropdown (Radix Select: keyboard, type-ahead, screen-reader labels). Values may be strings or numbers.
  *  `tone="band"` is for use on the school-colored header. */
@@ -83,7 +83,7 @@ export function SearchSelect<T extends string | number>({ value, onChange, optio
       <button ref={btn} type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => { if (open) close(); else { const r = btn.current?.getBoundingClientRect(); setFlip(!!r && r.left + 330 > window.innerWidth); setOpen(true); } }}
         className={`inline-flex min-w-0 max-w-full items-center gap-2 rounded-md border-2 border-ink bg-surface px-3 py-1.5 text-sm font-bold text-ink transition-colors hover:bg-tint ${className}`}>
         {prefix && <span className="shrink-0 text-xs font-bold uppercase tracking-wide opacity-70">{prefix}</span>}
-        <span className="min-w-0 truncate">{current?.label ?? ""}</span><ChevronDown size={15} aria-hidden className="shrink-0" />
+        <span className="min-w-0 truncate">{current?.short ?? current?.label ?? ""}</span><ChevronDown size={15} aria-hidden className="shrink-0" />
       </button>
       {open && (
         <div className={`absolute ${flip ? "right-0" : "left-0"} top-full z-[100] mt-1.5 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-md border-2 border-ink bg-surface text-ink shadow-[5px_5px_0_var(--color-accent)]`}>
