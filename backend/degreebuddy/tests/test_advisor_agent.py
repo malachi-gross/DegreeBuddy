@@ -237,3 +237,19 @@ def test_tool_loop_is_bounded(rig):
     ev = events(c.post("/advisor/stream", json=body(eid, []), headers=H))
     assert len(model.calls) == 8 and ev[-1]["type"] == "done"
     assert "ran out of steps" in "".join(e.get("text", "") for e in ev)
+
+
+def test_disabled_without_key_and_status(tmp_path, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("DEGREEBUDDY_COOKIE_SECURE", "0")
+    factory = make_session_factory(test_engine(f"{tmp_path}/off.db"))
+    with factory() as s:
+        ingest(s)
+        sc = s.query(School).first()
+        sc.config = {**sc.config, "email_domains": ["demo.edu"]}
+        s.commit()
+    mail = MemoryMailer()
+    app = create_app(factory, mailer=mail)
+    assert client(app).get("/advisor/status").json() == {"enabled": False}
+    c, _ = sign_in(app, mail)
+    assert c.post("/advisor/stream", json=body(1, []), headers=H).status_code == 503

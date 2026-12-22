@@ -137,3 +137,22 @@ input[class*="bg-transparent"]:focus-visible { outline: none; }
 .hero-theme { --color-accent: var(--h-accent); --color-accent-ink: var(--h-ink); --color-deep: var(--h-deep); --color-tint: var(--h-tint); }
 [data-theme="dark"] .hero-theme { --color-tint: color-mix(in srgb, var(--h-accent) 20%, #181c26); --color-canvas: color-mix(in srgb, var(--h-accent) 9%, #11151d); }
 @keyframes marquee { to { transform: translateX(-50%); } }
+
+/* Buddy: the waypoint D "draws its route" while thinking; the caret blinks while text streams. Still when the person prefers less motion. */
+@keyframes buddy-route { 0% { stroke-dashoffset: 100; } 55%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -100; } }
+@keyframes buddy-dot { 0%, 35% { transform: scale(.55); opacity: .55; } 60% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes buddy-caret { 50% { opacity: 0; } }
+@keyframes buddy-shimmer { to { background-position: -200% 0; } }
+@keyframes buddy-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.buddy-route { stroke-dasharray: 100; animation: buddy-route 1.9s ease-in-out infinite; }
+.buddy-dot { transform-box: fill-box; transform-origin: center; animation: buddy-dot 1.9s ease-in-out infinite; }
+.buddy-caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -0.14em; background: currentColor; animation: buddy-caret 1s steps(1) infinite; }
+.buddy-shimmer { color: transparent; background: linear-gradient(90deg, var(--color-ink-2) 35%, color-mix(in srgb, var(--color-ink-2) 30%, transparent) 50%, var(--color-ink-2) 65%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; animation: buddy-shimmer 1.8s linear infinite; }
+.buddy-rise { animation: buddy-rise .22s ease-out both; }
+.buddy-skel { background: linear-gradient(90deg, color-mix(in srgb, var(--color-ink) 8%, transparent) 25%, color-mix(in srgb, var(--color-ink) 16%, transparent) 50%, color-mix(in srgb, var(--color-ink) 8%, transparent) 75%); background-size: 200% 100%; animation: buddy-shimmer 1.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .buddy-route { animation: none; stroke-dashoffset: 0; }
+  .buddy-dot, .buddy-caret, .buddy-rise { animation: none; }
+  .buddy-shimmer { animation: none; color: var(--color-ink-2); background: none; }
+  .buddy-skel { animation: none; }
+}

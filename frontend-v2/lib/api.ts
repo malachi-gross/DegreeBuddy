@@ -69,7 +69,6 @@ export const api = {
   planVersions: (id: string) => call<PlanVersionMeta[]>(`/plans/${id}/versions`),
   createShare: (plan_id: string, days = 90) => post<ShareMeta & { token: string }>("/shares", { plan_id, days }),
   advisorStatus: () => call<{ enabled: boolean }>("/advisor/status"),
-  advisorChat: (messages: { role: "user" | "assistant"; content: string }[], context: string, school: string) => post<{ reply: string }>("/advisor/chat", { messages, context, school }),
   shares: () => call<ShareMeta[]>("/shares"),
   revokeShare: (id: number) => send<unknown>("DELETE", `/shares/${id}`),
   sharedPlan: (token: string) => call<SharedPlanOut>(`/shared/${encodeURIComponent(token)}`),

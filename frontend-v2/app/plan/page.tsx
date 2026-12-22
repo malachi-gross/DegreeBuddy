@@ -1,10 +1,11 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Bot, Ellipsis, GitCompareArrows, ClipboardPaste, Eraser, FileDown, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { Ellipsis, GitCompareArrows, ClipboardPaste, Eraser, FileDown, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSchool } from "../providers";
-import AdvisorPanel from "@/components/AdvisorPanel";
+import BuddyPanel from "@/components/buddy/BuddyPanel";
+import { BuddyAvatar } from "@/components/buddy/BuddyMark";
 import AutoPlan from "@/components/AutoPlan";
 import Detail from "@/components/audit/Detail";
 import ProgressBanner from "@/components/audit/ProgressBanner";
@@ -15,7 +16,6 @@ import Onboarding from "@/components/Onboarding";
 import { Button, PlanSkeleton } from "@/components/ui";
 import CoursePicker from "@/components/CoursePicker";
 import { api } from "@/lib/api";
-import { nextSteps, tallyAudit } from "@/lib/audit";
 import PlanBar from "@/components/PlanBar";
 import { Menu, Popover } from "@/components/Menu";
 import DecisionsPanel, { DecisionsContext, decisionCount } from "@/components/DecisionsPanel";
@@ -129,8 +129,8 @@ export default function PlanPage() {
   const pickerSlots = calendar.data.slots.filter((x) => !x.optional || plan.showSummers || plan.courses.some((c) => c.term === x.ordinal) || (picker && x.ordinal === picker.term)).slice(0, Math.max(slots.length, 1));
 
   return (
-    <div className="mx-auto max-w-[1500px]">
-      <main className="min-w-0">
+    <div className={`mx-auto max-w-[1500px] ${advisor ? "lg:flex lg:items-start lg:gap-5 max-lg:pb-[64vh]" : ""}`}>
+      <main className="min-w-0 flex-1">
         <PrintSheet title={school ? `${school.theme?.short_name ?? school.name} degree plan` : "Degree plan"} schoolName={school?.name ?? ""} catalogLabel={editions.length > 1 ? editionInfo?.label : null} entry={plan.entry} courses={plan.courses} slots={slots}
           audits={audits.filter((a) => tracked.includes(a.slug))} names={names} beforeLabel={beforeLabel(school)} unit={unit} degree={degree} />
         <div className="print:hidden">
@@ -219,18 +219,14 @@ export default function PlanPage() {
       {autoOpen && <AutoPlan unit={unit} lightCap={calendar.data.light_cap ?? 15} maxChoices={calendar.data.max_credit_choices ?? [12, 13, 14, 15, 16, 17]} seasons={seasons} edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
       {whatIf && student && <WhatIf edition={edition} student={student} programs={programs.data ?? []} tracked={tracked} trackedAudits={audit.data?.audits ?? []} names={names} onTrack={toggleProgram} onClose={() => setWhatIf(false)} />}
       {!advisor && (
-        <button onClick={() => setAdvisor(true)} title="Ask questions about your plan"
-          className="print:hidden fixed bottom-[4.75rem] right-4 z-20 inline-flex items-center gap-2 rounded-full border-2 border-ink bg-accent px-4 py-2.5 text-sm font-bold text-accent-ink shadow-pop hover:brightness-110 md:bottom-6 md:right-6">
-          <Bot size={18} aria-hidden />Ask buddy
+        <button onClick={() => setAdvisor(true)} title="Ask Buddy about your plan"
+          className="print:hidden fixed bottom-[4.75rem] right-4 z-20 inline-flex items-center gap-2.5 rounded-full border-2 border-ink bg-surface py-1.5 pl-1.5 pr-4 text-sm font-bold shadow-pop hover:bg-tint md:bottom-6 md:right-6">
+          <BuddyAvatar size={30} />Ask Buddy
         </button>
       )}
-      {advisor && <AdvisorPanel school={school?.name ?? "their school"} onClose={() => setAdvisor(false)} context={[
-        `School: ${school?.name}. Entry term: ${plan.entry.season} ${plan.entry.year}. Credits planned: ${total} of ${degree}.`,
-        `Tracked programs: ${tracked.map((s) => names[s] ?? s).join("; ") || "none"}.`,
-        ...slots.map((sl) => { const cs = plan.courses.filter((c) => c.term === sl.ordinal); return cs.length ? `${sl.label}: ${cs.map((c) => `${c.code} ${c.title} (${c.credits} cr, ${c.status})`).join("; ")}` : null; }).filter(Boolean) as string[],
-        plan.courses.some((c) => c.term < 0) ? `${beforeLabel(school)}: ${plan.courses.filter((c) => c.term < 0).map((c) => c.code).join(", ")}` : "",
-        ...(audit.data?.audits ?? []).map((a: Audit) => { const t = tallyAudit(a); return `Audit ${names[a.slug] ?? a.slug}: ${a.status}; done ${t.done}, in progress ${t.inprog}, planned ${t.planned}, to do ${t.missing}. Next steps: ${nextSteps(a, 6).map((x) => x.text).join("; ") || "none"}`; }),
-      ].filter(Boolean).join("\n").slice(0, 8800)} />}
+      {advisor && <BuddyPanel plan={plan} edition={edition} school={school?.theme?.short_name ?? school?.name ?? "your school"} slots={pickerSlots} names={names}
+        storageKey={`degreebuddy.buddy.${school?.slug ?? "x"}.${cloud.activeId ?? "local"}`} onClose={() => setAdvisor(false)}
+        replaceCourses={replaceCourses} toggleProgram={toggleProgram} addCourse={addCourse} />}
       {importing && edition != null && <ImportDialog edition={edition} slots={pickerSlots} have={new Set(plan.courses.map((c) => c.code))} entry={plan.entry} startSeasons={seasons} canMoveStart={!plan.courses.some((c) => c.term >= 0)} onMoveStart={setEntry} onImport={(cs) => cs.forEach(addCourse)} onClose={() => setImporting(false)} />}
       {picker !== null && <CoursePicker key={JSON.stringify(picker)} edition={edition} term={picker.term} suggest={picker.suggest} slots={pickerSlots} have={new Set(plan.courses.map((c) => c.code))} onPick={addCourse} onClose={() => setPicker(null)} />}
     </div>

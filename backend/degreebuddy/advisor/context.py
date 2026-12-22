@@ -74,9 +74,11 @@ class PlanContext:
         return sum(self.credits(e.code) for e in self.state.student.enrollments if e.term == ordinal)
 
     def next_open_term(self) -> int:
-        """The first regular term that is not yet a full load (what the plan page calls 'next term')."""
-        for s in self.slots(12):
-            if not s["optional"] and self.term_load(s["ordinal"]) < 12:
+        """The first regular term that is not yet a full load and has nothing finished or underway (a term in progress is not 'next')."""
+        enr = self.state.student.enrollments
+        for s in self.slots(14):
+            started = any(e.term == s["ordinal"] and e.status in ("completed", "in_progress") for e in enr)
+            if not s["optional"] and not started and self.term_load(s["ordinal"]) < 12:
                 return s["ordinal"]
         return 0
 
