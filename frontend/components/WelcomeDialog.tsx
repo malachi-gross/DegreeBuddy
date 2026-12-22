@@ -11,15 +11,16 @@ import { Button } from "./ui";
 const STEPS = ["Start term", "Your program", "Your courses"];
 
 /** First visit to a school: a full-page welcome, one question at a time. Skippable at any point; nothing here is permanent. */
-export default function WelcomePage({ school, programs, tracked, onToggle, entry, seasons, onEntry, onAutoPlan, onImport, busy, onClose }: {
+export default function WelcomePage({ school, programs, tracked, onToggle, entry, seasons, onEntry, onAutoPlan, onImport, busy, courseCount, onClose }: {
   school: School | null; programs: Program[]; tracked: string[]; onToggle: (slug: string) => void;
   entry: { year: number; season: string }; seasons: string[]; onEntry: (e: { year: number; season: string }) => void;
-  onAutoPlan: () => void; onImport: () => void; busy: boolean; onClose: () => void;
+  onAutoPlan: () => void; onImport: () => void; busy: boolean; courseCount: number; onClose: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   // while the import dialog is open on top of this page, Escape belongs to it
   useDialog(() => { if (!busy) onClose(); }, panel);
   const [step, setStep] = useState(0);
+  const imported = courseCount > 0;
   const [text, setText] = useState("");
   const t = school?.theme;
   const name = t?.short_name ?? school?.name ?? "your school";
@@ -49,7 +50,7 @@ export default function WelcomePage({ school, programs, tracked, onToggle, entry
           <div>
             <p className="text-sm font-bold text-ink-2" aria-live="polite">Step {step + 1} of {STEPS.length} · {STEPS[step]}</p>
             <h1 id="welcome-title" className="mt-1 font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-[2.6rem]">
-              {step === 0 ? <>Welcome to DegreeBuddy at {name}</> : step === 1 ? "What are you studying?" : "Add the courses you have"}
+              {step === 0 ? <>Welcome to DegreeBuddy at {name}</> : step === 1 ? "What are you studying?" : imported ? "Now plan the rest" : "Add the courses you have"}
             </h1>
             {step === 0 && (
               <>
@@ -78,12 +79,21 @@ export default function WelcomePage({ school, programs, tracked, onToggle, entry
             )}
             {step === 2 && (
               <>
-                <p className="mt-3 text-base text-ink-2">Bring in what you have taken, or let Auto-plan lay out every term.</p>
+                <p className="mt-3 text-base text-ink-2">{imported ? <><b className="text-ink"><Check size={15} className="mr-1 inline text-ok" aria-hidden />{courseCount} course{courseCount === 1 ? "" : "s"} added to your plan.</b> Auto-plan keeps them and fills the remaining terms around your requirements.</> : "Bring in what you have taken, or let Auto-plan lay out every term."}</p>
                 <div className="mt-4 space-y-2.5">
-                  <button className={choice} onClick={onImport}><ClipboardPaste size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Import courses I&apos;ve taken</b><span className="text-sm text-ink-2">Paste a transcript, degree audit or course list.</span></span></button>
-                  <button className={choice} onClick={() => { onClose(); onAutoPlan(); }}><Sparkles size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Build my plan</b><span className="text-sm text-ink-2">Auto-plan fills every term around your requirements.</span></span></button>
+                  {imported ? (
+                    <>
+                      <button className={choice} onClick={() => { onClose(); onAutoPlan(); }}><Sparkles size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Plan the rest of my degree</b><span className="text-sm text-ink-2">Auto-plan schedules what is left, term by term.</span></span></button>
+                      <button className={choice} onClick={onImport}><ClipboardPaste size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Import more courses</b><span className="text-sm text-ink-2">Add another transcript or list.</span></span></button>
+                    </>
+                  ) : (
+                    <>
+                      <button className={choice} onClick={onImport}><ClipboardPaste size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Import courses I&apos;ve taken</b><span className="text-sm text-ink-2">Paste a transcript, degree audit or course list. You can plan the rest right after.</span></span></button>
+                      <button className={choice} onClick={() => { onClose(); onAutoPlan(); }}><Sparkles size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Build my plan</b><span className="text-sm text-ink-2">Auto-plan fills every term around your requirements.</span></span></button>
+                    </>
+                  )}
                 </div>
-                <div className="mt-6 flex flex-wrap items-center gap-3">{back}<button onClick={onClose} className="text-sm font-bold underline underline-offset-2">Start with an empty plan</button></div>
+                <div className="mt-6 flex flex-wrap items-center gap-3">{!imported && back}<button onClick={onClose} className="text-sm font-bold underline underline-offset-2">{imported ? "Go to my plan and finish it myself" : "Start with an empty plan"}</button></div>
               </>
             )}
           </div>
