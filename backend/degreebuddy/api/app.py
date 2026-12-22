@@ -91,16 +91,18 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
         return out
 
     @app.get("/editions/{edition_id}/courses")
-    def courses(edition_id: int, q: str | None = None, subject: str | None = None, level: int | None = None, attr: str | None = None, limit: int = Query(25, le=100), offset: int = 0, s: Session = Depends(db)):
+    def courses(edition_id: int, q: str | None = None, subject: list[str] = Query([]), level: int | None = None, attr: list[str] = Query([]), limit: int = Query(25, le=100), offset: int = 0, s: Session = Depends(db)):
         published_edition(edition_id, s)
         query = s.query(Course).filter_by(edition_id=edition_id)
-        if subject:
-            query = query.filter(Course.subject == subject.upper())
+        subjects = [x.strip().upper() for x in subject if x.strip()]
+        if subjects:  # several departments: a course in any of them
+            query = query.filter(Course.subject.in_(subjects))
         if level is not None:  # 1 = 100-level ... 5 = 500 and above
             digits = func.substr(Course.number, 1, 1)
             query = query.filter(digits >= "5") if level >= 5 else query.filter(digits == str(level))
-        if attr:  # exact attribute value, any namespace
-            query = query.filter(cast(Course.attributes, String).like(f'%"{attr.replace(chr(34), "")}"%'))
+        wanted = [x.replace(chr(34), "") for x in attr if x.strip()]
+        if wanted:  # exact attribute values, any namespace; a course carrying any one of them
+            query = query.filter(or_(*[cast(Course.attributes, String).like(f'%"{x}"%') for x in wanted]))
         if q:
             like = f"%{q.strip()}%"
             # a course code matches with or without the space, hyphen or case: "comp550", "COMP-550" and "comp 550" all find COMP 550

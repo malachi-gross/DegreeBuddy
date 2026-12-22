@@ -50,8 +50,10 @@ export function Select<T extends string | number>({ value, onChange, options, la
 
 /** A dropdown with a search box, for long lists (157 subjects, 30 requirement tags). Type to narrow, arrow keys and Enter to choose, Escape to close.
  *  Same look and props as `Select`; the list stays short on screen because only the matches are drawn. */
-export function SearchSelect<T extends string | number>({ value, onChange, options, label, prefix, className = "", placeholder = "Search…" }: {
+export function SearchSelect<T extends string | number>({ value, onChange, options, label, prefix, className = "", placeholder = "Search…", multi, allLabel = "Any" }: {
   value: T; onChange: (v: T) => void; options: Option<T>[]; label: string; prefix?: ReactNode; className?: string; placeholder?: string;
+  /** Several choices at once: `values` are the ones ticked, `onChange` toggles one, `onClear` empties them; the panel stays open while picking. `value`/`options` still work as before for the single-choice use. */
+  multi?: { values: T[]; onClear: () => void }; allLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -67,6 +69,12 @@ export function SearchSelect<T extends string | number>({ value, onChange, optio
     return t ? options.filter((o) => o.label.toLowerCase().includes(t) || o.hint?.toLowerCase().includes(t)) : options;
   }, [options, q]);
   const current = options.find((o) => o.value === value);
+  const ticked = multi?.values ?? [];
+  const isOn = (o: Option<T>) => (multi ? ticked.includes(o.value) : o.value === value);
+  const summary = !multi ? (current?.short ?? current?.label ?? "")
+    : ticked.length === 0 ? allLabel
+    : ticked.length === 1 ? (() => { const o = options.find((x) => x.value === ticked[0]); return o?.short ?? o?.label ?? String(ticked[0]); })()
+    : `${ticked.length} selected`;
   const close = (refocus = true) => { setOpen(false); setQ(""); if (refocus) btn.current?.focus(); };
   useEffect(() => { setHi(0); }, [q, open]);
   useEffect(() => { if (open) field.current?.focus(); }, [open]);
@@ -77,13 +85,13 @@ export function SearchSelect<T extends string | number>({ value, onChange, optio
     document.addEventListener("pointerdown", down);
     return () => document.removeEventListener("pointerdown", down);
   }, [open]);
-  const pick = (o: Option<T>) => { onChange(o.value); close(); };
+  const pick = (o: Option<T>) => { onChange(o.value); if (!multi) close(); };
   return (
     <div ref={root} className="relative min-w-0">
       <button ref={btn} type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => { if (open) close(); else { const r = btn.current?.getBoundingClientRect(); setFlip(!!r && r.left + 330 > window.innerWidth); setOpen(true); } }}
         className={`inline-flex min-w-0 max-w-full items-center gap-2 rounded-md border-2 border-ink bg-surface px-3 py-1.5 text-sm font-bold text-ink transition-colors hover:bg-tint ${className}`}>
         {prefix && <span className="shrink-0 text-xs font-bold uppercase tracking-wide opacity-70">{prefix}</span>}
-        <span className="min-w-0 truncate">{current?.short ?? current?.label ?? ""}</span><ChevronDown size={15} aria-hidden className="shrink-0" />
+        <span className="min-w-0 truncate">{summary}</span><ChevronDown size={15} aria-hidden className="shrink-0" />
       </button>
       {open && (
         <div className={`absolute ${flip ? "right-0" : "left-0"} top-full z-[100] mt-1.5 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-md border-2 border-ink bg-surface text-ink shadow-[5px_5px_0_var(--color-accent)]`}>
@@ -96,16 +104,25 @@ export function SearchSelect<T extends string | number>({ value, onChange, optio
                 else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
               }}
               className="min-w-0 flex-1 bg-transparent text-sm outline-none focus-visible:!outline-none" /></div>
-          <ul ref={list} id={id} role="listbox" aria-label={label} className="max-h-72 overflow-y-auto p-1">
+          <ul ref={list} id={id} role="listbox" aria-multiselectable={multi ? true : undefined} aria-label={label} className="max-h-72 overflow-y-auto p-1">
             {shown.map((o, i) => (
-              <li key={String(o.value)} id={`${id}-${i}`} role="option" aria-selected={o.value === value} onPointerDown={(e) => e.preventDefault()} onClick={() => pick(o)} onMouseMove={() => setHi(i)}
-                className={`flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold ${i === hi ? "bg-tint shadow-[inset_0_0_0_2px_var(--color-ink)]" : ""} ${o.value === value ? "font-bold" : ""}`}>
+              <li key={String(o.value)} id={`${id}-${i}`} role="option" aria-selected={isOn(o)} onPointerDown={(e) => e.preventDefault()} onClick={() => pick(o)} onMouseMove={() => setHi(i)}
+                className={`flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold ${i === hi ? "bg-tint shadow-[inset_0_0_0_2px_var(--color-ink)]" : ""} ${isOn(o) ? "font-bold" : ""}`}>
                 <span className="min-w-0 flex-1">{o.label}{o.hint && <span className="block text-xs font-normal text-ink-2">{o.hint}</span>}</span>
-                {o.value === value && <Check size={15} aria-hidden className="shrink-0" />}
+                {isOn(o) && <Check size={15} aria-hidden className="shrink-0" />}
               </li>
             ))}
             {shown.length === 0 && <li className="px-3 py-3 text-sm text-ink-2">No match for “{q}”.</li>}
           </ul>
+          {multi && (
+            <div className="flex items-center justify-between gap-3 border-t-2 border-ink/15 px-3 py-2 text-sm">
+              <span className="text-ink-2">{ticked.length ? `${ticked.length} selected` : "Pick as many as you like"}</span>
+              <span className="flex gap-3 font-semibold">
+                {ticked.length > 0 && <button type="button" onClick={multi.onClear} className="underline">Clear</button>}
+                <button type="button" onClick={() => close()} className="underline">Done</button>
+              </span>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -21,15 +21,15 @@ export default function Catalog() {
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
-  const [subject, setSubject] = useState("");
+  const [subject, setSubject] = useState<string[]>([]);
   const [level, setLevel] = useState(0);
-  const [attr, setAttr] = useState("");
+  const [attr, setAttr] = useState<string[]>([]);
   const [ready, setReady] = useState(false);          // the address has been read: until then the list is not fetched with empty filters
   useTitle("Course catalog", school?.theme?.short_name ?? school?.name);
   // The search, filters and page live in the address, so Back, a reload or a shared link keeps them.
   useEffect(() => {
     const u = new URLSearchParams(window.location.search);
-    setText(u.get("q") ?? ""); setQ((u.get("q") ?? "").trim()); setSubject(u.get("subject") ?? ""); setLevel(Number(u.get("level")) || 0); setAttr(u.get("attr") ?? ""); setPage(Math.max(0, (Number(u.get("page")) || 1) - 1));
+    setText(u.get("q") ?? ""); setQ((u.get("q") ?? "").trim()); setSubject(u.getAll("subject")); setLevel(Number(u.get("level")) || 0); setAttr(u.getAll("attr")); setPage(Math.max(0, (Number(u.get("page")) || 1) - 1));
     setReady(true);
   }, []);
   const firstRun = useRef(true);
@@ -37,18 +37,19 @@ export default function Catalog() {
     if (!ready) return;
     if (firstRun.current) { firstRun.current = false; return; }
     const u = new URLSearchParams();
-    if (q) u.set("q", q); if (subject) u.set("subject", subject); if (level) u.set("level", String(level)); if (attr) u.set("attr", attr); if (page) u.set("page", String(page + 1));
+    if (q) u.set("q", q); subject.forEach((x) => u.append("subject", x)); if (level) u.set("level", String(level)); attr.forEach((x) => u.append("attr", x)); if (page) u.set("page", String(page + 1));
     const qs = u.toString();
     window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
   }, [ready, q, subject, level, attr, page]);
   const quick = useQuickAdd(usePlan(school?.slug, edition));
+  const toggle = (list: string[], v: string) => list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
   const labelOf = (v: string) => school?.attribute_labels?.[v] ?? v;
   const tagKeys = school?.filter_attributes ?? [];
   useEffect(() => { if (!ready) return; const t = setTimeout(() => { if (text.trim() !== q) { setQ(text.trim()); setPage(0); } }, 250); return () => clearTimeout(t); }, [text, ready]);   // eslint-disable-line react-hooks/exhaustive-deps
   const res = useQuery({ queryKey: ["catalog", edition, q, page, subject, level, attr], queryFn: () => api.courses(edition!, q, PAGE, page * PAGE, subject, level, attr), enabled: edition != null && ready, placeholderData: (p) => p });
   const subjects = useQuery({ queryKey: ["subjects", edition], queryFn: () => api.subjects(edition!), enabled: edition != null, staleTime: Infinity });
   const attrs = useQuery({ queryKey: ["attributes", edition], queryFn: () => api.attributes(edition!), enabled: edition != null, staleTime: Infinity });
-  const filtered = !!(subject || level || attr);
+  const filtered = !!(subject.length || level || attr.length);
   const total = res.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE));
   return (
@@ -66,17 +67,17 @@ export default function Catalog() {
           <button key={n} type="button" aria-pressed={level === n} onClick={() => { setLevel(level === n ? 0 : n); setPage(0); }}
             className={`rounded-md border-2 border-ink px-3 py-1 text-sm font-semibold ${level === n ? "bg-deep text-white" : "bg-surface hover:bg-tint"}`}>{label}</button>
         ))}
-        <SearchSelect label="Department" placeholder="Search departments (COMP, Biology…)" prefix="Department" className="max-w-full" value={subject} onChange={(v) => { setSubject(v); setPage(0); }}
-          options={[{ value: "", label: "All subjects" }, ...(subjects.data ?? []).map((s) => ({ value: s.subject, label: `${s.subject} (${s.count})` }))]} />
+        <SearchSelect label="Department" placeholder="Search departments (COMP, Biology…)" prefix="Department" className="max-w-full" value="" multi={{ values: subject, onClear: () => { setSubject([]); setPage(0); } }} allLabel="All subjects" onChange={(v) => { setSubject((l) => toggle(l, v)); setPage(0); }}
+          options={[...(subjects.data ?? []).map((s) => ({ value: s.subject, label: `${s.subject} (${s.count})` }))]} />
         {(attrs.data?.length ?? 0) > 0 && (
-          <SearchSelect label="Requirement it satisfies" placeholder="Search requirements" prefix="Counts toward" className="max-w-full sm:ml-2" value={attr} onChange={(v) => { setAttr(v); setPage(0); }}
-            options={[{ value: "", label: "Anything" }, ...(attrs.data ?? []).map((a) => {
+          <SearchSelect label="Requirement it satisfies" placeholder="Search requirements" prefix="Counts toward" className="max-w-full sm:ml-2" value="" multi={{ values: attr, onClear: () => { setAttr([]); setPage(0); } }} allLabel="Anything" onChange={(v) => { setAttr((l) => toggle(l, v)); setPage(0); }}
+            options={[...(attrs.data ?? []).map((a) => {
               // students know the abbreviation (FC-AESTH) better than the long name, so it is the main line and the full name sits under it as a subtitle; schools whose tags are already plain names show just the name
               const name = labelOf(a.value);
               return { value: a.value, label: `${a.value} (${a.count})`, hint: name === a.value ? undefined : name, short: a.value };
             })]} />
         )}
-        {filtered && <button type="button" onClick={() => { setSubject(""); setLevel(0); setAttr(""); setPage(0); }} className="ml-auto inline-flex items-center gap-1 text-sm font-semibold underline"><X size={14} aria-hidden />Clear filters</button>}
+        {filtered && <button type="button" onClick={() => { setSubject([]); setLevel(0); setAttr([]); setPage(0); }} className="ml-auto inline-flex items-center gap-1 text-sm font-semibold underline"><X size={14} aria-hidden />Clear filters</button>}
       </div>
       {res.error && <p role="alert" className="text-warn-ink">Could not load courses.</p>}
       {!res.data && <div className="grid gap-3 sm:grid-cols-2">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>}
