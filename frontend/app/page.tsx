@@ -185,7 +185,7 @@ export default function Home() {
     const id = setInterval(() => setCycled((n) => n + 1), 4500);
     return () => clearInterval(id);
   }, [cycling]);
-  const go = (slug: string) => { chooseSchool(slug); router.push(plans[slug] ? "/plan" : "/programs"); };
+  const go = (slug: string) => { chooseSchool(slug); router.push("/plan"); };
   const activeSlug = preview ?? pinned ?? (cycling || (playing && !reduced && schools.length > 1 && !pinned) ? schools[cycled % Math.max(schools.length, 1)]?.slug : undefined) ?? school?.slug;
   const active = schools.find((s) => s.slug === activeSlug) ?? school ?? null;
   const short = active?.theme.short_name ?? active?.name ?? null;

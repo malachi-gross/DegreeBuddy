@@ -15,6 +15,7 @@ import Board, { UnitContext, type Tag } from "@/components/Board";
 import ImportDialog from "@/components/ImportDialog";
 import WhatIf from "@/components/WhatIf";
 import Onboarding from "@/components/Onboarding";
+import WelcomeDialog from "@/components/WelcomeDialog";
 import { Button, PlanSkeleton } from "@/components/ui";
 import CoursePicker from "@/components/CoursePicker";
 import { api } from "@/lib/api";
@@ -47,6 +48,8 @@ export default function PlanPage() {
   const [importing, setImporting] = useState(false);
   const [advisor, setAdvisor] = useState(false);
   const [whatIf, setWhatIf] = useState(false);
+  const [welcomed, setWelcomed] = useState(false);     // the first-visit dialog was closed (or skipped) this visit
+  const [fresh, setFresh] = useState(false);              // this visit began with an empty plan: show the welcome dialog until it is closed
   const [swapFor, setSwapFor] = useState<string | null>(null);
   const [backupTerm, setBackupTerm] = useState<number | null>(null);
   const [autoOpen, setAutoOpen] = useState(false);
@@ -100,6 +103,7 @@ export default function PlanPage() {
     queryFn: () => api.audit(edition!, snap.student!, snap.auditSlugs), placeholderData: (p) => p,
   });
 
+  useEffect(() => { if (saved && programs.data && edition != null && !welcomed && !fresh && saved.programs.length === 0 && saved.courses.length === 0) setFresh(true); }, [saved, programs.data, edition, welcomed, fresh]);
   const order = auditSlugs;
   const tagFor = useMemo(() => {
     const owner = new Map<string, number>();
@@ -218,7 +222,7 @@ export default function PlanPage() {
             </div>
           </div>
         )}
-        {tracked.length === 0 && plan.courses.length === 0 && programs.data && <Onboarding programs={programs.data} tracked={tracked} onToggle={toggleProgram} />}
+        {welcomed && tracked.length === 0 && plan.courses.length === 0 && programs.data && <Onboarding programs={programs.data} tracked={tracked} onToggle={toggleProgram} />}
         {leftOut.length > 0 && !preview && (
           <div role="note" className="mb-4 flex items-start gap-3 rounded-2xl bg-warn-bg px-4 py-3 text-sm">
             <div className="flex-1"><SkippedList items={leftOut} intro={<><strong>Not scheduled by Auto-plan.</strong> These remain open in your degree audit.</>} /></div>
@@ -232,6 +236,9 @@ export default function PlanPage() {
         onUndo={(c) => setOverride(c, null)} onClearGrade={clearGradeFloor} />}
       {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail.slug} section={detail.section} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
       {autoOpen && <AutoPlan unit={unit} lightCap={calendar.data.light_cap ?? 15} maxChoices={calendar.data.max_credit_choices ?? [12, 13, 14, 15, 16, 17]} seasons={seasons} edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
+      {fresh && !welcomed && programs.data && !preview && (
+        <WelcomeDialog schoolName={school?.theme?.short_name ?? school?.name ?? "degree"} programs={programs.data} tracked={tracked} onToggle={toggleProgram} entry={plan.entry} seasons={seasons} onEntry={setEntry} onAutoPlan={() => setAutoOpen(true)} onClose={() => setWelcomed(true)} />
+      )}
       {swapFor && student && <SwapDialog edition={edition} student={student} programs={auditSlugs} code={swapFor} onClose={() => setSwapFor(null)}
         onReplace={(from, o) => { removeCourse(from); addCourse({ code: o.code, title: o.title, credits: o.credits, term: o.term, status: "planned", source: "resident" }); }} />}
       {backupTerm !== null && student && <BackupCheck edition={edition} student={student} programs={auditSlugs} term={backupTerm} termLabel={slots.find((x) => x.ordinal === backupTerm)?.label ?? ""} onClose={() => setBackupTerm(null)}
