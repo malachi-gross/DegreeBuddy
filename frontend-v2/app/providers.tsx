@@ -4,10 +4,17 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import "@/lib/migrate";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
+import { chooseEdition, type EditionRef } from "@/lib/catalogYear";
+import type { Entry } from "@/lib/plan";
 import type { School } from "@/lib/types";
 
-interface Ctx { school: School | null; schools: School[]; chooseSchool: (slug: string) => void; edition: number | null; loading: boolean; error: string | null }
-const SchoolCtx = createContext<Ctx>({ school: null, schools: [], chooseSchool: () => {}, edition: null, loading: true, error: null });
+interface Ctx {
+  school: School | null; schools: School[]; chooseSchool: (slug: string) => void; edition: number | null; loading: boolean; error: string | null;
+  editions: EditionRef[]; editionInfo: EditionRef | null;                   // the catalog years we have, and the one this student follows
+  catalogOverride: string | null; setCatalogOverride: (label: string | null) => void;
+  catalogNote: string | null; setEntry: (e: Entry | null) => void;          // the plan page reports the entry term; the catalog follows it
+}
+const SchoolCtx = createContext<Ctx>({ school: null, schools: [], chooseSchool: () => {}, edition: null, loading: true, error: null, editions: [], editionInfo: null, catalogOverride: null, setCatalogOverride: () => {}, catalogNote: null, setEntry: () => {} });
 export const useSchool = () => useContext(SchoolCtx);
 
 function SchoolProvider({ children }: { children: ReactNode }) {
@@ -30,8 +37,23 @@ function SchoolProvider({ children }: { children: ReactNode }) {
     root.setProperty("--accent-ink", t.on_accent ?? (0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? "#0b2b40" : "#ffffff"));
     for (const [k, v] of [["--deep", t.deep], ["--tint", t.tint]] as const) { if (v) root.setProperty(k, v); else root.removeProperty(k); }
   }, [school]);
+  const slug = school?.slug ?? null;
+  const [entry, setEntry] = useState<Entry | null>(null);
+  const [override, setOverride] = useState<string | null>(null);
+  useEffect(() => {
+    // before the plan page reports its entry term, use the one saved in this browser
+    try {
+      const raw = slug ? localStorage.getItem(`degreebuddy.plan.v2.${slug}`) : null;
+      const e = raw ? (JSON.parse(raw) as { entry?: Entry }).entry : null;
+      setEntry(e && typeof e.year === "number" && typeof e.season === "string" ? e : null);
+      setOverride(slug ? localStorage.getItem(`degreebuddy.catalog.${slug}`) : null);
+    } catch { /* private mode: follow the newest catalog */ }
+  }, [slug]);
+  const setCatalogOverride = (label: string | null) => { setOverride(label); try { if (slug) { if (label) localStorage.setItem(`degreebuddy.catalog.${slug}`, label); else localStorage.removeItem(`degreebuddy.catalog.${slug}`); } } catch { /* not saved */ } };
+  const editions: EditionRef[] = school?.editions?.length ? school.editions : school?.published_edition ? [school.published_edition] : [];
+  const choice = chooseEdition(editions, entry, override);
   const error = q.error ? "Could not reach the DegreeBuddy API." : q.data && !school ? "No catalog edition is available yet." : null;
-  return <SchoolCtx.Provider value={{ school, schools, chooseSchool, edition: school?.published_edition?.id ?? null, loading: q.isLoading, error }}>{children}</SchoolCtx.Provider>;
+  return <SchoolCtx.Provider value={{ school, schools, chooseSchool, edition: choice.edition?.id ?? null, loading: q.isLoading, error, editions, editionInfo: choice.edition, catalogOverride: override, setCatalogOverride, catalogNote: choice.note, setEntry }}>{children}</SchoolCtx.Provider>;
 }
 
 export default function Providers({ children }: { children: ReactNode }) {

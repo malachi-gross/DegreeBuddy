@@ -71,6 +71,7 @@ export interface School {
   email_domains?: string[];
   calendar?: { terms: { name: string; optional: boolean }[]; degree_credits: number | null; light_cap?: number; max_credit_choices?: number[]; unit_label?: string };
   published_edition: { id: number; label: string; status?: string } | null;
+  editions?: { id: number; label: string; status?: string }[];     // every catalog year we have, oldest first
 }
 
 export interface CourseSummary { code: string; title: string; credits: [number, number]; attributes: Record<string, string[]> }

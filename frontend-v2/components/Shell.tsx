@@ -33,10 +33,10 @@ function SchoolTile({ s }: { s: School }) {
 
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const { school, schools, chooseSchool, error } = useSchool();
+  const { school, schools, chooseSchool, error, editionInfo } = useSchool();
   const me = useMe();
   const canSwitch = schools.length > 1 && !me.data;
-  const edition = school?.published_edition ?? null;
+  const edition = editionInfo ?? school?.published_edition ?? null;
   const noticeKey = edition ? `degreebuddy.notice.${edition.id}` : null;
   const [dismissed, setDismissed] = useState(true);              // hidden until we know, so it never flashes for someone who already dismissed it
   useEffect(() => { try { setDismissed(!!noticeKey && localStorage.getItem(noticeKey) === "1"); } catch { setDismissed(false); } }, [noticeKey]);

@@ -59,8 +59,9 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
             q = s.query(CatalogEdition).filter_by(school_id=sc.id)
             if env("DEGREEBUDDY_ALLOW_DRAFT") != "1":
                 q = q.filter_by(status="published")
-            ed = q.order_by(CatalogEdition.id.desc()).first()
-            out.append({"slug": sc.slug, "name": sc.name, "theme": sc.config.get("theme", {}), "attribute_labels": sc.config.get("attribute_labels", {}), "filter_attributes": sc.config.get("filter_attributes", []), "email_domains": sc.config.get("email_domains", []), "calendar": EngineConfig.from_dict(sc.config.get("engine")).public(), "published_edition": ed and {"id": ed.id, "label": ed.label, "status": ed.status}})
+            eds = q.order_by(CatalogEdition.label).all()        # oldest catalog year first
+            ed = eds[-1] if eds else None                        # the newest year is the default
+            out.append({"slug": sc.slug, "name": sc.name, "theme": sc.config.get("theme", {}), "attribute_labels": sc.config.get("attribute_labels", {}), "filter_attributes": sc.config.get("filter_attributes", []), "email_domains": sc.config.get("email_domains", []), "calendar": EngineConfig.from_dict(sc.config.get("engine")).public(), "published_edition": ed and {"id": ed.id, "label": ed.label, "status": ed.status}, "editions": [{"id": x.id, "label": x.label, "status": x.status} for x in eds]})
         return out
 
     @app.get("/editions/{edition_id}/courses")

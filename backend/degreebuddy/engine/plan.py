@@ -105,7 +105,7 @@ def validate_plan(cat: CatalogView, student: StudentRecord, *, include_completed
         elif e.term >= 0:
             info = cat.info(e.code)
             if info is None:
-                issues.append(Issue("warning", "unknown_course", e.term, e.code, f"{e.code} is not in the catalog"))
+                issues.append(Issue("warning", "unknown_course", e.term, e.code, f"{e.code} is not in the {cat.label} catalog" if cat.label else f"{e.code} is not in the catalog"))
             else:
                 _requisite_issues(cat, student, e, issues)
         rep = cat.rep(e.code)

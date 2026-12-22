@@ -34,8 +34,9 @@ function useDebounced<T>(v: T, ms = 350): T {
 }
 
 export default function PlanPage() {
-  const { school, edition } = useSchool();
+  const { school, edition, editions, editionInfo, catalogOverride, setCatalogOverride, catalogNote, setEntry: reportEntry } = useSchool();
   const { plan: saved, addCourse, removeCourse, moveCourse, setStatus, setEntry, setShowSummers, replaceCourses, setOverride, setGradeFloors, clearGradeFloor, reset, cloud, toggleProgram } = usePlan(school?.slug, edition);
+  useEffect(() => { if (saved?.entry) reportEntry(saved.entry); }, [saved?.entry?.year, saved?.entry?.season, reportEntry]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [picker, setPicker] = useState<{ term: number; suggest?: PoolRequest } | null>(null);
   const [detail, setDetail] = useState<{ slug: string; section?: string } | null>(null);
   const [decisionsOpen, setDecisionsOpen] = useState(false);
@@ -149,9 +150,17 @@ export default function PlanPage() {
                     <p className="text-xs font-bold uppercase tracking-wide text-ink-2">First term</p>
                     <div className="flex flex-wrap gap-2">
                       <Select label="Entry term" value={plan.entry.season} onChange={(season) => setEntry({ ...plan.entry, season })} options={seasons.map((n) => ({ value: n, label: n[0].toUpperCase() + n.slice(1) }))} />
-                      <Select label="Entry year" value={plan.entry.year} onChange={(year) => setEntry({ ...plan.entry, year })} options={Array.from({ length: 8 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => ({ value: y, label: String(y) }))} />
+                      <Select label="Entry year" value={plan.entry.year} onChange={(year) => setEntry({ ...plan.entry, year })} options={[...new Set([plan.entry.year, ...Array.from({ length: 8 }, (_, i) => new Date().getFullYear() - 3 + i)])].sort().map((y) => ({ value: y, label: String(y) }))} />
                     </div>
                     <Checkbox checked={plan.showSummers} onChange={setShowSummers}>Show summers</Checkbox>
+                    {editions.length > 0 && (
+                      <div className="space-y-1.5 border-t border-ink/15 pt-3">
+                        <p className="text-xs font-bold uppercase tracking-wide text-ink-2">Catalog year</p>
+                        <Select label="Catalog year" value={catalogOverride ?? ""} onChange={(v) => setCatalogOverride(v || null)}
+                          options={[{ value: "", label: `Match my start${editionInfo && !catalogOverride ? ` (${editionInfo.label})` : ""}` }, ...editions.map((e) => ({ value: e.label, label: e.label }))]} />
+                        <p className="text-xs leading-snug text-ink-2">{catalogNote ?? "Requirements follow the catalog from the year you started. Change it if you follow a different one (transfer, returning, changed majors)."}</p>
+                      </div>
+                    )}
                   </div>
                 )}
               </Popover>
@@ -169,6 +178,7 @@ export default function PlanPage() {
               <span className="text-sm font-bold tabular-nums text-ink-2">{total} / {degree} {unit}</span>
               <span role="progressbar" aria-label="Planned toward the degree" aria-valuenow={Math.min(100, Math.round((total / (degree || 1)) * 100))} aria-valuemin={0} aria-valuemax={100} className="h-2 w-28 overflow-hidden rounded-sm border-2 border-ink bg-surface sm:w-40"><span className="block h-full bg-accent" style={{ width: `${Math.min(100, (total / (degree || 1)) * 100)}%` }} /></span>
             </div>
+            {editions.length > 1 && editionInfo && <span className="text-sm font-semibold text-ink-2" title={catalogNote ?? "The catalog year your requirements follow"}>{editionInfo.label} catalog</span>}
             {tracked.length === 0 && plan.courses.length > 0 && <Link href="/programs" className="text-sm font-semibold underline underline-offset-2">Track a major or minor to see what is left</Link>}
                       </div>
         </div>

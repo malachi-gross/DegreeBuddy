@@ -36,6 +36,7 @@ class CatalogView:
     def __init__(self, courses: dict[str, CourseInfo], requisites: dict[str, Requisites], programs: dict[str, ProgramInfo],
                  links: list[tuple[str, str]] = (), cfg: EngineConfig | None = None):
         self.cfg = cfg or EngineConfig()
+        self.label = ""                  # the catalog year this view was built from ("2025-26"), for messages
         self.courses, self.requisites, self.programs = courses, requisites, programs
         self._parent: dict[str, str] = {}
         for a, b in links:
@@ -111,4 +112,8 @@ class CatalogView:
         for p in session.query(Program).filter_by(edition_id=edition_id):
             rules = ProgramRequirements.model_validate(p.rule.rules) if p.rule and p.rule.status != "rejected" else None
             programs[p.slug] = ProgramInfo(p.slug, p.name, p.kind, rules)
-        return cls(courses, reqs, programs, links, cfg)
+        from degreebuddy.db.models import CatalogEdition
+        ed = session.get(CatalogEdition, edition_id)
+        view = cls(courses, reqs, programs, links, cfg)
+        view.label = ed.label if ed else ""
+        return view

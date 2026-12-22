@@ -319,3 +319,10 @@ def test_canonical_cohort_forms():
     assert canonical_cohort("before Fall 2023") == "2023-summer-"
     assert canonical_cohort("Fall 2026") == "2026-fall"
     assert canonical_cohort("2025-fall+") == "2025-fall+" and canonical_cohort("nonsense") is None
+
+
+def test_course_missing_from_an_older_catalog_names_the_year():
+    cat = cat_with({"AAA 200": req(course("AAA 100"))})
+    cat.label = "2023-24"
+    i = [x for x in validate_plan(cat, S(("ZZZ 999", 1, "planned"))) if x.kind == "unknown_course"][0]
+    assert i.message == "ZZZ 999 is not in the 2023-24 catalog"
