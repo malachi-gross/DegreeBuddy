@@ -99,17 +99,19 @@ class CatalogView:
 
     @classmethod
     def from_db(cls, session, edition_id: int, cfg: EngineConfig | None = None) -> "CatalogView":
+        from sqlalchemy.orm import joinedload, selectinload
         from degreebuddy.db.models import Course, CourseAlias, Program
         courses, reqs, links = {}, {}, []
-        for c in session.query(Course).filter_by(edition_id=edition_id):
+        # Eager-load relations: one query per table instead of one per row (a hosted DB is a network hop away).
+        for c in session.query(Course).filter_by(edition_id=edition_id).options(selectinload(Course.requisite_rule)):
             courses[c.code] = CourseInfo(code=c.code, subject=c.subject, number=c.number, title=c.title, credits_min=c.credits_min, credits_max=c.credits_max,
                                          attributes=c.attributes or {}, repeatable=bool(c.repeat_rules and "repeated" in c.repeat_rules.lower()), requisites_text=c.requisites_text)
             if c.requisite_rule and c.requisite_rule.status != "rejected":
                 reqs[c.code] = Requisites.model_validate(c.requisite_rule.rules)
-        for a in session.query(CourseAlias).filter_by(edition_id=edition_id):
+        for a in session.query(CourseAlias).filter_by(edition_id=edition_id).options(joinedload(CourseAlias.course)):
             links.append((a.course.code, a.code))
         programs = {}
-        for p in session.query(Program).filter_by(edition_id=edition_id):
+        for p in session.query(Program).filter_by(edition_id=edition_id).options(selectinload(Program.rule)):
             rules = ProgramRequirements.model_validate(p.rule.rules) if p.rule and p.rule.status != "rejected" else None
             programs[p.slug] = ProgramInfo(p.slug, p.name, p.kind, rules)
         from degreebuddy.db.models import CatalogEdition

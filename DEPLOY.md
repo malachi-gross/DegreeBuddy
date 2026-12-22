@@ -19,15 +19,15 @@
 
 Delete the lines to go fully local; paste them back to use the hosted services. `./dev.sh status` shows which mode each piece is in. Production keys live in Railway (backend) and Vercel (frontend), not in `.env`, so editing `.env` never affects the live site. `./scripts/push-catalog.sh` copies the local catalog to the `DATABASE_URL` in `.env` (first launch only; it refuses a non-empty database).
 
-Current setup: Railway project `degreebuddy` (service `api`, domain `api.degreebuddy.com`), Vercel project `degreebuddy` (root `frontend-v2`, domain `app.degreebuddy.com`), Supabase project "Pathfinder (Dev)", DNS at Porkbun. Both Railway and Vercel deploy on every push to `main` of `malachi-gross/pathfinder`.
+Current setup: Railway project `degreebuddy` (service `api`, domain `api.degreebuddy.com`), Vercel project `degreebuddy` (root `frontend-v2`, domain `app.degreebuddy.com`), Supabase project "Pathfinder (Dev)", DNS at Porkbun. Both Railway and Vercel deploy on every push to `main` of `malachi-gross/DegreeBuddy`.
 
 Recommended default: keep `.env` empty. Develop against local Docker (no keys anywhere on the machine); production keys exist only in Railway and Vercel. For a one-off admin job against Supabase, `railway run <command>` passes Railway's copy to that one command without writing a file. Anyone with a shell where the Railway/Vercel/Supabase CLIs are logged in can read the keys, so log them out where an agent you don't want seeing keys will work.
 
-Run **one** Railway replica (plan state and rate limits are in memory). Everything marked `$` is a command you run yourself. `.env.example` lists every variable.
+Run **one** Railway replica (plan state and rate limits are in memory). Everything marked `$` is a command you run yourself. Step 5a lists the backend variables and Step 5b the frontend ones.
 
 ## 0. Decide the web address
 
-- **With a domain (recommended):** site at `app.yourdomain.com`, API at `api.yourdomain.com`. Sign-in cookies work because both share one registrable domain. Use variables as in `.env.example`.
+- **With a domain (recommended):** site at `app.yourdomain.com`, API at `api.yourdomain.com`. Sign-in cookies work because both share one registrable domain.
 - **No domain yet:** use the Vercel `*.vercel.app` URL and the `/api` rewrite (Step 5, option B). Sign-in works because the browser only talks to Vercel. Resend can only email *your own* address until you verify a domain, so real students can't sign in until you have one.
 
 ## 1. Supabase
@@ -118,7 +118,7 @@ Sign-in is limited to school email domains (`unc.edu`, `ncsu.edu`, `duke.edu`).
 
 1. railway.com → New Project → **Deploy from GitHub repo** (push the repo first; I don't push for you).
 2. Service → Settings → **Root Directory** = `backend`. It picks up `railway.json` and the `Dockerfile`; the container runs `alembic upgrade head` then the API.
-3. Variables (see `.env.example`): `DATABASE_URL`, `DEGREEBUDDY_SECRET`, `DEGREEBUDDY_APP_ORIGIN`, `DEGREEBUDDY_CORS_ORIGINS`, `RESEND_API_KEY`, `MAIL_FROM`, `ANTHROPIC_API_KEY`, optionally `DEGREEBUDDY_ADMIN_TOKEN`.
+3. Variables: `DATABASE_URL`, `DEGREEBUDDY_SECRET`, `DEGREEBUDDY_APP_ORIGIN`, `DEGREEBUDDY_CORS_ORIGINS`, `RESEND_API_KEY`, `MAIL_FROM`, `ANTHROPIC_API_KEY`, optionally `DEGREEBUDDY_ADMIN_TOKEN`.
    Do **not** set `DEGREEBUDDY_DEV_ALLOW_ANY_EMAIL`, `DEGREEBUDDY_ALLOW_DRAFT` or `DEGREEBUDDY_COOKIE_SECURE`.
 4. Settings → Networking → **Generate Domain** (or add custom domain `api.yourdomain.com` and create the CNAME Railway shows).
 5. Check: `$ curl https://<railway-domain>/health` returns OK, and `curl https://<railway-domain>/schools` lists the three schools with a `published_edition`.

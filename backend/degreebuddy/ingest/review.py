@@ -6,7 +6,7 @@ underlying detail changed, and auto-resolves items whose cause has disappeared.
 from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from degreebuddy.core.rules import ProgramRequirements, Requisites, SelectNode, course_codes, walk
 from degreebuddy.db.models import CatalogEdition, Course, CourseAlias, Program, ReviewItem, School
 from degreebuddy.ingest.hashing import stable_hash
@@ -52,7 +52,7 @@ def desired_items(session: Session, edition: CatalogEdition, policy: ReviewPolic
         sev = "blocking" if (etype, reason) in policy.blocking else "warn"
         want[(etype, key, reason)] = {"severity": sev, "detail": detail or {}}
 
-    for c in session.query(Course).filter(Course.edition_id == edition.id, Course.requisites_text != ""):
+    for c in session.query(Course).filter(Course.edition_id == edition.id, Course.requisites_text != "").options(selectinload(Course.requisite_rule)):
         r = c.requisite_rule
         if r is None:
             add("course", c.code, "NO_RULE", {"requisites_text": c.requisites_text}); continue
@@ -68,7 +68,7 @@ def desired_items(session: Session, edition: CatalogEdition, policy: ReviewPolic
         dangling = sorted(course_codes(req.root) - known)
         if dangling:
             add("course", c.code, "DANGLING_REF", {"codes": dangling})
-    for p in session.query(Program).filter_by(edition_id=edition.id):
+    for p in session.query(Program).filter_by(edition_id=edition.id).options(selectinload(Program.rule)):
         if not p.blocks:
             add("program", p.slug, "EMPTY_PROGRAM", {"name": p.name}); continue
         r = p.rule
