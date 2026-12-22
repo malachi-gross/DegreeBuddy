@@ -148,7 +148,6 @@ export default function PlanPage() {
             <div className="flex flex-wrap items-center gap-2 print:hidden">
               <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
               <Button variant="secondary" onClick={() => setWhatIf(true)} disabled={!plan.courses.length} title="Compare how your courses count toward other majors"><GitCompareArrows size={14} aria-hidden />What if…</Button>
-              <Button variant="secondary" onClick={() => setAdvisor(true)} title="Ask questions about your plan"><Bot size={14} aria-hidden />Ask buddy</Button>
               <Popover label="Plan settings" title="Start term and summers" button={<><SlidersHorizontal size={14} aria-hidden /><span className="max-sm:sr-only">Starts {plan.entry.season[0].toUpperCase() + plan.entry.season.slice(1)} {plan.entry.year}</span></>} panelClass="w-64">
                 {() => (
                   <div className="space-y-3">
@@ -219,6 +218,12 @@ export default function PlanPage() {
       {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail.slug} section={detail.section} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
       {autoOpen && <AutoPlan unit={unit} lightCap={calendar.data.light_cap ?? 15} maxChoices={calendar.data.max_credit_choices ?? [12, 13, 14, 15, 16, 17]} seasons={seasons} edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
       {whatIf && student && <WhatIf edition={edition} student={student} programs={programs.data ?? []} tracked={tracked} trackedAudits={audit.data?.audits ?? []} names={names} onTrack={toggleProgram} onClose={() => setWhatIf(false)} />}
+      {!advisor && (
+        <button onClick={() => setAdvisor(true)} title="Ask questions about your plan"
+          className="print:hidden fixed bottom-[4.75rem] right-4 z-20 inline-flex items-center gap-2 rounded-full border-2 border-ink bg-accent px-4 py-2.5 text-sm font-bold text-accent-ink shadow-pop hover:brightness-110 md:bottom-6 md:right-6">
+          <Bot size={18} aria-hidden />Ask buddy
+        </button>
+      )}
       {advisor && <AdvisorPanel school={school?.name ?? "their school"} onClose={() => setAdvisor(false)} context={[
         `School: ${school?.name}. Entry term: ${plan.entry.season} ${plan.entry.year}. Credits planned: ${total} of ${degree}.`,
         `Tracked programs: ${tracked.map((s) => names[s] ?? s).join("; ") || "none"}.`,
