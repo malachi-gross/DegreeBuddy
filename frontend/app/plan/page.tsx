@@ -107,6 +107,17 @@ export default function PlanPage() {
     queryFn: () => api.audit(edition!, snap.student!, snap.auditSlugs), placeholderData: (p) => p,
   });
 
+  // a major chosen on the landing page is tracked once, on an empty plan, so the welcome page opens with it already selected
+  useEffect(() => {
+    if (!saved || !school) return;
+    try {
+      const raw = sessionStorage.getItem("degreebuddy.pick");
+      if (!raw) return;
+      sessionStorage.removeItem("degreebuddy.pick");
+      const p = JSON.parse(raw) as { school?: string; program?: string };
+      if (p.school === school.slug && typeof p.program === "string" && saved.programs.length === 0 && saved.courses.length === 0) toggleProgram(p.program);
+    } catch { /* nothing to apply */ }
+  }, [saved, school, toggleProgram]);
   useEffect(() => { if (saved && programs.data && edition != null && !welcomed && !fresh && saved.programs.length === 0 && saved.courses.length === 0) setFresh(true); }, [saved, programs.data, edition, welcomed, fresh]);
   const order = auditSlugs;
   const tagFor = useMemo(() => {
