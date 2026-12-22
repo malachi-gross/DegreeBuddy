@@ -44,7 +44,7 @@ the rules engine then *verifies* it (audit + prerequisite check). Status `failed
 Caps and limits: a requirement's `max_courses` / `max_credits` and program-wide `limits` constraints are enforced by the audit (courses over a cap that nothing else uses are reported as `no_credit`, decided across all tracked programs by `audit_programs`) and modelled by the planner, which re-solves when the audit still finds such a course. `plan_sweep` fails if a plan breaks this.
 Known limits: offering data exists only for schools with a history reader (UNC, NC State), and summer is not counted; courses without parsed requisites are scheduled but flagged "prerequisites not checked";
 conditions only a person can confirm are assumed met and listed; pools defined by approval/free text or unlabeled attributes are not planned.
-Requirements the planner cannot schedule (course not in the catalog, or permission/placement only) are left out, listed in `skipped`, and still show as unmet in the audit.
+Requirements the planner cannot schedule (course not in the catalog, permission/placement only, or in conflict with the others) are left out, listed in `skipped`, and still show as unmet in the audit. The fewest possible are left out, and `message` names what is still open.
 Repeatable courses (catalog text "may be repeated") can be taken in several terms and count once per term.
 After loading or changing program rules, run `python -m degreebuddy.tools.plan_sweep`: it plans every program and exits 1 if any is infeasible, unverified, crashes or is slow.
 Needs `ortools` (tests skip without it; the API answers 501).

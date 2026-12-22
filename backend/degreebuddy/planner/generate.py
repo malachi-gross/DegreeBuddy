@@ -86,15 +86,31 @@ def _person_gated(r, cat=None) -> bool:
     return r is not None and r.root is not None and _blocked(r.root, cat) is True
 
 
+def _select_name(node: SelectNode, owner: str | None) -> str:
+    """What to call a selection when reporting it: its own label, else the section it belongs to."""
+    return node.label or (owner or "").split(":", 1)[-1] or "A required selection"
+
+
+def _slice_name(node: SelectNode, sub, owner: str | None) -> str:
+    """What to call one part of a selection ("at least 1 credit from HES 100-199")."""
+    bits = []
+    for f in sub.where:
+        lo, hi = f.level_min, f.level_max
+        level = f"{lo}-{hi}" if lo is not None and hi is not None else f"{lo} or above" if lo is not None else f"{hi} or below" if hi is not None else ""
+        what = "/".join(f.subjects) or ", ".join(f.codes[:4]) or ", ".join(a.partition(":")[2] for a in f.attributes) or f.description or ""
+        bits.append(" ".join(x for x in (what, level) if x) or "part of the list")
+    k, unit = (sub.min_courses, "course") if sub.min_courses is not None else (sub.min_credits, "credit")
+    return f"{_select_name(node, owner)}: at least {k:g} {unit}{'' if k == 1 else 's'} from {' or '.join(bits)}"
+
+
 class _Model:
     def __init__(self, cat: CatalogView, student: StudentRecord, programs: list[str], opt: PlanOptions, drop: frozenset[str] = frozenset(), relax: bool = False, forbid: frozenset[str] = frozenset(), hard_caps: frozenset[str] = frozenset()):
         self.cat, self.student, self.opt = cat, student, opt
         self.hard_caps = hard_caps                 # labels of capped requirements an earlier attempt overfilled: cap EVERY member, not just the exclusive ones
         self.forbid = forbid                       # courses an earlier attempt scheduled that earned no credit: never schedule them again
         self.drop = drop                           # requirements left out because together they made the plan infeasible
-        self.relax = relax                         # diagnose: put each requirement behind an assumption so the solver can name the ones that conflict
-        self.akeys: dict[int, str] = {}            # assumption literal index -> requirement key
-        self.alits: list = []
+        self.relax = relax                         # diagnose: make each requirement optional so the solver can keep as many as possible
+        self.soft: list[tuple[str, object]] = []   # (requirement key, literal that is true when the plan meets it)
         self.m = cp_model.CpModel()
         self.true = self.m.NewConstant(1)
         self.assumptions: set[str] = set()
@@ -333,12 +349,12 @@ class _Model:
                     return True                      # nothing to plan against; the audit reports it as "needs a look"
             if not members and (node.min_courses or node.min_credits):
                 # no course the planner could schedule matches (stale codes on the program page, or only permission-only courses): leave it out and say so
-                self.skipped.setdefault(node.label or "A required selection", "none of its courses are in this catalog edition or can be scheduled")
+                self.skipped.setdefault(_select_name(node, ctx.get("owner")), "none of its courses are in this catalog edition or can be scheduled")
                 return False
             if members and not any(cat.info(c).repeatable for c in members) and not any(f.any_course or f.by_approval for f in live_filters) and (
                     (node.min_courses or 0) > len(members) or (node.min_credits or 0) > sum(cat.info(c).credits_min or 0 for c in members)):
                 # the catalog holds too few of the listed courses to ever reach the required count or credits (stale codes on the program page)
-                self.skipped.setdefault(node.label or "A required selection", "too few of its courses are in this catalog edition or can be scheduled to meet it")
+                self.skipped.setdefault(_select_name(node, ctx.get("owner")), "too few of its courses are in this catalog edition or can be scheduled to meet it")
                 return False
             rl = rel(node.timing)
             claimed = ctx["strict"] or node.exclusive
@@ -365,6 +381,12 @@ class _Model:
                 if s.min_courses is None and s.min_credits is None:
                     continue
                 sm = sub_members(s)
+                if ctx.get("must") and not any(cat.info(c).repeatable for c in sm) and (
+                        len(sm) < (s.min_courses or 0) or sum(cat.info(c).credits_min or 0 for c in sm) < (s.min_credits or 0)):
+                    # the catalog cannot fill this part of the selection (a renamed subject, stale codes): plan the rest and say so.
+                    # Inside a choice ("one of") the option stays impossible instead, so another option is picked.
+                    self.skipped.setdefault(_slice_name(node, s, ctx.get("owner")), "too few courses in this catalog edition match this part; the rest of the requirement is planned")
+                    continue
                 if s.min_courses is not None:
                     self._count(lit, sm, s.min_courses, ctx, node, False, rl, False)
                 if s.min_credits is not None:
@@ -382,6 +404,7 @@ class _Model:
             opts, live_children = [], 0
             cond_only = 0
             meetable = 0                                   # conditions the student can simply satisfy (major, standing, GPA...)
+            ctx = {**ctx, "must": False}
             for ch in node.children:
                 if isinstance(ch, ConditionNode):
                     cond_only += 1
@@ -459,7 +482,7 @@ class _Model:
                 if sec.alternative_of:
                     groups.setdefault(sec.alternative_of, {}).setdefault(sec.track or sec.name, []).append(sec)
                     continue
-                ctx = {"term": None, "owner": f"{slug}:{sec.name}", "strict": sec.double_count == "forbidden", "mode": "req"}
+                ctx = {"term": None, "owner": f"{slug}:{sec.name}", "strict": sec.double_count == "forbidden", "mode": "req", "must": True}
                 skey = f"{slug}: {sec.name}"
                 root = sec.root
                 parts = [(None, root)]
@@ -471,7 +494,7 @@ class _Model:
                 for key, node in parts:
                     key = key or skey
                     if key in self.drop:
-                        self.skipped.setdefault(key, "it cannot be met together with the other requirements from the courses in this catalog edition")
+                        self.skipped.setdefault(key, "it cannot be met together with the other requirements in this plan")
                         continue
                     if not self.relax:
                         self.compile(node, self.true, ctx)
@@ -479,9 +502,8 @@ class _Model:
                     if key == skey and lit_sec is not None:
                         lit = lit_sec
                     else:
-                        lit = self.m.NewBoolVar(f"req_{len(self.alits)}")
-                        self.akeys[lit.Index()] = key
-                        self.alits.append(lit)
+                        lit = self.m.NewBoolVar(f"req_{len(self.soft)}")
+                        self.soft.append((key, lit))
                         if key == skey:
                             lit_sec = lit
                     self.compile(node, lit, ctx)
@@ -742,23 +764,28 @@ class _Model:
         s.parameters.max_time_in_seconds = self.opt.time_limit_s
         s.parameters.num_workers = 8
         s.parameters.random_seed = 1
-        if self.alits:
-            self.m.ClearAssumptions()
-            self.m.AddAssumptions(self.alits)
-        s.parameters.relative_gap_limit = 0.02       # the objective is only soft preferences; stop once within 2% of optimal instead of proving it (15 s -> 2 s on large pools)
+        if self.soft:
+            # Only the number of requirements met matters here. (Asking the solver for a conflict set instead is not safe: the set it
+            # returns is valid but not minimal, and is often simply every requirement.)
+            self.m.Maximize(sum(lit for _, lit in self.soft))
+        if not self.soft:
+            s.parameters.relative_gap_limit = 0.02   # the objective is only soft preferences; stop once within 2% of optimal instead of proving it (15 s -> 2 s on large pools)
         st = s.Solve(self.m)
         self.solver, self.st = s, st
         return st
 
 
-def _prune(node, drop: set[str]):
+def _prune(node, drop: set[str], owner: str | None = None):
     """The requirement tree without the courses the planner could not schedule (None if nothing is left)."""
     if isinstance(node, CourseNode):
         return None if node.code in drop else node
     if isinstance(node, SelectNode):
-        return None if (node.label or "A required selection") in drop else node     # selections are skipped under their label
+        if _select_name(node, owner) in drop:                                       # selections are skipped under their name
+            return None
+        sub = [x for x in node.sub if (x.min_courses is None and x.min_credits is None) or _slice_name(node, x, owner) not in drop]
+        return node if len(sub) == len(node.sub) else node.model_copy(update={"sub": sub})
     if isinstance(node, (GroupNode, NOfNode)):
-        kids = [k for k in (_prune(c, drop) for c in node.children) if k is not None]
+        kids = [k for k in (_prune(c, drop, owner) for c in node.children) if k is not None]
         if not kids:
             return None
         return node.model_copy(update={"children": kids, **({"n": min(node.n, len(kids))} if isinstance(node, NOfNode) else {})})
@@ -779,7 +806,7 @@ def _without_skipped(cat: CatalogView, drop: set[str], relaxed: frozenset[str] =
         for sec in p.rules.sections:
             if f"{slug}: {sec.name}" in drop:
                 continue                       # a whole section the planner had to leave out
-            root = _prune(sec.root, drop)
+            root = _prune(sec.root, drop, f"{slug}:{sec.name}")
             if root is not None:
                 secs.append(sec.model_copy(update={"root": root}))
         progs[slug] = dataclasses.replace(p, rules=p.rules.model_copy(update={"sections": secs}))
@@ -787,6 +814,20 @@ def _without_skipped(cat: CatalogView, drop: set[str], relaxed: frozenset[str] =
     unsched = drop - relaxed                   # courses left out of a requirement only (`relaxed`) are still schedulable as prerequisites
     v.requisites = {c: (r.model_copy(update={"root": _prune(r.root, unsched)}) if r.root is not None else r) for c, r in cat.requisites.items()}
     return v
+
+
+def _summary(res: PlanResult) -> str:
+    """One honest line about a plan that passed the checks. It reads the audits the student sees, so a requirement that was left out is
+    never described as satisfied."""
+    still = [s["label"] or s["name"] for a in res.audits for s in a["sections"] if s["status"] in (Status.UNSATISFIED.value, Status.PARTIAL.value)]
+    still += [c["text"][:80] for a in res.audits for c in a["constraints"] if c["status"] == "unsatisfied"]
+    still = list(dict.fromkeys(still))
+    if still:
+        names = ", ".join(still[:3]) + (f" and {len(still) - 3} more" if len(still) > 3 else "")
+        return f"This plan does not cover every requirement yet. Still open: {names}. See the notes for what was left out, and check with your advisor."
+    if res.skipped or any(not a["percent"] for a in res.audits):
+        return "Auto-plan left some items out because it could not schedule or check them. See the notes, and check them with your advisor."
+    return "Every requirement the engine can check is satisfied." + (" Some items still need a person to confirm; see the notes." if res.status != "ok" else "")
 
 
 def generate_plan(cat: CatalogView, student: StudentRecord, programs: list[str], options: PlanOptions | None = None) -> PlanResult:
@@ -828,22 +869,23 @@ def _generate_once(cat: CatalogView, student: StudentRecord, programs: list[str]
     if st == cp_model.INFEASIBLE and "*" in hard_caps:
         return PlanResult("infeasible", message="With every capped requirement capped there is no plan; the caller falls back to capping only the courses that exist to fill a pool.")
     drop: frozenset[str] = frozenset()
-    for _ in range(4):          # infeasible: find the requirements that cannot be met together, leave them out and say so
-        if st != cp_model.INFEASIBLE:
-            break
-        if not drop and build(o=dataclasses.replace(opt, regular_terms=opt.regular_terms + 8, summers="use")).solve() in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-            break               # it only needs more time than the student allowed: say so instead of dropping requirements
-        R = build(drop, relax=True)
-        if R.solve() != cp_model.INFEASIBLE:
-            break
-        keys = {R.akeys[i] for i in R.solver.SufficientAssumptionsForInfeasibility() if i in R.akeys}
-        if not keys:
-            break
-        drop = drop | keys
-        M = build(drop)
-        st = M.solve()
-    if 0 < len(drop) <= 6 and st in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        for key in sorted(drop):           # the solver's conflict set is not minimal: put each requirement back if the plan survives it
+    proven = False
+    # infeasible: keep as many requirements as can be met together, leave the others out and say so. If the plan only needs more time than
+    # the student allowed, say that instead of dropping requirements.
+    if st == cp_model.INFEASIBLE and build(o=dataclasses.replace(opt, regular_terms=opt.regular_terms + 8, summers="use")).solve() not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        R = build(relax=True)
+        rst = R.solve()
+        if rst in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            drop = frozenset(key for key, lit in R.soft if not R.solver.Value(lit))
+            proven = rst == cp_model.OPTIMAL
+            if drop:
+                M = build(drop)
+                for k, v in M.x.items():            # start from the plan just found, so this solve cannot come back empty-handed
+                    if k in R.x:
+                        M.m.AddHint(v, R.solver.Value(R.x[k]))
+                st = M.solve()
+    if not proven and 0 < len(drop) <= 6 and st in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        for key in sorted(drop):           # the solver ran out of time before proving this is the fewest: put each requirement back if the plan survives it
             M2 = build(drop - {key}, o=dataclasses.replace(opt, time_limit_s=min(opt.time_limit_s, 5)))
             if M2.solve() in (cp_model.OPTIMAL, cp_model.FEASIBLE):
                 drop, M = drop - {key}, M2
@@ -922,5 +964,5 @@ def _generate_once(cat: CatalogView, student: StudentRecord, programs: list[str]
         if gaps:
             res.assumptions.append("Not fully planned, check these in your degree audit: " + "; ".join(gaps) + ".")
         res.status = "verified_with_gaps" if unknown or gaps or res.assumptions else "ok"
-        res.message = "Every requirement the engine can check is satisfied." + (" Some items still need a person to confirm; see the notes." if res.status != "ok" else "")
+        res.message = _summary(res)
     return res
