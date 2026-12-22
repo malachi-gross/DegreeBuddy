@@ -1,5 +1,5 @@
 from degreebuddy.schools.base import SchoolConfig
-from degreebuddy.schools.duke.sample import SAMPLE_PLAN
+from degreebuddy.schools.duke.sample import SAMPLE_INFO, SAMPLE_PLAN
 from degreebuddy.schools.duke.adapter import DukeAdapter, CATALOG_YEAR
 
 DUKE = SchoolConfig(
@@ -23,6 +23,7 @@ DUKE = SchoolConfig(
     theme={"accent": "#012169", "deep": "#001A57", "on_accent": "#FFFFFF", "tint": "#E8ECF5", "short_name": "Duke", "nickname": "Blue Devils", "monogram": "D", "logo": "/schools/duke.svg", "logo_kind": "mark"},
     email_domains=("duke.edu",),
     sample_plan=SAMPLE_PLAN,
+    sample_info=SAMPLE_INFO,
     portal={"portal": "DukeHub"},      # registration dates are not filled in until confirmed with the registrar
     supports={},
     # Duke counts COURSE UNITS: a standard course is 1.0, a degree is 34 units, a full load is 4 to 5 courses

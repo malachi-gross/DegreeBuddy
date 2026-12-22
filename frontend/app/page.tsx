@@ -1,47 +1,35 @@
-"use client";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import LandingClient from "@/components/LandingClient";
+import { FeatureHighlights, HowItWorks } from "@/components/LandingSections";
 import { SchoolBands } from "@/components/SchoolBands";
-import { useSchool } from "./providers";
-import { useMe } from "@/lib/auth";
+import { LANDING } from "@/lib/landing";
 
-const hasContent = (raw: string | null) => { try { const p = raw && JSON.parse(raw); return !!p && (p.programs?.length > 0 || p.courses?.length > 0); } catch { return false; } };
+// Which school is open is one attribute, <html data-school>, read by CSS. The whole page is in the first HTML and needs no API call,
+// and a returning student's school is open before the first paint (the script below), with no flash of another one.
+const slugs = LANDING.map((s) => s.slug);
+const PICK = `try{var s=localStorage.getItem("degreebuddy.school");document.documentElement.dataset.school=${JSON.stringify(slugs)}.indexOf(s)<0?${JSON.stringify(slugs[0])}:s}catch(e){document.documentElement.dataset.school=${JSON.stringify(slugs[0])}}`;
+const CSS = LANDING.map((s, i) => {
+  const on = [`html[data-school="${s.slug}"]`, ...(i === 0 ? ["html:not([data-school])"] : [])], t = s.theme, accent = t.accent ?? "#4b9cd3";
+  const at = (sel: string) => on.map((h) => `${h} ${sel}`).join(",");
+  return `${on.join(",")}{--landing-accent:${accent}}`
+    + `${at(".landing")}{--color-accent:${accent};--color-accent-ink:${t.on_accent ?? "#fff"};--color-deep:${t.deep ?? "#13294b"}}`
+    + `${at(`[data-band="${s.slug}"]`)}{flex:1 1 0%}${at(`[data-band="${s.slug}"]>.when-open`)}{display:flex}${at(`[data-band="${s.slug}"]>.when-closed`)}{display:none}`
+    + `${at(`[data-for="${s.slug}"]`)}{display:block}`;
+}).join("");
 
 export default function Home() {
-  const router = useRouter();
-  const me = useMe();
-  const { schools, chooseSchool } = useSchool();
-  const [plans, setPlans] = useState<Record<string, boolean>>({});
-  const [chosen, setChosen] = useState<string | undefined>(undefined);   // a school this browser already picked
-  const [ready, setReady] = useState(false);
-  useEffect(() => { if (me.data) router.replace("/plan"); }, [me.data, router]);
-  useEffect(() => {
-    try {
-      setChosen(localStorage.getItem("degreebuddy.school") ?? undefined);
-      setPlans(Object.fromEntries(schools.map((s) => [s.slug, hasContent(localStorage.getItem(`degreebuddy.plan.v2.${s.slug}`))])));
-    } catch { /* private mode */ }
-    setReady(true);
-  }, [schools]);
-  // the strip under the header follows the school that is open
-  const onOpen = useCallback((slug: string, byUser: boolean) => {
-    const accent = schools.find((s) => s.slug === slug)?.theme.accent;
-    if (accent) document.documentElement.style.setProperty("--landing-accent", accent);
-    if (byUser) chooseSchool(slug);
-  }, [schools, chooseSchool]);
-  useEffect(() => () => { document.documentElement.style.removeProperty("--landing-accent"); }, []);
-  const go = (slug: string, program: string | null) => {
-    try { if (program && !plans[slug]) sessionStorage.setItem("degreebuddy.pick", JSON.stringify({ school: slug, program })); } catch { /* not remembered */ }
-    chooseSchool(slug);
-    router.push("/plan");
-  };
   return (
-    <main className="-mx-4 -mt-6 flex h-[calc(100dvh-134px)] min-h-[600px] flex-col sm:-mx-8 sm:h-[calc(100dvh-158px)] md:h-auto md:min-h-[calc(100dvh-94px)] lg:h-[calc(100dvh-94px)] lg:min-h-[620px]">
-      <div className="bg-surface px-4 py-2.5 text-center sm:px-8 sm:py-3">
-        <h1 className="text-xl font-bold leading-tight sm:text-3xl lg:text-4xl">What are you studying, and where?</h1>
-        <p className="mt-0.5 hidden text-sm text-ink-2 sm:block">Pick your school, then your major, and see your plan before you sign up. Free, no account needed.</p>
+    <main className="landing -mx-4 -mt-6 sm:-mx-8">
+      <script dangerouslySetInnerHTML={{ __html: PICK }} />
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <LandingClient />
+      <div className="px-4 py-4 text-center sm:px-8 sm:py-5">
+        <h1 className="text-balance text-2xl font-bold leading-tight sm:text-4xl">Plan your whole degree, term by term.</h1>
+        <p className="mx-auto mt-1.5 max-w-[72ch] text-balance text-[15px] text-ink-2 sm:text-base">Pick your school to see a complete four-year plan, then build your own. Free, no account needed.</p>
       </div>
-      {ready && schools.length > 0 && <SchoolBands schools={schools} initial={chosen ?? schools[0]?.slug} plans={plans} onOpen={onOpen} onGo={go} />}
-      <p className="sr-only">Free for students. No account to start. Independent, not an official audit.</p>
+      <SchoolBands schools={LANDING} />
+      <HowItWorks schools={LANDING} />
+      <FeatureHighlights schools={LANDING} />
+      <p className="mx-4 border-t-2 border-ink py-6 text-center text-sm font-bold text-ink-2 sm:mx-8">Free for students · No account to start · Not an official degree audit</p>
     </main>
   );
 }

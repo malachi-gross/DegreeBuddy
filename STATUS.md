@@ -21,6 +21,8 @@ The site is live (degreebuddy.com on Vercel, api.degreebuddy.com on Railway, Sup
   - Pages: home with school choice (`/`), plan board (`/plan`), catalog with search, level (per-school graduate cutoff), and multi-select Department and Counts toward filters kept in the address, programs grouped by degree with concentrations, program detail with requirement overview and sample plan, course page with add-to-plan, sign-in, account, share view.
   - Custom controls in `components/controls.tsx` (no native selects or checkboxes).
 
+- **Landing page data:** `tools/landing_snapshot.py` checks each school's hand-built sample plan (`schools/*/sample.py`) and writes `frontend/lib/landing.json`; the page is static and needs no API call.
+
 ## 2. Verified state at the last commit
 
 - 292 backend tests pass (`cd backend && python -m pytest -q`).

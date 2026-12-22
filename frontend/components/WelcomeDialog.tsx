@@ -97,7 +97,7 @@ export default function WelcomePage({ school, programs, tracked, onToggle, entry
               </>
             )}
           </div>
-          <div className="hidden min-w-0 lg:block"><HeroApp school={school} programName={tracked[0] ? names[tracked[0]] : undefined} doneTerms={step === 2 ? 2 : 0} /></div>
+          <div className="hidden min-w-0 lg:block"><HeroApp school={school} doneTerms={step === 2 ? 2 : 0} /></div>
         </div>
       </div>
     </div>

@@ -43,6 +43,7 @@ class SchoolConfig:
     sharing_rules: dict = field(default_factory=dict)    # how double-counting works: {"default": "no_double_count", "notes": ...}; rule-level overrides live in the rules
     make_history_source: Callable[[], CourseSource] | None = None   # reads this school's schedule history (offerings/); None = no reader yet
     sample_plan: tuple = ()                              # the landing-page hero: terms of (code, title, kind) with kind 0 major, 1 math/science, 2 general education, 3 elective
+    sample_info: dict = field(default_factory=dict)      # what that plan claims and assumes; read by tools/landing_snapshot.py only, so it is not copied to the database
 
     def snapshot(self) -> dict:
         """The plain-data copy stored in School.config (the one place that says which pack fields reach the database)."""

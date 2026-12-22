@@ -25,6 +25,9 @@ from degreebuddy.api.import_routes import build_router as build_import_router
 from degreebuddy.api.student_routes import CatalogCache, build_router, servable
 
 
+SCHOOLS_TTL_S = 60
+
+
 def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor_client=None) -> FastAPI:
     factory = session_factory or make_session_factory(make_engine())
     app = FastAPI(title="DegreeBuddy API", version="0.1")
@@ -78,16 +81,24 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
     def health():
         return {"ok": True}
 
+    schools_cache: dict[bool, tuple[float, list[dict]]] = {}
+
     @app.get("/schools")
     def schools(s: Session = Depends(db)):
+        """Every page waits for this list and it changes only when a catalog is published, so it is kept for a minute."""
+        drafts = env("DEGREEBUDDY_ALLOW_DRAFT") == "1"
+        hit = schools_cache.get(drafts)
+        if hit and time.monotonic() - hit[0] < SCHOOLS_TTL_S:
+            return hit[1]
         out = []
         for sc in s.query(School).order_by(School.name):
             q = s.query(CatalogEdition).filter_by(school_id=sc.id)
-            if env("DEGREEBUDDY_ALLOW_DRAFT") != "1":
+            if not drafts:
                 q = q.filter_by(status="published")
             eds = q.order_by(CatalogEdition.label).all()        # oldest catalog year first
             ed = eds[-1] if eds else None                        # the newest year is the default
             out.append({"slug": sc.slug, "name": sc.name, "theme": sc.config.get("theme", {}), "attribute_labels": sc.config.get("attribute_labels", {}), "filter_attributes": sc.config.get("filter_attributes", []), "graduate_from": sc.config.get("graduate_from", 700), "email_domains": sc.config.get("email_domains", []), "portal": sc.config.get("portal", {}), "registration": sc.config.get("registration", {}), "supports": sc.config.get("supports", {}), "sample_plan": sc.config.get("sample_plan", []), "calendar": EngineConfig.from_dict(sc.config.get("engine")).public(), "published_edition": ed and {"id": ed.id, "label": ed.label, "status": ed.status}, "editions": [{"id": x.id, "label": x.label, "status": x.status} for x in eds]})
+        schools_cache[drafts] = (time.monotonic(), out)
         return out
 
     @app.get("/editions/{edition_id}/courses")
