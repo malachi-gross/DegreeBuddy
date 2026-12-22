@@ -169,8 +169,8 @@ export default function PlanPage() {
                 )}
               </Popover>
               <Menu label="More actions" button={<><Ellipsis size={16} aria-hidden /><span className="max-sm:sr-only">More</span></>} items={[
-                { label: "Import", icon: <ClipboardPaste size={14} />, onClick: () => setImporting(true), title: "Paste a transcript or course list" },
                 ...(decisionCount(plan.courses) ? [{ label: `Your decisions (${decisionCount(plan.courses)})`, icon: <ShieldCheck size={14} />, onClick: () => setDecisionsOpen(true), title: "Overrides and grade confirmations you've saved" }] : []),
+                { label: "Import", icon: <ClipboardPaste size={14} />, onClick: () => setImporting(true), title: "Paste a transcript or course list" },
                 { label: "Export", icon: <FileDown size={14} />, onClick: () => window.print(), title: "Opens a clean copy of your plan. Choose Save as PDF as the destination." },
                 { label: "Clear plan…", icon: <Eraser size={14} />, onClick: () => { if (confirm("Clear your whole plan?")) reset(); }, danger: true, divider: true },
               ]} />
