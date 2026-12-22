@@ -1,9 +1,20 @@
 """School registry types. Everything a school contributes is declared here, in ONE place per school,
 so shared code never branches on a school id."""
 from __future__ import annotations
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Callable
 from degreebuddy.core.adapter import SchoolAdapter
+
+
+@dataclass(frozen=True)
+class Equivalent:
+    """A published course equivalence (this school's course == another school's, or an exam score == a course).
+    `certainty` is what we can honestly say: "published" (the school lists it), "likely" (matching title and content, not listed), "ask_advisor"."""
+    external: str                 # what the student brings: "AP Calculus AB 4", "Wake Tech MAT 271", ...
+    code: str                     # the course at this school it maps to
+    certainty: str = "published"
+    source_url: str = ""
+    note: str = ""
 
 
 @dataclass(frozen=True)
@@ -23,3 +34,19 @@ class SchoolConfig:
     email_domains: tuple[str, ...] = ()                  # sign-in is limited to these email domains (and their subdomains)
     engine: dict = field(default_factory=dict)           # audit-engine knobs as plain data: honors_suffix, term_credit_limits, grade_points, pass_only_grades
     crawl_interval_seconds: float = 1.2
+    # --- the pack: everything the product needs to know about a school that is not catalog parsing ---
+    portal: dict[str, str] = field(default_factory=dict)  # student-facing names: "portal" ("ConnectCarolina"), "cart" ("Shopping Cart"), "registration_url"
+    registration: dict = field(default_factory=dict)     # registration windows, e.g. {"windows": [{"term": "fall-2027", "opens": "2027-04-04", "note": "by class year"}]}; dates are data, never hard-coded
+    supports: dict[str, bool] = field(default_factory=dict)  # feature flags per school: "offering_history", "seat_readings", "audit_import", "linked_sections"; absent means False
+    equivalents: tuple[Equivalent, ...] = ()             # published test-credit and transfer equivalents
+    sharing_rules: dict = field(default_factory=dict)    # how double-counting works: {"default": "no_double_count", "notes": ...}; rule-level overrides live in the rules
+    sample_plan: tuple = ()                              # the landing-page hero: terms of (code, title, kind) with kind 0 major, 1 math/science, 2 general education, 3 elective
+
+    def snapshot(self) -> dict:
+        """The plain-data copy stored in School.config (the one place that says which pack fields reach the database)."""
+        return {"catalog_year": self.catalog_year, "attribute_namespaces": self.attribute_namespaces, "program_kinds": list(self.program_kinds),
+                "evaluable_condition_kinds": list(self.evaluable_condition_kinds), "theme": self.theme, "attribute_labels": self.attribute_labels,
+                "filter_attributes": list(self.filter_attributes), "engine": self.engine, "email_domains": list(self.email_domains),
+                "portal": self.portal, "registration": self.registration, "supports": self.supports,
+                "equivalents": [asdict(e) for e in self.equivalents], "sharing_rules": self.sharing_rules,
+                "sample_plan": [[list(c) for c in term] for term in self.sample_plan]}

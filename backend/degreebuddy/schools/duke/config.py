@@ -1,4 +1,5 @@
 from degreebuddy.schools.base import SchoolConfig
+from degreebuddy.schools.duke.sample import SAMPLE_PLAN
 from degreebuddy.schools.duke.adapter import DukeAdapter, CATALOG_YEAR
 
 DUKE = SchoolConfig(
@@ -21,6 +22,9 @@ DUKE = SchoolConfig(
     # Duke blue; the Duke D (shapes taken from the Duke Blue Devils logo on Wikimedia Commons, devil head left out, white like the UNC mark; permission is the same open question as the other schools)
     theme={"accent": "#012169", "deep": "#001A57", "on_accent": "#FFFFFF", "tint": "#E8ECF5", "short_name": "Duke", "nickname": "Blue Devils", "monogram": "D", "logo": "/schools/duke.svg", "logo_kind": "mark"},
     email_domains=("duke.edu",),
+    sample_plan=SAMPLE_PLAN,
+    portal={"portal": "DukeHub"},      # registration dates are not filled in until confirmed with the registrar
+    supports={},
     # Duke counts COURSE UNITS: a standard course is 1.0, a degree is 34 units, a full load is 4 to 5 courses
     engine={"term_credit_limits": [3, 5], "degree_credits": 34, "elective_credits": 1.0, "light_cap": 4.0, "default_course_credits": 1.0,
             "max_credit_choices": [3, 3.5, 4, 4.5], "unit_label": "units",

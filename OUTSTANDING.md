@@ -41,14 +41,16 @@ Still open in Phase 1:
 - [ ] Planner intermittent `failed_verification` (nutrition-sciences applied-nutrition, about 40%): fix the engine allocator (maximum matching); see "Second school" below
 - [ ] Run the planner tests with a Python that has `ortools` (the anaconda python skips them silently; use `backend/.venv`)
 
-## Phase 2: school packs
-- [ ] Extend `SchoolConfig` (not a new format): portal and cart names, registration windows, catalog years, equivalents, test-credit rules, sharing rules, `supports` flags, `CourseSource`
-- [ ] Theme sync: a school's theme is a snapshot in the database (`school.config`), so editing `schools/*/config.py` does nothing until the DB is updated. Add a command that refreshes it
-- [ ] Move school names out of the frontend: sample plans and unit counts in `frontend/app/page.tsx`, "Credit before UNC" in `frontend/lib/plan.ts`
-- [ ] Published equivalents with source and certainty ("Counts the same" vs "Ask your advisor"); separate from `CourseAlias` and from a student's own override
-- [ ] Per-rule `source` (url, catalog year, text) for a "Why?" link; `may_share_with` on rules
-- [ ] Add a schema version to saved plan data and migrate old plans instead of discarding them
-- [ ] Exit test: the fictional school in `tests/demo_school.py` works from a pack alone
+## Phase 2: school packs (built, not yet deployed; see notes)
+- [x] `SchoolConfig` extended (not a new format): `portal`, `registration`, `supports`, `equivalents`, `sharing_rules`, `sample_plan`; `SchoolConfig.snapshot()` is the one place that lists what is copied into `School.config`
+- [x] Theme sync: `python -m degreebuddy.tools.sync_schools [--dry-run]` refreshes `School.config` from `schools/*/config.py` for schools already in the database. **Run it once after this deploys** (needs the production `DATABASE_URL`); until then the landing hero shows a generic sample plan
+- [x] School names out of the frontend: sample plans now come from each pack (`schools/*/sample.py`), unit counts from the calendar; `beforeLabel` already used the theme
+- [x] Saved plans carry a format version (`v`); `api/plan_data.py` upgrades older plans when they are read, so none are discarded
+- [x] Exit test: the fictional school works from a pack alone (`tests/test_phase2_pack.py`)
+- [ ] Published equivalents as **data in the pack** exist (`Equivalent` with certainty and source) but nothing reads them yet: wire them into the importer and the course page in Phase 4, and fill UNC, NC State and Duke from their published tables
+- [ ] Registration windows and cart names are empty until confirmed (registrar); `portal` names are filled in for the three schools
+- [ ] Per-rule `source` (url, catalog year, text) for a "Why?" link, and `may_share_with` on rules: these change the rule language and the parsers, so they belong with the next rule-parser pass
+- [ ] Browser check of Phases 1 and 2 (next)
 
 ## Phase 3: offering history
 - [ ] Migration: `term`, `section` (with linked lecture/discussion groups from day one, for Duke), `seat_reading`, `offering_pattern`, `source_run`

@@ -51,8 +51,9 @@ export function visibleSlots(slots: Slot[], courses: PlannedCourse[]): Slot[] {
 }
 
 /** What the server stores: the plan minus the school (the account already has one). */
+export const PLAN_FORMAT = 2;   // keep in step with api/plan_data.py CURRENT_VERSION
 export const toData = (p: Plan): PlanData => ({
-  entry: p.entry, programs: p.programs, showSummers: p.showSummers,
+  v: PLAN_FORMAT, entry: p.entry, programs: p.programs, showSummers: p.showSummers,
   courses: p.courses.map((c) => ({ code: c.code, title: c.title, credits: c.credits, term: c.term, status: c.status, source: c.source, ...(c.placeholder ? { placeholder: true } : {}), ...(c.override ? { override: c.override } : {}), ...(c.grade_floor ? { grade_floor: c.grade_floor } : {}) })),
 });
 const fromData = (school: string, d: PlanData): Plan => ({ school, entry: d.entry, programs: d.programs, showSummers: d.showSummers, courses: d.courses });
@@ -209,5 +210,5 @@ export function usePlan(school: string | undefined, edition?: number | null) {
   return { plan, ...actions, cloud };
 }
 
-/** What the before-college bucket is called for this school: "Credit before UNC", "Credit before NC State". */
+/** What the before-college bucket is called for this school: "Credit before <short name>", from the school pack. */
 export const beforeLabel = (school?: { name: string; theme?: { short_name?: string } } | null) => `Credit before ${school?.theme?.short_name ?? school?.name ?? "college"}`;

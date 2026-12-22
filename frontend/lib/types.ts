@@ -73,7 +73,11 @@ export interface School {
   filter_attributes?: string[];
   theme: { accent?: string; deep?: string; on_accent?: string; tint?: string; short_name?: string; nickname?: string; monogram?: string; logo?: string; logo_kind?: "mark" | "wordmark" };
   email_domains?: string[];
-  calendar?: { terms: { name: string; optional: boolean }[]; degree_credits: number | null; light_cap?: number; max_credit_choices?: number[]; unit_label?: string };
+  calendar?: { terms: { name: string; optional: boolean }[]; degree_credits: number | null; light_cap?: number; max_credit_choices?: number[]; unit_label?: string; default_course_credits?: number };
+  portal?: { portal?: string; cart?: string; registration_url?: string };
+  registration?: { windows?: { term: string; opens: string; note?: string }[] };
+  supports?: Record<string, boolean>;
+  sample_plan?: [code: string, title: string, kind: number][][];     // the landing-page hero plan, from the school pack
   published_edition: { id: number; label: string; status?: string } | null;
   editions?: { id: number; label: string; status?: string }[];     // every catalog year we have, oldest first
 }
@@ -91,6 +95,7 @@ export interface ProgramDetail { slug: string; name: string; kind: string | null
 // ---- accounts and saved plans (mirror the API's strict payload models)
 export interface Me { id: number; email: string; school: { slug: string; name: string } }
 export interface PlanData {
+  v?: number;                    // saved-plan format version; the server upgrades older plans when it reads them
   entry: { year: number; season: string };
   programs: string[];
   courses: { code: string; title: string; credits: number; term: number; status: "completed" | "in_progress" | "planned"; source: "resident" | "by_exam" | "transfer" | "ap"; placeholder?: boolean; override?: CourseOverride; grade_floor?: string }[];

@@ -113,3 +113,7 @@ Sign-in is limited to school email domains (`unc.edu`, `ncsu.edu`, `duke.edu`).
 ## Costs to expect
 
 Supabase free tier works for launch; Railway is usage-billed (a few dollars a month for one small container); Vercel hobby is free for non-commercial use (commercial needs Pro); Resend free tier covers 3,000 emails/month; Buddy costs per message, limited to 30/hour per account.
+
+## After changing a school's config
+
+`schools/*/config.py` is copied into the database when a catalog is crawled, so editing it changes nothing on the site by itself. Run `DATABASE_URL=... python -m degreebuddy.tools.sync_schools` (add `--dry-run` first to see what would change). Do this once after the Phase 2 deploy.

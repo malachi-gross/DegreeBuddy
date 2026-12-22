@@ -8,6 +8,7 @@ from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from degreebuddy.api.account_routes import COOKIE
+from degreebuddy.api.plan_data import migrate_plan_data
 from degreebuddy.auth import service
 from degreebuddy.db.models import Plan, School, SharedPlan, User
 
@@ -73,7 +74,7 @@ def build_router(db) -> APIRouter:
         if x is None or (x.expires_at is not None and service.aware(x.expires_at) <= service.now()):
             raise HTTPException(404, "This link is not valid any more.")       # same answer for unknown, expired and revoked
         school = s.get(School, x.school_id)
-        data = {**x.data, "courses": [{k: v for k, v in c.items() if k not in ("override", "grade_floor")} for c in x.data.get("courses", [])]} if isinstance(x.data, dict) else x.data   # overrides and grade confirmations are private
+        data = {**migrate_plan_data(x.data), "courses": [{k: v for k, v in c.items() if k not in ("override", "grade_floor")} for c in x.data.get("courses", [])]} if isinstance(x.data, dict) else x.data   # overrides and grade confirmations are private
         return {"name": x.name, "data": data, "edition_id": x.edition_id, "school": school.slug if school else None,
                 "school_name": school.name if school else None, "shared_at": service.aware(x.created_at).isoformat()}
 

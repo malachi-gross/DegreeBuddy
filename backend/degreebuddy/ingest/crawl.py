@@ -11,8 +11,7 @@ from degreebuddy.schools.base import SchoolConfig
 
 def get_or_create_school(session: Session, cfg: SchoolConfig) -> School:
     school = session.query(School).filter_by(slug=cfg.slug).one_or_none()
-    snapshot = {"catalog_year": cfg.catalog_year, "attribute_namespaces": cfg.attribute_namespaces, "program_kinds": list(cfg.program_kinds),
-                "evaluable_condition_kinds": list(cfg.evaluable_condition_kinds), "theme": cfg.theme, "attribute_labels": cfg.attribute_labels, "filter_attributes": list(cfg.filter_attributes), "engine": cfg.engine, "email_domains": list(cfg.email_domains)}
+    snapshot = cfg.snapshot()
     if school is None:
         school = School(slug=cfg.slug, name=cfg.name, config=snapshot)
         session.add(school)

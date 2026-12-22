@@ -84,7 +84,7 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
                 q = q.filter_by(status="published")
             eds = q.order_by(CatalogEdition.label).all()        # oldest catalog year first
             ed = eds[-1] if eds else None                        # the newest year is the default
-            out.append({"slug": sc.slug, "name": sc.name, "theme": sc.config.get("theme", {}), "attribute_labels": sc.config.get("attribute_labels", {}), "filter_attributes": sc.config.get("filter_attributes", []), "email_domains": sc.config.get("email_domains", []), "calendar": EngineConfig.from_dict(sc.config.get("engine")).public(), "published_edition": ed and {"id": ed.id, "label": ed.label, "status": ed.status}, "editions": [{"id": x.id, "label": x.label, "status": x.status} for x in eds]})
+            out.append({"slug": sc.slug, "name": sc.name, "theme": sc.config.get("theme", {}), "attribute_labels": sc.config.get("attribute_labels", {}), "filter_attributes": sc.config.get("filter_attributes", []), "email_domains": sc.config.get("email_domains", []), "portal": sc.config.get("portal", {}), "registration": sc.config.get("registration", {}), "supports": sc.config.get("supports", {}), "sample_plan": sc.config.get("sample_plan", []), "calendar": EngineConfig.from_dict(sc.config.get("engine")).public(), "published_edition": ed and {"id": ed.id, "label": ed.label, "status": ed.status}, "editions": [{"id": x.id, "label": x.label, "status": x.status} for x in eds]})
         return out
 
     @app.get("/editions/{edition_id}/courses")

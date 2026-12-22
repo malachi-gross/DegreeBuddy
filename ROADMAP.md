@@ -383,9 +383,10 @@ UNC posted Fall 2024 classes on March 11 and opened carts on March 17, 2024. Duk
 
 ### Phase 2: school packs
 
-- [ ] Create the pack format and move UNC, NC State and Duke into it.
-- [ ] Remove school checks from shared code.
-- [ ] **Exit:** a small fictional school works using only a pack.
+- [x] Create the pack format and move UNC, NC State and Duke into it (`SchoolConfig` was extended, not replaced).
+- [x] Remove school checks from shared code.
+- [x] **Exit:** a small fictional school works using only a pack (`tests/test_phase2_pack.py`).
+- [ ] Left for later: per-rule sources, `may_share_with`, equivalents wired into the importer (see `OUTSTANDING.md`).
 
 ### Phase 3: offering history
 

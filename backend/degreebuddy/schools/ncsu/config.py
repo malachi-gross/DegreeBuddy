@@ -1,4 +1,5 @@
 from degreebuddy.schools.base import SchoolConfig
+from degreebuddy.schools.ncsu.sample import SAMPLE_PLAN
 from degreebuddy.schools.ncsu.adapter import NCSUAdapter
 
 NCSU = SchoolConfig(
@@ -13,6 +14,9 @@ NCSU = SchoolConfig(
     filter_attributes=("ncsu.gep",),
     theme={"accent": "#CC0000", "deep": "#1B1B1B", "on_accent": "#FFFFFF", "tint": "#F7E9E9", "short_name": "NC State", "nickname": "Wolfpack", "monogram": "N", "logo": "/schools/ncsu.svg", "logo_kind": "mark"},
     email_domains=("ncsu.edu",),
+    sample_plan=SAMPLE_PLAN,
+    portal={"portal": "MyPack Portal"},      # registration dates are not filled in until confirmed with the registrar
+    supports={},
     engine={"term_credit_limits": [12, 18], "degree_credits": 120,
             "terms": [{"name": "fall", "offset": 0, "credit_min": 12, "credit_max": 18},
                       {"name": "spring", "offset": 1, "credit_min": 12, "credit_max": 18},

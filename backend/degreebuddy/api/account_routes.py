@@ -13,6 +13,7 @@ from typing import Literal
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
+from degreebuddy.api.plan_data import CURRENT_VERSION, migrate_plan_data
 from degreebuddy.auth import service
 from degreebuddy.auth.mailer import Mailer, default_mailer
 from degreebuddy.db.models import CatalogEdition, Plan, PlanVersion, School, User, utcnow
@@ -67,6 +68,7 @@ class EntryData(BaseModel):
 
 class PlanData(BaseModel):
     model_config = {"extra": "forbid"}
+    v: int = Field(default=CURRENT_VERSION, ge=1, le=CURRENT_VERSION)     # format version; see plan_data.py
     entry: EntryData
     programs: list[str] = Field(default_factory=list, max_length=12)
     courses: list[CourseData] = Field(default_factory=list, max_length=400)
@@ -107,7 +109,7 @@ def _plan_out(p: Plan, full: bool = True) -> dict:
     d = {"id": p.id, "name": p.name, "version": p.version, "edition_id": p.edition_id, "catalog_label": p.catalog_label,
          "created_at": service.aware(p.created_at).isoformat(), "updated_at": service.aware(p.updated_at).isoformat()}
     if full:
-        d["data"] = p.data
+        d["data"] = migrate_plan_data(p.data)
     return d
 
 
@@ -258,7 +260,7 @@ def build_router(db, mailer: Mailer | None = None) -> APIRouter:
         if v is None:
             raise HTTPException(404, "version not found")
         snapshot_and_prune(s, p)
-        p.name, p.data = v.name, v.data
+        p.name, p.data = v.name, migrate_plan_data(v.data)
         p.version += 1
         p.updated_at = utcnow()
         s.commit()

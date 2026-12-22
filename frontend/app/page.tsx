@@ -12,51 +12,34 @@ import type { School } from "@/lib/types";
 
 const hasContent = (raw: string | null) => { try { const p = raw && JSON.parse(raw); return !!p && (p.programs?.length > 0 || p.courses?.length > 0); } catch { return false; } };
 
-// Sample plans for the hero picture. Kinds: 0 major, 1 math/science, 2 general education, 3 elective.
+// The hero's sample plan comes from the school pack (`sample_plan`), never from this file. Kinds: 0 major, 1 math/science, 2 general education, 3 elective.
 type Sample = [code: string, title: string, kind: number][][];
-const UNC: Sample = [
-  [["COMP 110", "Intro to Programming", 0], ["MATH 231", "Calculus I", 1], ["ENGL 105", "English Composition", 2]],
-  [["COMP 210", "Data Structures", 0], ["MATH 232", "Calculus II", 1], ["IDST 101", "College Thriving", 2]],
-  [["COMP 211", "Systems Fundamentals", 0], ["STOR 155", "Intro to Data Analysis", 1], ["PHIL 101", "Intro to Ethics", 2]],
-  [["COMP 301", "Foundations of Programming", 0], ["COMP 283", "Discrete Structures", 0], ["PSYC 101", "General Psychology", 2]],
-  [["COMP 311", "Computer Organization", 0], ["MATH 347", "Discrete Mathematics", 1], ["HIST 128", "American History", 2]],
-  [["COMP 410", "Data Structures II", 0], ["COMP 426", "Modern Web Programming", 0], ["ECON 101", "Intro to Economics", 2]],
-  [["COMP 455", "Models of Languages", 0], ["COMP 520", "Compilers", 0], ["ARTS 105", "Studio Art", 2]],
-  [["COMP 590", "Capstone", 0], ["", "Free elective", 3], ["", "Free elective", 3]],
+// shown when a school has no sample plan of its own: made-up course names, no school's
+const GENERIC: Sample = [
+  [["", "Intro to your major", 0], ["", "Calculus I", 1], ["", "Writing", 2]],
+  [["", "Core course", 0], ["", "Calculus II", 1], ["", "Humanities", 2]],
+  [["", "Core course", 0], ["", "Statistics", 1], ["", "Social science", 2]],
+  [["", "Major course", 0], ["", "Major course", 0], ["", "Arts", 2]],
+  [["", "Major course", 0], ["", "Major course", 0], ["", "Free elective", 3]],
+  [["", "Major course", 0], ["", "Major course", 0], ["", "Free elective", 3]],
+  [["", "Major course", 0], ["", "Free elective", 3], ["", "Free elective", 3]],
+  [["", "Capstone", 0], ["", "Free elective", 3], ["", "Free elective", 3]],
 ];
-const NCSU: Sample = [
-  [["CSC 116", "Intro Computing: Java", 0], ["MA 141", "Calculus I", 1], ["ENG 101", "Academic Writing", 2]],
-  [["CSC 216", "Software Development", 0], ["MA 241", "Calculus II", 1], ["HES 100", "Health and Exercise", 2]],
-  [["CSC 226", "Discrete Mathematics", 0], ["ST 311", "Intro to Statistics", 1], ["COM 112", "Public Speaking", 2]],
-  [["CSC 316", "Data Structures", 0], ["CSC 230", "C and Software Tools", 0], ["PHY 205", "Physics I", 1]],
-  [["CSC 246", "Systems Concepts", 0], ["CSC 326", "Software Engineering", 0], ["ECO 201", "Microeconomics", 2]],
-  [["CSC 417", "Intro to Data Science", 0], ["CSC 401", "Algorithms", 0], ["HUM", "Humanities elective", 2]],
-  [["CSC 453", "Compilers", 0], ["CSC 462", "Operating Systems", 0], ["", "Free elective", 3]],
-  [["CSC 495", "Senior Design", 0], ["", "Free elective", 3], ["", "Free elective", 3]],
-];
-const DUKE: Sample = [
-  [["COMPSCI 101L", "Introduction to Computer Science", 0], ["MATH 111L", "Laboratory Calculus I", 1], ["ENGLISH 101", "The Art of Reading", 2], ["PHIL 101", "Introduction to Philosophy", 2]],
-  [["COMPSCI 201", "Data Structures and Algorithms", 0], ["MATH 112L", "Laboratory Calculus II", 1], ["POLSCI 116", "Introduction to American Politics", 2], ["", "Free elective", 3]],
-  [["COMPSCI 210D", "Introduction to Computer Systems", 0], ["MATH 212", "Multivariable Calculus", 1], ["PHYSICS 151L", "Introductory Mechanics", 1], ["", "Free elective", 3]],
-  [["COMPSCI 250D", "Computer Architecture", 0], ["MATH 221", "Linear Algebra", 1], ["STA 230", "Probability", 1], ["CHEM 101DL", "Core Concepts in Chemistry", 1]],
-  [["COMPSCI 330", "Design and Analysis of Algorithms", 0], ["COMPSCI 310", "Introduction to Operating Systems", 0], ["COMPSCI 316", "Introduction to Database Systems", 0], ["", "Free elective", 3]],
-  [["COMPSCI 372", "Introduction to Applied Machine Learning", 0], ["COMPSCI 408", "Delivering Software", 0], ["ECE 230L", "Microelectronic Devices and Circuits", 1], ["", "Free elective", 3]],
-  [["COMPSCI 390", "Topics in Computer Science", 0], ["", "Free elective", 3], ["", "Free elective", 3], ["", "Free elective", 3]],
-  [["", "Free elective", 3], ["", "Free elective", 3], ["", "Free elective", 3], ["", "Free elective", 3]],
-];
-const SAMPLES: Record<string, Sample> = { unc: UNC, ncsu: NCSU, duke: DUKE };
-// how a school counts: Duke plans in course units (a degree is 34, a normal course is 1)
-const COUNT: Record<string, { total: string; unit: string; perCourse: number }> = { duke: { total: "34 units", unit: "units", perCourse: 1 } };
 const TERM_LABELS = ["Fall 1", "Spring 1", "Fall 2", "Spring 2", "Fall 3", "Spring 3", "Fall 4", "Spring 4"];
 const KIND_COLOR = ["var(--color-accent)", "#d9822b", "#7a5fd0", "#9aa3b2"];
 const KIND_NAME = ["Major", "Math and science", "General education", "Elective"];
 
 /** The product itself as the hero: a four-year plan with the degree audit beside it, themed by the chosen school. */
-function HeroApp({ slug, school }: { slug: string | undefined; school: School | null }) {
+function HeroApp({ school }: { school: School | null }) {
   const t = school?.theme;
-  const terms = SAMPLES[slug ?? ""] ?? UNC;
-  const generic = !SAMPLES[slug ?? ""];
-  const count = COUNT[slug ?? ""] ?? { total: "120 credits", unit: "cr", perCourse: 3 };
+  const own = school?.sample_plan?.length ? school.sample_plan : null;
+  const terms = own ?? GENERIC;
+  const generic = !own;
+  // how this school counts: a degree is 120 credits, or 34 units at a school that plans in whole courses
+  const cal = school?.calendar;
+  const perCourse = cal?.default_course_credits ?? 3;
+  const unit = cal?.unit_label ?? "credits";
+  const count = { total: `${cal?.degree_credits ?? 120} ${unit}`, unit: unit === "credits" ? "cr" : unit, perCourse };
   return (
     <div aria-hidden className="@container mx-auto w-full max-w-[1080px] overflow-hidden rounded-2xl border-2 border-ink bg-surface text-left shadow-[0_0_0_2px_var(--color-ink),10px_10px_0_var(--color-accent)]">
       <div className="flex items-center gap-3 bg-accent px-4 py-3 text-accent-ink @xl:px-6">
@@ -80,7 +63,7 @@ function HeroApp({ slug, school }: { slug: string | undefined; school: School | 
           <div className="mt-3 grid grid-cols-2 gap-3 @xl:grid-cols-4">
             {terms.map((t, i) => (
               <div key={i} className={`overflow-hidden rounded-lg border-2 border-ink ${i >= 4 ? "hidden @xl:block" : ""}`}>
-                <div className="flex justify-between bg-[#14213d] px-2.5 py-1.5 font-display text-sm font-bold text-white"><span>{TERM_LABELS[i]}</span><span className="font-body text-[10px] font-normal opacity-85">{count.perCourse === 1 ? t.length : t.length * 3 + (i % 2)} {count.unit}</span></div>
+                <div className="flex justify-between bg-[#14213d] px-2.5 py-1.5 font-display text-sm font-bold text-white"><span>{TERM_LABELS[i]}</span><span className="font-body text-[10px] font-normal opacity-85">{count.perCourse === 1 ? t.length : t.length * count.perCourse + (i % 2)} {count.unit}</span></div>
                 <div style={{ minHeight: 168 }}>
                 {t.map(([code, title, kind], j) => (
                   <div key={j} className="border-t border-ink/15 bg-surface px-2.5 py-1.5" style={{ borderLeft: `5px solid ${KIND_COLOR[kind]}` }}>
@@ -233,7 +216,7 @@ export default function Home() {
             )}
             {active && <button onClick={() => go(active.slug)} className="inline-flex items-center gap-2 rounded-[10px] border-2 border-ink bg-accent px-7 py-4 text-lg font-extrabold text-accent-ink shadow-[4px_4px_0_var(--color-ink)] transition-transform hover:-translate-y-0.5">{plans[active.slug] ? "Open my plan" : `Plan at ${short}`}<ArrowRight size={18} aria-hidden /></button>}
           </div>
-          <div className="min-w-0"><HeroApp slug={active?.slug} school={active} /></div>
+          <div className="min-w-0"><HeroApp school={active} /></div>
         </div>
       </section>
 

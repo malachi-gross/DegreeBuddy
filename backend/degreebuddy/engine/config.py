@@ -42,7 +42,7 @@ class EngineConfig:
     def public(self) -> dict:
         """What the frontend may need to know about this school's calendar."""
         return {"terms": [t.to_dict() for t in self.terms], "degree_credits": self.degree_credits, "light_cap": self.light_cap,
-                "max_credit_choices": list(self.max_credit_choices), "unit_label": self.unit_label}
+                "max_credit_choices": list(self.max_credit_choices), "unit_label": self.unit_label, "default_course_credits": self.default_course_credits}
 
     def meets_min(self, grade: str | None, minimum: str | None) -> bool | None:
         """True/False if decidable, None if not (no grade yet, or a pass/fail grade against a letter minimum)."""

@@ -23,7 +23,7 @@ Real example: `schools/ncsu/` (NC State; same CourseLeaf platform, different pag
 ## Run
 ```
 cd backend
-python -m pytest degreebuddy/tests                  # 218 tests, SQLite, no network
+python -m pytest degreebuddy/tests                  # 225 tests, SQLite, no network
 TEST_DATABASE_URL=postgresql://... python -m pytest degreebuddy/tests   # same suite on real Postgres (recreates tables: use a throwaway database)
 cp .env.example .env                               # set DATABASE_URL to your Supabase database
 DATABASE_URL=... python -m alembic upgrade head

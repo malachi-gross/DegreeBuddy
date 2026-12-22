@@ -19,7 +19,7 @@ Everything parsed sits in **draft** catalog editions. The hosting setup (Supabas
 
 ## 2. Verified state at the last commit
 
-- 218 backend tests pass (`cd backend && python -m pytest -q`).
+- 225 backend tests pass (`cd backend && python -m pytest -q`).
 - `tsc --noEmit`, `eslint app components lib` and the production `npm run build` pass.
 - Screenshots at 1440 and 390 px (real phone emulation) showed no horizontal overflow for the pages touched.
 - Known flake: nutrition-sciences applied-nutrition concentration fails planner verification about 40% of the time (the engine's greedy overlap allocation). German education concentration skips 30 requirements and takes about 10 s.
