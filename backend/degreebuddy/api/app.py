@@ -20,6 +20,7 @@ from degreebuddy.engine.config import EngineConfig
 from degreebuddy.api.account_routes import build_router as build_account_router
 from degreebuddy.api.advisor_routes import build_router as build_advisor_router, default_client as default_advisor_client
 from degreebuddy.api.share_routes import build_router as build_share_router
+from degreebuddy.api.registration_routes import build_router as build_registration_router
 from degreebuddy.api.import_routes import build_router as build_import_router
 from degreebuddy.api.student_routes import CatalogCache, build_router, servable
 
@@ -69,6 +70,7 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
     app.router.on_startup.append(warm_catalogs)
     app.include_router(build_account_router(db, mailer))
     app.include_router(build_share_router(db))
+    app.include_router(build_registration_router(db, cache))
     app.include_router(build_import_router(db))
     app.include_router(build_advisor_router(db, (lambda: advisor_client) if advisor_client else default_advisor_client, cache, factory))
 

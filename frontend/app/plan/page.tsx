@@ -1,8 +1,9 @@
 "use client";
 import { SkippedList } from "@/components/SkippedList";
 import { useQuery } from "@tanstack/react-query";
-import { Ellipsis, GitCompareArrows, ClipboardPaste, Eraser, FileDown, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { Ellipsis, ListChecks, GitCompareArrows, ClipboardPaste, Eraser, FileDown, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useSchool } from "../providers";
 import BuddyPanel from "@/components/buddy/BuddyPanel";
@@ -38,6 +39,7 @@ function useDebounced<T>(v: T, ms = 350): T {
 }
 
 export default function PlanPage() {
+  const router = useRouter();
   const { school, edition, editions, editionInfo, catalogOverride, setCatalogOverride, catalogNote, setEntry: reportEntry } = useSchool();
   const { plan: saved, addCourse, removeCourse, moveCourse, setStatus, setEntry, setShowSummers, replaceCourses, setOverride, setGradeFloors, clearGradeFloor, reset, cloud, toggleProgram } = usePlan(school?.slug, edition);
   useEffect(() => { if (saved?.entry) reportEntry(saved.entry); }, [saved?.entry?.year, saved?.entry?.season, reportEntry]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -183,6 +185,7 @@ export default function PlanPage() {
               <Menu label="More actions" button={<><Ellipsis size={16} aria-hidden /><span className="max-sm:sr-only">More</span></>} items={[
                 ...(decisionCount(plan.courses) ? [{ label: `Your decisions (${decisionCount(plan.courses)})`, icon: <ShieldCheck size={14} />, onClick: () => setDecisionsOpen(true), title: "Overrides and grade confirmations you've saved" }] : []),
                 { label: "Import", icon: <ClipboardPaste size={14} />, onClick: () => setImporting(true), title: "Paste a transcript or course list" },
+                { label: "Registration day", icon: <ListChecks size={14} />, onClick: () => router.push("/register"), title: "Your classes in the order to register, with replacements if one is full" },
                 { label: "Export", icon: <FileDown size={14} />, onClick: () => window.print(), title: "Opens a clean copy of your plan. Choose Save as PDF as the destination." },
                 { label: "Clear plan…", icon: <Eraser size={14} />, onClick: () => { if (confirm("Clear your whole plan?")) reset(); }, danger: true, divider: true },
               ]} />

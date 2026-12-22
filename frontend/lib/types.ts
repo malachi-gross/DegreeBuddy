@@ -123,3 +123,7 @@ export interface ImportResult { files: ImportFileNote[]; rows: ImportRow[] }
 export interface SwapOption { code: string; title: string; credits: number; term: number; certainty: "sure" | "check"; credit_delta: number; reasons: string[]; offering: Offering | null }
 export interface SwapResult { dropped: string; term: number; swaps: SwapOption[]; blocked: { code: string; reasons: string[] }[]; needed: boolean; message: string }
 export interface Flex { code: string; label: "flexible" | "watch" | "critical"; needed: boolean; sure: number; options: number; swaps: SwapOption[] }
+
+export interface RegItem { code: string; title: string; credits: number; status: "todo" | "registered" | "full" | "swapped" | "dropped"; label: "critical" | "watch" | "flexible" | "unknown"; reason: string; dependents: string[]; options: number; swaps: SwapOption[]; swap_message?: string; swapped_to: string | null; replaces?: string }
+export interface RegSummary { done: boolean; registered: string[]; swapped: { from: string; to: string }[]; unresolved: string[]; remaining: string[] }
+export interface RegSession { version: number; term: number; term_key: string | null; programs: string[]; items: RegItem[]; summary: RegSummary; edition_id: number | null; expires_at: string; token?: string }

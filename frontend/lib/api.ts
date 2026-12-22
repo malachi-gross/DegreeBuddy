@@ -1,4 +1,4 @@
-import type { NoCredit, ImportResult, Calendar, Me, PlanData, PlanMeta, PlanFull, PlanVersionMeta, GeneratedPlan, PlanOptions, SwapResult, Flex, PoolFilter, Audit, CourseDetail, CourseSummary, Issue, NodeResult, ProgramDetail, ProgramSummary, School, SharedPlanOut, ShareMeta, StudentIn } from "./types";
+import type { NoCredit, ImportResult, Calendar, Me, PlanData, PlanMeta, PlanFull, PlanVersionMeta, GeneratedPlan, PlanOptions, SwapResult, Flex, RegSession, PoolFilter, Audit, CourseDetail, CourseSummary, Issue, NodeResult, ProgramDetail, ProgramSummary, School, SharedPlanOut, ShareMeta, StudentIn } from "./types";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -55,6 +55,13 @@ export const api = {
     post<SwapResult>(`/editions/${ed}/plan/swaps`, { student, programs, code }),
   flexibility: (ed: number, student: StudentIn, programs: string[], term: number) =>
     post<{ term: number; courses: Flex[] }>(`/editions/${ed}/plan/flexibility`, { student, programs, term }),
+  startRegistration: (ed: number, student: StudentIn, programs: string[], term: number) =>
+    post<RegSession>(`/editions/${ed}/registration`, { student, programs, term }),
+  registration: (token: string) => call<RegSession>(`/registration/${encodeURIComponent(token)}`),
+  registrationTap: (token: string, code: string, action: "got_it" | "full" | "undo" | "skip", version: number) =>
+    post<RegSession>(`/registration/${encodeURIComponent(token)}/tap`, { code, action, version }),
+  registrationSwap: (token: string, code: string, to: string, version: number) =>
+    post<RegSession>(`/registration/${encodeURIComponent(token)}/swap`, { code, to, version }),
   checkRequisites: (ed: number, student: StudentIn, code: string, term: number) =>
     post<NodeResult>(`/editions/${ed}/requisites/check`, { student, code, term }),
 

@@ -255,6 +255,23 @@ class SharedPlan(Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class RegistrationSession(Base):
+    """One registration day: the courses a student set out to register for in one term, and what happened to each (registered,
+    full, swapped). Works without an account: the client holds an unguessable token and only its hash is stored. `data` is
+    the plan snapshot plus the ordered items; `version` is bumped on every tap so two open tabs cannot overwrite each other."""
+    __tablename__ = "registration_session"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    school_id: Mapped[int] = mapped_column(ForeignKey("school.id"))
+    edition_id: Mapped[int | None] = mapped_column(ForeignKey("catalog_edition.id", ondelete="SET NULL"))
+    term_key: Mapped[str | None] = mapped_column(String(16))
+    data: Mapped[dict] = mapped_column(JsonType, default=dict)
+    version: Mapped[int] = mapped_column(default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 # ---- offering history: which terms a course actually ran (school-level, not tied to a catalog edition) ----
 class SourceRun(Base):
     """One read of a school's schedule data: where it came from, when, what it returned. Every section row points to the run that wrote it."""

@@ -77,8 +77,9 @@ Still open in Phase 1:
 - [x] "What if I don't get in?" labels (Critical, Watch, Flexible): `flexibility()`, API `POST /plan/flexibility`, Backups button per term. Computed on request, not stored; swaps do not yet handle corequisite fallout (COMP 210 needs COMP 283, MATH 381 or STOR 315) beyond what `validate_plan` reports
 - [x] Welcome page for a first visit (start term, program, import or Auto-plan), import opens on top of it
 - [ ] Swap and backup checks have only been tried on a small test plan in the browser; try a full plan, and a Critical and a Watch case
-- [ ] `registration_session` table; every tap saved at once; works without an account
-- [ ] Four phone-first screens (new `/register` route); 390 px with no sideways scroll, 44 px buttons
+- [x] `registration_session` table (migration `0005`); every tap saved at once (version-checked, so two windows cannot overwrite each other); works without an account (token in the browser, only its hash stored; sessions last 30 days). API: `POST /editions/{id}/registration`, `GET /registration/{token}`, `POST /registration/{token}/tap` (`got_it`, `full`, `undo`, `skip`) and `/swap`. Order and reasons in `planner/registration.py`: graduation risk (Critical, Watch, Flexible), then how many planned courses depend on it, then fewest replacements. No seat data is used
+- [x] `/register` page (plan page, More, Registration day): order with a reason for each, Got it / It's full, checked replacements, an all-set summary that can write the swaps back to the plan. Browser-checked at 390 px on UNC data
+- [ ] Registration-day follow-ups: precompute the swaps before registration opens (they are worked out when a class is marked full, 1 to 3 s); corequisite fallout in swaps; the swap-apply path has only been exercised in the browser, not in an API test; a real run with students
 - [ ] Seat readings on the server with age shown, back-off, per-school off switch; then alerts (cut first if time runs short)
 - [ ] Exit: 20 students across UNC and NC State finish a practice run. Find out when Fall 2027 registration opens at UNC and NC State
 
