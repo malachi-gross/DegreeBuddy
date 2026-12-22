@@ -174,3 +174,9 @@ Decisions: edits are proposal cards the student applies (with Undo); sign-in sta
 - [ ] 4b. Save the chat in the account plan data too (new optional `buddy` field on `PlanData`/`CourseData`, size-capped, stripped from shared plans in `api/share_routes.py`) so it follows the student across browsers. Not done: browser storage only for now.
 - [~] 5. Harness: eval scenarios and checks are written (`advisor/evals/`: 10 scenarios, `python -m degreebuddy.advisor.evals.run --edition <id>` needs ANTHROPIC_API_KEY and costs tokens; invariant checks are unit tested). NOT YET RUN against a real model: run it, read the answers, and tune `advisor/prompt.py` and tool descriptions. Also still to do: history trimming by tokens, measure cost per turn from the logged usage and revisit the 30/hour limit, an eval for the "since your last message" note, undo that survives reload.
 - Not verified with a real model: the loop, tools and UI were exercised with a scripted stand-in (tests and a dev-only fake model in the scratchpad) and the tools against the real UNC catalog. Prompt quality, recommendation quality and latency are unknown until a key is set.
+
+## Hosting (DEPLOY.md: Supabase + Railway + Vercel)
+- Written and unit-tested (mailer) but NOT run end to end: nothing has been deployed, the Docker image was not built here, and no data was moved to Supabase. Run DEPLOY.md top to bottom and fix whatever breaks.
+- Unverified: Next `/api` rewrite with Buddy's streaming and long turns (option B); prefer a custom domain (option A).
+- Publishing: only editions 1, 3, 4 should be published; older UNC years stay drafts until spot-checked.
+- Single replica only (in-memory plan state, rate limits, catalog cache). Moving to more replicas needs shared state.

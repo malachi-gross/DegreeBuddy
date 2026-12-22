@@ -14,7 +14,7 @@ from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, 
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 from degreebuddy.auth import service
-from degreebuddy.auth.mailer import ConsoleMailer, Mailer
+from degreebuddy.auth.mailer import Mailer, default_mailer
 from degreebuddy.db.models import CatalogEdition, Plan, PlanVersion, School, User, utcnow
 
 COOKIE = "pf_session"
@@ -113,7 +113,7 @@ def _plan_out(p: Plan, full: bool = True) -> dict:
 
 def build_router(db, mailer: Mailer | None = None) -> APIRouter:
     r = APIRouter()
-    mailer = mailer or ConsoleMailer()
+    mailer = mailer or default_mailer()
     origin = lambda: env("DEGREEBUDDY_APP_ORIGIN", "http://localhost:3000").rstrip("/")
     secure = lambda: env("DEGREEBUDDY_COOKIE_SECURE", "1") != "0"
 

@@ -152,7 +152,7 @@ def build_router(db, client_factory: Callable[[], object | None] = default_clien
                     yield sse(ev)
             finally:
                 turns.drop(body.turn_id)
-        return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+        return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
 
     @r.post("/advisor/turn/{turn_id}/state", dependencies=[Depends(csrf)])
     def turn_state(turn_id: str, state: PlanState, user: User = Depends(require_user)):
