@@ -1,7 +1,7 @@
 # DegreeBuddy: status
 
-Last updated 22 Dec 2026 (commit `2453958`). Strategy and phases: `ROADMAP.md`. Running to-do list: `OUTSTANDING.md` (grouped by roadmap phase). Hosting: `DEPLOY.md`.
-Everything parsed sits in **draft** catalog editions. The hosting setup (Supabase, Railway, Vercel, degreebuddy.com) exists but has not been run end to end; see `OUTSTANDING.md`, "Hosting".
+Last updated 22 Dec 2026 (`main` at `4d40c03`: Phases 0 to 3 are merged and live). Strategy and phases: `ROADMAP.md`. Running to-do list: `OUTSTANDING.md` (grouped by roadmap phase). Hosting: `DEPLOY.md`.
+The site is live (degreebuddy.com on Vercel, api.degreebuddy.com on Railway, Supabase Postgres). UNC and NC State offering history is loaded in production; Duke has none yet.
 
 ## 1. What exists
 
@@ -10,7 +10,10 @@ Everything parsed sits in **draft** catalog editions. The hosting setup (Supabas
 - **Separation:** shared code lives in `backend/degreebuddy/core/`, `engine/`, `planner/`, `api/`. Platform code is in `platforms/`, school code in `schools/<school>/`. `tests/test_separation.py` fails if shared code names a school. A school is plain data in `schools/<school>/config.py` (`SchoolConfig`): calendar engine settings, attribute namespaces, `filter_attributes`, `attribute_labels` (plain-language Gen Ed names), `theme` (accent, deep, on_accent, tint, short_name, monogram, logo, logo_kind) and email domains. `get_or_create_school` copies this into `School.config`; after editing a config, re-run it against the dev DB (see section 4).
 - **Rule language v3.1** (`core/rules.py`): one tree for requisites and requirements (`all_of`, `any_of`, `n_of`, `course`, `select`, `condition`; sections with tracks, `when`/`exempt_if`, double-count rules).
 - **Engine:** three-valued evaluation. `concurrent_only` corequisites are satisfied by the same or an earlier term (flagged for your confirmation, see `OUTSTANDING.md`).
-- **Planner:** schedules a plan that satisfies prerequisites. If a program is infeasible even with extra terms and summers, it drops the minimal set of conflicting requirements, reports them as skipped, and re-solves. Sweep tool: `python -m degreebuddy.tools.plan_sweep --school ncsu|unc`. Last full sweeps: NC State 412/412, UNC 200/200. The solver is non-deterministic, so rerun suspicious programs.
+- **Planner:** schedules a plan that satisfies prerequisites. If a program is infeasible even with extra terms and summers, it drops the minimal set of conflicting requirements, reports them as skipped, and re-solves. Sweep tool: `python -m degreebuddy.tools.plan_sweep --school ncsu|unc`. Last full sweeps with offering history on (22 Dec 2026): NC State 412/412 valid, UNC 197 fine of 200 (`mathematics-minor` passed when re-run, `romance-languages-major-ba-hispanic-literatures-cultures` is infeasible as before, `real-estate-minor` is slow). The solver is non-deterministic, so rerun suspicious programs. Plan quality is measured with `plan_sweep --quality [--sample N]` (`planner/quality.py`); NC State quality numbers are uninformative because its programs name most courses.
+- **Offering history:** `offerings/` (labels, storage), readers for UNC (`schools/unc/history.py`) and NC State (`schools/ncsu/history.py`) run by `tools/read_history.py`, loaded with `tools/load_offerings.py`. Labels show on course pages and cards; Auto-plan avoids no-record courses and keeps seasonal courses in season.
+- **Swap engine** (`planner/swap.py`): `find_swaps` proposes replacements from the pools and "one of" groups a course counted toward, each re-audited; `flexibility` labels a term's courses Critical, Watch or Flexible. API: `POST /editions/{id}/plan/swaps` and `/plan/flexibility`. UI: lifebuoy button on planned courses and a Backups button per term on the plan page.
+- **Welcome page:** choosing a school opens `/plan`; a first visit shows a full-page welcome (start term, programs, then import courses or Auto-plan). Import opens on top of it and offers to plan the rest.
 - **Accounts and sharing:** email-link sign-in, cookie + CSRF, saved plans with optimistic concurrency and history, read-only share links, print/PDF.
 - **Frontend (`frontend/`, Next 15, React 19, Tailwind 4, TanStack Query, dnd-kit, Radix Select):**
   - School-first identity: the page takes the school's colors, logo and short name from its theme; "by DegreeBuddy" is a small credit; footer says the tool is independent. Fonts: Zilla Slab (headings) and Public Sans.
@@ -19,7 +22,7 @@ Everything parsed sits in **draft** catalog editions. The hosting setup (Supabas
 
 ## 2. Verified state at the last commit
 
-- 255 backend tests pass (`cd backend && python -m pytest -q`).
+- 281 backend tests pass (`cd backend && python -m pytest -q`).
 - `tsc --noEmit`, `eslint app components lib` and the production `npm run build` pass.
 - Screenshots at 1440 and 390 px (real phone emulation) showed no horizontal overflow for the pages touched.
 - Known flake: nutrition-sciences applied-nutrition concentration fails planner verification about 40% of the time (the engine's greedy overlap allocation). German education concentration skips 30 requirements and takes about 10 s.
@@ -30,20 +33,20 @@ Everything parsed sits in **draft** catalog editions. The hosting setup (Supabas
 
 ## 3. What is next
 
-`ROADMAP.md` sets the order: Phase 1 make plans trustworthy (done), Phase 2 school packs (done in code; run `sync_schools` after deploy), Phase 3 offering history (built except the live readers), Phase 4 Registration Day, with a working pilot at UNC and NC State targeted for early March 2027. The to-do items for each phase are in `OUTSTANDING.md`.
+`ROADMAP.md` sets the order: Phase 1 make plans trustworthy (done), Phase 2 school packs (done in code; run `sync_schools` after deploy), Phase 3 offering history (done, loaded for UNC and NC State; Duke has no reader), Phase 4 Registration Day (swap engine and backup labels built; registration sessions and phone screens next), with a working pilot at UNC and NC State targeted for early March 2027. The to-do items for each phase are in `OUTSTANDING.md`.
 
 ### Gap between this app and the roadmap (22 Dec 2026)
 - **Trust (Phase 1, done on the backend):** capped courses beyond the limit are reported as earning no credit (`no_credit`, decided across all tracked programs) and left out of the degree total; Auto-plan models caps and re-solves if the audit still finds one. Verified on 769 real programs with `plan_sweep`. Still open: caps that exist only as text in the parsed rules (29 in UNC) and the decision on what "earns no credit" should mean for ordinary courses that share a tag (see `OUTSTANDING.md`, Phase 1).
 - **School packs:** `SchoolConfig` already holds theme, vocabulary, calendar and credit settings. Missing: portal and cart names, registration windows, published equivalents (with source and certainty), test-credit and sharing rules, `supports` flags, a `CourseSource` for sections and seats. The frontend still names schools in `app/page.tsx` and `lib/plan.ts`.
-- **Offering history, sections, seats:** nothing exists. The planner has no data on which terms a course runs.
-- **Registration Day, swaps, "what if I don't get in":** nothing exists. Reusable: the audit, `validate_plan`, the planner's repair solve, Buddy's proposal cards.
+- **Offering history:** built for UNC and NC State; seats are parsed but not stored (permission for seat counts is unconfirmed). Duke needs a reader.
+- **Registration Day:** swaps and "what if I don't get in" exist (backend and plan-page UI). Missing: `registration_session`, the four phone screens, seat readings and alerts.
 - **First minute:** import is built (UNC audit PDF tuned); AP search is a course lookup, not exam and score fields.
 
 ## 4. Running locally
 
 - API (from `backend/`), uses the hosted Supabase database:
   `DATABASE_URL=<supabase url> DEGREEBUDDY_ALLOW_DRAFT=1 DEGREEBUDDY_DEV_ALLOW_ANY_EMAIL=1 DEGREEBUDDY_COOKIE_SECURE=0 DEGREEBUDDY_APP_ORIGIN=http://localhost:3000 PYTHONPATH=. python3 -m uvicorn --factory degreebuddy.api.app:create_app --port 8000`
-- The API's `CatalogCache` is never invalidated: restart it after loading rules or changing the planner/engine. School config (theme, labels) is read from the DB each request, so refreshing it needs no restart.
+- The API's `CatalogCache` entries expire after 10 minutes, so newly loaded offering history appears on its own; restart the API after changing rules, the planner or the engine. School config (theme, labels) is read from the DB each request, so refreshing it needs no restart.
 - Refresh school configs in the DB after editing `schools/*/config.py`: call `get_or_create_school(session, cfg)` for each `all_schools()` (from `degreebuddy.ingest.crawl`, `degreebuddy.schools`) and commit.
 - `./dev.sh` starts the API and the site together; it needs `DATABASE_URL` in the root `.env` (see `DEPLOY.md`). Frontend alone: `cd frontend && npm run dev` (port 3000). To test a production build without disturbing the dev server's `.next`, build a copy of the folder with a symlinked `node_modules`.
 - Tests: `python -m pytest -q` from `backend/` (SQLite). Set `TEST_DATABASE_URL` for Postgres.

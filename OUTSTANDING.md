@@ -34,8 +34,8 @@ Still open in Phase 1:
 - [ ] **Decision needed (yours):** today a course that only fills a capped requirement (a second first-year seminar, a second LFIT course) is reported as "earns no credit" and left out of the degree total. For LFIT and seminars that matches what you saw in UNC's own audit. But the data cannot tell those apart from an ordinary course that happens to carry the same tag (UNC's "First-Year Launch" courses are normal intro courses), so a manual plan could be told a real course earns nothing. Alternative: say only "does not count toward this requirement" and keep the credits in the total
 - [ ] 29 UNC `max_credits_in_scope` constraints (and similar) are text only, with no machine-readable `limits`, so neither the audit nor the planner can enforce them (e.g. "no more than one first-year seminar among the eight major courses" for the Asian studies concentrations). The rule parser prompt and the re-parse of those programs are needed; until then they stay "not checked automatically"
 - [ ] A minimum that spans alternative tracks (english-comparative-major-ba) is not fully planned: the plan is returned as "verified with gaps" with the limit listed, not failed
-- [ ] **P0** Auto-plan must not use courses with no offering record (needs Phase 3; until then flag them)
-- [ ] The programs-list cache and `CatalogCache` are never invalidated: restart the API after loading rules (cache entry lives 5 minutes)
+- [x] **P0** Auto-plan does not use courses with no offering record (Phase 3)
+- [x] `CatalogCache` views now expire after 10 minutes; the programs-list cache lives 5. Restart the API after loading rules or changing the planner
 - [ ] Click through the Phase 1 UI changes in a browser (no-credit note and total, "Planned" vs "Done", heavy-load summary, Not scheduled list, Escape on Import, plan page waiting for the program list), at 390 and 1440 px, light and dark; the frontend has no test runner
 - [ ] `romance-languages-major-ba-hispanic-literatures-cultures` infeasible with gen-ed, 6 NC State programs with flaky prerequisite errors, `real-estate-minor` solver time (see results above)
 - [ ] Planner intermittent `failed_verification` (nutrition-sciences applied-nutrition, about 40%): fix the engine allocator (maximum matching); see "Second school" below
@@ -52,25 +52,31 @@ Still open in Phase 1:
 - [ ] Per-rule `source` (url, catalog year, text) for a "Why?" link, and `may_share_with` on rules: these change the rule language and the parsers, so they belong with the next rule-parser pass
 - [x] Browser check of Phases 1 and 2 (22 Dec 2026, headless Chromium against a restored copy of the real catalogs, 1440 px light and 390 px dark): landing page per school (Duke "34 units", NC State and UNC "120 credits", their own sample courses), Auto-plan on CS + neuroscience + gen-ed (preview, "Planned" labels, Not scheduled reasons), the no-credit warning and total with 2 extra LFIT courses, Import dialog Escape and focus return; no overflow and no console errors. Found and fixed "1 credits". Not checked: 768 px, signed-in flows (plan versions are covered by the API tests), print, a real phone
 
-## Phase 3: offering history (everything except the live readers is built)
+## Phase 3: offering history (done for UNC and NC State; merged and loaded in production 22 Dec 2026)
 - [x] Migration `0004`: `source_run`, `term`, `section` (with `linked_group` and `component` for Duke's linked lecture and discussion), `seat_reading` (unknown seats stay NULL), `offering_pattern`. Railway runs `alembic upgrade head` on deploy, so it applies itself; checked on Postgres (0003 to 0004) and against the models
 - [x] `CourseSource` interface next to `SchoolAdapter` (`core/adapter.py`) and a school-neutral `SectionRow`; `offerings/store.py` stores a term (replace, dedupe, partial or empty terms never count as evidence), ingests a source term by term (a failing term is recorded and skipped), recomputes labels, and finds announced terms
 - [x] `offering_label()` is `offerings.compute_pattern` (pure); the three UNC cases pass (COMP 110 every term, COMP 423 once in Spring 2026 = new, COMP 487 no record). When fewer than five terms are covered the thresholds scale, and with no coverage in one season there is no label at all
 - [x] `python -m degreebuddy.tools.load_offerings --school unc FILE` loads a JSON file of sections (no network): this is how data gets in until a reader exists
 - [x] Planner: no-record courses are not scheduled unless the student placed them (reported in "Not scheduled" with a reason), fall-only and spring-only courses stay in season, rare and new courses are avoided when anything else will do and listed with a "keep a backup" note, a published schedule beats history; `use_offerings` turns it all off
 - [x] Labels on course pages and cards, worded as history; checked in a browser on a throwaway Postgres copy with synthetic sections (390 and 1440 px)
-- [ ] **UNC reader** (blocked on you): the public class search must be read to get real sections. Fall is the default on the history page: request spring separately and check the term on every returned row. I have not fetched any school's class search; confirm what the registrar permission covers (which schools, which pages, how fast) first. See "Registrar permission" in `ROADMAP.md`
-- [ ] NC State reader (`TBD` times are "no fixed time", not a conflict); Duke reader behind `supports["offering_history"]` ("Show Open Classes Only" is on by default; instructor hidden)
-- [ ] Cross-listing: a section counts under every code, so a course cross-listed with one that runs is labelled as running (COMP 487 = INLS 509). Check this against the real COMP 487 once data is in; the roadmap expects "no record"
-- [ ] "Keep a backup" is a note, not a second course picked for you; picking a real backup needs the swap engine (Phase 4)
+- [x] **UNC reader** (`schools/unc/history.py`, Historical Course Record) and **NC State reader** (`schools/ncsu/history.py`, class search; `TBD` times are "no fixed time"): both wait 1.2 s between requests, honor `robots.txt`, check the term on every row, retry 3 times, and fail the whole term rather than store a partial one. Seats are parsed but not stored. Registrar permission as stated: course and historical pages are covered; whether seat counts, a rate limit and a date are included is not confirmed. Run `read_history --school X --out FILE`, then `load_offerings --school X FILE`
+- [x] Real data loaded (22 Dec 2026): UNC 10 terms (2022-spring to 2026-fall); NC State 11 terms (2022-spring to 2027-spring, the last announced). Label counts and COMP 110 / COMP 423 / COMP 487 checks match expectations
+- [x] Cross-listing: offering and announced lookups are exact-code, so COMP 487 is "no recent record" even though INLS 509 runs every term
+- [x] Plan-quality pass: filler picks prefer low-level, prerequisite-bearing, on-subject courses; graduate (600+) courses are penalised; difficulty is balanced across terms (`planner/quality.py`, `plan_sweep --quality`)
+- [ ] Re-measure plan quality on the 40-program UNC sample: pool level, upper-level fillers and back-loading improved, but lone-subject picks (3.5 to 5.8) and load spread (0.05 to 0.17) rose; the runs also differ in history use, so the cause is unknown
+- [ ] NC State plan quality is unmeasured (its programs name most courses); the six flaky programs now pass but the cause of the fix is unknown
+- [ ] Duke reader behind `supports["offering_history"]` ("Show Open Classes Only" is on by default; instructor hidden)
+- [ ] Refresh history before each registration period (re-run `read_history`, then `load_offerings`; production needs its own `DATABASE_URL`)
+- [ ] "Keep a backup" in Auto-plan is still a note; the swap engine (Phase 4) can propose real backups
 - [ ] Summer is not counted (only fall and spring labels)
-- [ ] Check 20 courses per school against the public class search; confirm NC State and Duke older terms return complete sections
-- [ ] The "Offering history" assumption and the labels only appear for schools that have data; set `supports["offering_history"]` when a reader lands
+- [ ] Check 20 courses per school against the public class search (not done)
 - [ ] **Decision, mid-February:** is Duke in the pilot?
 
 ## Phase 4: Registration Day pilot
-- [ ] Swap engine: audit plus the planner's repair solve with one course forced out; certainty on every match; handle corequisite fallout (COMP 210 needs COMP 283, MATH 381 or STOR 315)
-- [ ] "What if I don't get in?" labels (Critical, Watch, Flexible), computed in the background and stored until the plan changes
+- [x] Swap engine (`planner/swap.py`): candidates from the pools and "one of" groups the course counted toward, each re-audited and re-validated; certainty "sure" or "check"; blocked candidates carry reasons. API `POST /plan/swaps`; UI lifebuoy button and dialog on the plan page (browser-checked at 390 and 1440 px)
+- [x] "What if I don't get in?" labels (Critical, Watch, Flexible): `flexibility()`, API `POST /plan/flexibility`, Backups button per term. Computed on request, not stored; swaps do not yet handle corequisite fallout (COMP 210 needs COMP 283, MATH 381 or STOR 315) beyond what `validate_plan` reports
+- [x] Welcome page for a first visit (start term, program, import or Auto-plan), import opens on top of it
+- [ ] Swap and backup checks have only been tried on a small test plan in the browser; try a full plan, and a Critical and a Watch case
 - [ ] `registration_session` table; every tap saved at once; works without an account
 - [ ] Four phone-first screens (new `/register` route); 390 px with no sideways scroll, 44 px buttons
 - [ ] Seat readings on the server with age shown, back-off, per-school off switch; then alerts (cut first if time runs short)

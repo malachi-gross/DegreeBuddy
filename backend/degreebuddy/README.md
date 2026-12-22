@@ -42,7 +42,7 @@ from it through every term of the pattern, so optional terms (summer) never shif
 `POST /editions/{id}/plan/generate`. A CP-SAT model (OR-Tools) is compiled from the requirement trees and requisites and *proposes* a plan;
 the rules engine then *verifies* it (audit + prerequisite check). Status `failed_verification` means the proposal was rejected and must not be shown as valid.
 Caps and limits: a requirement's `max_courses` / `max_credits` and program-wide `limits` constraints are enforced by the audit (courses over a cap that nothing else uses are reported as `no_credit`, decided across all tracked programs by `audit_programs`) and modelled by the planner, which re-solves when the audit still finds such a course. `plan_sweep` fails if a plan breaks this.
-Known limits: no course-offering data (which terms a course runs; planned in `ROADMAP.md` Phase 3: sections, seats and offering labels); courses without parsed requisites are scheduled but flagged "prerequisites not checked";
+Known limits: offering data exists only for schools with a history reader (UNC, NC State), and summer is not counted; courses without parsed requisites are scheduled but flagged "prerequisites not checked";
 conditions only a person can confirm are assumed met and listed; pools defined by approval/free text or unlabeled attributes are not planned.
 Requirements the planner cannot schedule (course not in the catalog, or permission/placement only) are left out, listed in `skipped`, and still show as unmet in the audit.
 Repeatable courses (catalog text "may be repeated") can be taken in several terms and count once per term.
@@ -65,3 +65,11 @@ Sign-in is optional: signed-out students keep their plan in the browser. Signed-
 ## Offering history (`offerings/`)
 
 `offerings.compute_pattern` turns the terms a course ran into a label (every term, fall, spring, sometimes, rare, new, no recent record, or none when a season has no coverage). Sections live in `term` / `section` / `seat_reading` tables, loaded with `python -m degreebuddy.tools.load_offerings` or a `CourseSource`. The planner reads the labels through `CatalogView.offerings` (see `planner/generate.py`, `_no_record` and `_slot_blocked`); `PlanOptions.use_offerings=False` ignores them. Wording stays "ran in", never "will run".
+
+## Swap engine (`planner/swap.py`)
+
+`find_swaps(cat, student, programs, code, term_key=None)` proposes replacements for a planned course. Candidates come from the select pools and "one of" groups (`any_of`, `n_of`) the dropped course counted toward. They are ranked first (history label, same subject, level and credit closeness), then each is checked in the dropped course's term until `limit` are found: the audit must not get worse for any program or section, `validate_plan` must show no new errors, and the offering history (and announced terms) must not rule it out. Certainty is "sure" or "check" (with the reasons). Blocked candidates (capped at 10) carry their reasons. `flexibility(cat, student, programs, term)` labels each planned course of a term Critical (no replacement), Watch (one, or only ones needing a check) or Flexible. API: `POST /editions/{id}/plan/swaps` and `/plan/flexibility` (bounded by `DEGREEBUDDY_MAX_SWAPS`).
+
+## Plan quality (`planner/quality.py`)
+
+`plan_quality` measures a generated plan: credits and excess, pool picks, upper-level and lone-subject pool picks, back-loading, unused courses, load spread, difficulty peak. `python -m degreebuddy.tools.plan_sweep --school X --quality [--sample N]` prints the means (`--sample` picks the same N programs every run, for comparing planner changes).
