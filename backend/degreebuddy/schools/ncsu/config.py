@@ -1,6 +1,6 @@
 from degreebuddy.schools.base import SchoolConfig
 from degreebuddy.schools.ncsu.history import NCSUHistorySource
-from degreebuddy.schools.ncsu.sample import SAMPLE_PLAN
+from degreebuddy.schools.ncsu.sample import SAMPLE_INFO, SAMPLE_PLAN
 from degreebuddy.schools.ncsu.adapter import NCSUAdapter
 
 NCSU = SchoolConfig(
@@ -17,6 +17,7 @@ NCSU = SchoolConfig(
     theme={"accent": "#CC0000", "deep": "#1B1B1B", "on_accent": "#FFFFFF", "tint": "#F7E9E9", "short_name": "NC State", "nickname": "Wolfpack", "monogram": "N", "logo": "/schools/ncsu.svg", "logo_kind": "mark"},
     email_domains=("ncsu.edu",),
     sample_plan=SAMPLE_PLAN,
+    sample_info=SAMPLE_INFO,
     make_history_source=lambda: NCSUHistorySource(),
     portal={"portal": "MyPack Portal"},      # registration dates are not filled in until confirmed with the registrar
     supports={"offering_history": True},

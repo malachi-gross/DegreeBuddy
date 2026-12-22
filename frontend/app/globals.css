@@ -133,11 +133,6 @@ input[class*="bg-transparent"]:focus-visible { outline: none; }
   .print-sheet .ps-foot { margin: 10pt 0 0; padding-top: 6pt; border-top: .6pt solid #c9ced8; font-size: 8pt; color: #7b8190; }
 }
 
-/* Landing hero: shows the school being previewed without changing the site's chosen school (page.tsx sets --h-* on the hero). */
-.hero-theme { --color-accent: var(--h-accent); --color-accent-ink: var(--h-ink); --color-deep: var(--h-deep); --color-tint: var(--h-tint); }
-[data-theme="dark"] .hero-theme { --color-tint: color-mix(in srgb, var(--h-accent) 20%, #181c26); --color-canvas: color-mix(in srgb, var(--h-accent) 9%, #11151d); }
-@keyframes marquee { to { transform: translateX(-50%); } }
-
 /* Buddy: the waypoint D "draws its route" while thinking; the caret blinks while text streams. Still when the person prefers less motion. */
 @keyframes buddy-route { 0% { stroke-dashoffset: 100; } 55%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -100; } }
 @keyframes buddy-dot { 0%, 35% { transform: scale(.55); opacity: .55; } 60% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }

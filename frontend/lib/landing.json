@@ -1,0 +1,426 @@
+[
+ {
+  "slug": "duke",
+  "name": "Duke University",
+  "theme": {
+   "accent": "#012169",
+   "deep": "#001A57",
+   "on_accent": "#FFFFFF",
+   "tint": "#E8ECF5",
+   "short_name": "Duke",
+   "nickname": "Blue Devils",
+   "monogram": "D",
+   "logo": "/schools/duke.svg",
+   "logo_kind": "mark"
+  },
+  "majors": 72,
+  "unit": "units",
+  "total": 34.0,
+  "program": "Computer Science, B.S.",
+  "gen_ed": false,
+  "assumes": "Assumes placement into Calculus I and Intermediate Spanish.",
+  "terms": [
+   [
+    ["COMPSCI 101L", "Intro to Computer Science", 0, 1.0],
+    ["MATH 111L", "Calculus I", 1, 1.0],
+    ["WRITING 120", "Academic Writing", 2, 1.0],
+    ["ECON 101", "Economic Principles", 2, 1.0]
+   ],
+   [
+    ["COMPSCI 201", "Data Structures", 0, 1.0],
+    ["MATH 112L", "Calculus II", 1, 1.0],
+    ["SPANISH 203", "Intermediate Spanish 1", 2, 1.0],
+    ["ENGLISH 101", "The Art of Reading", 2, 1.0]
+   ],
+   [
+    ["COMPSCI 210D", "Computer Systems", 0, 1.0],
+    ["COMPSCI 230", "Discrete Math", 0, 1.0],
+    ["MATH 212", "Multivariable Calculus", 1, 1.0],
+    ["SPANISH 204", "Intermediate Spanish 2", 2, 1.0]
+   ],
+   [
+    ["COMPSCI 330", "Analysis of Algorithms", 0, 1.0],
+    ["MATH 221", "Linear Algebra", 1, 1.0],
+    ["PHYSICS 151L", "Mechanics", 1, 1.0],
+    ["PHIL 101", "Intro to Philosophy", 2, 1.0]
+   ],
+   [
+    ["COMPSCI 310", "Operating Systems", 0, 1.0],
+    ["MATH 230", "Probability", 1, 1.0],
+    ["CULANTH 101", "Cultural Anthropology", 2, 1.0],
+    ["SPANISH 301", "Advanced Spanish Writing", 2, 1.0],
+    ["", "Free elective", 3, 1.0]
+   ],
+   [
+    ["COMPSCI 351", "Computer Security", 0, 1.0],
+    ["COMPSCI 216", "Everything Data", 0, 1.0],
+    ["ETHICS 101", "Living an Ethical Life", 2, 1.0],
+    ["EVANTH 101", "Evolutionary Anthropology", 1, 1.0]
+   ],
+   [
+    ["COMPSCI 371", "Machine Learning", 0, 1.0],
+    ["COMPSCI 316", "Database Systems", 0, 1.0],
+    ["THEATRST 145S", "Acting", 2, 1.0],
+    ["", "Free elective", 3, 1.0]
+   ],
+   [
+    ["COMPSCI 408", "Delivering Software", 3, 1.0],
+    ["COMPSCI 342", "Information and the Internet", 0, 1.0],
+    ["POLSCI 116", "American Politics", 2, 1.0],
+    ["", "Free elective", 3, 1.0],
+    ["", "Free elective", 3, 1.0]
+   ]
+  ],
+  "covers": [
+   [
+    "Intro course",
+    ["COMPSCI 101L"]
+   ],
+   [
+    "Calculus",
+    ["MATH 111L", "MATH 112L"]
+   ],
+   [
+    "Probability",
+    ["MATH 230"]
+   ],
+   [
+    "Required computer science",
+    ["COMPSCI 201", "COMPSCI 230", "COMPSCI 210D", "COMPSCI 330"]
+   ],
+   [
+    "Multivariable calculus and linear algebra",
+    ["MATH 212", "MATH 221"]
+   ],
+   [
+    "Systems",
+    ["COMPSCI 310"]
+   ],
+   [
+    "Artificial intelligence",
+    ["COMPSCI 371"]
+   ],
+   [
+    "Electives",
+    ["COMPSCI 351", "COMPSCI 216", "COMPSCI 316", "COMPSCI 342"]
+   ]
+  ],
+  "backup": {
+   "full": "MATH 230",
+   "instead": [
+    ["MATH 231", "An Algorithmic Introduction to Probability and its Applications"],
+    ["STA 240L", "Probability for Statistical Inference, Modeling, and Data Analysis"],
+    ["MATH 340", "Advanced Introduction to Probability"]
+   ]
+  }
+ },
+ {
+  "slug": "ncsu",
+  "name": "NC State University",
+  "theme": {
+   "accent": "#CC0000",
+   "deep": "#1B1B1B",
+   "on_accent": "#FFFFFF",
+   "tint": "#F7E9E9",
+   "short_name": "NC State",
+   "nickname": "Wolfpack",
+   "monogram": "N",
+   "logo": "/schools/ncsu.svg",
+   "logo_kind": "mark"
+  },
+  "majors": 67,
+  "unit": "credits",
+  "total": 121.0,
+  "program": "Computer Science, B.S.",
+  "gen_ed": true,
+  "assumes": "Assumes placement into Calculus I and two years of high school language study.",
+  "terms": [
+   [
+    ["CH 101", "Molecular Science", 1, 3.0],
+    ["CH 102", "General Chemistry Lab", 1, 1.0],
+    ["MA 141", "Calculus I", 1, 4.0],
+    ["ENG 101", "Academic Writing", 2, 4.0],
+    ["E 102", "Engineering in the 21st Century", 0, 2.0],
+    ["E 115", "Computing Environments", 0, 1.0]
+   ],
+   [
+    ["CSC 116", "Intro to Computing - Java", 0, 3.0],
+    ["CSC 201", "Applied AI", 0, 3.0],
+    ["MA 241", "Calculus II", 1, 4.0],
+    ["PY 205", "Physics I", 1, 4.0],
+    ["E 101", "Intro to Engineering", 0, 1.0]
+   ],
+   [
+    ["CSC 216", "Software Development", 0, 3.0],
+    ["CSC 217", "Software Development Lab", 0, 1.0],
+    ["CSC 226", "Discrete Mathematics", 0, 3.0],
+    ["CSC 301", "Problem Solving with Applied AI", 0, 3.0],
+    ["MA 242", "Calculus III", 1, 4.0],
+    ["HESF 101", "Fitness and Wellness", 2, 1.0]
+   ],
+   [
+    ["CSC 230", "C and Software Tools", 0, 3.0],
+    ["CSC 316", "Data Structures", 0, 3.0],
+    ["MA 305", "Linear Algebra", 1, 3.0],
+    ["PY 208", "Physics II", 1, 4.0],
+    ["HI 254", "Modern U.S. History", 2, 3.0]
+   ],
+   [
+    ["CSC 246", "Operating Systems", 0, 3.0],
+    ["CSC 333", "Automata and Grammars", 0, 3.0],
+    ["CSC 342", "Web-based Computing", 0, 3.0],
+    ["ST 370", "Probability and Statistics", 1, 3.0],
+    ["ACC 210", "Financial Reporting", 3, 3.0]
+   ],
+   [
+    ["CSC 326", "Software Engineering", 0, 4.0],
+    ["CSC 379", "Ethics in Computing", 0, 1.0],
+    ["CSC 411", "Artificial Intelligence", 0, 3.0],
+    ["CSC 281", "Interactive Game Design", 0, 3.0],
+    ["ENG 331", "Communication for Engineering", 2, 3.0],
+    ["HESO 258", "Rock Climbing", 2, 1.0]
+   ],
+   [
+    ["CSC 417", "Programming Languages", 0, 3.0],
+    ["BUS 320", "Financial Management", 3, 3.0],
+    ["EC 201", "Microeconomics", 2, 3.0],
+    ["HI 233", "The World Since 1750", 2, 3.0],
+    ["PSY 200", "Intro to Psychology", 2, 3.0]
+   ],
+   [
+    ["CSC 492", "Senior Design Project", 0, 3.0],
+    ["CSC 405", "Computer Security", 0, 3.0],
+    ["PSY 340", "Human Factors Psychology", 3, 3.0],
+    ["ANT 261", "Technology in Society", 2, 3.0],
+    ["MUS 180", "Musical Experiences", 2, 3.0]
+   ]
+  ],
+  "covers": [
+   [
+    "Math",
+    ["MA 141", "MA 241", "MA 242", "MA 305", "ST 370"]
+   ],
+   [
+    "Sciences",
+    ["CH 101", "CH 102", "PY 205", "PY 208"]
+   ],
+   [
+    "Computer science core",
+    ["CSC 116", "CSC 216", "CSC 217", "CSC 226", "CSC 230", "CSC 246", "CSC 316", "CSC 326", "CSC 333", "CSC 379", "CSC 492", "CSC 201", "CSC 301"]
+   ],
+   [
+    "CSC restricted electives (12 credits)",
+    ["CSC 342", "CSC 411", "CSC 417", "CSC 405"]
+   ],
+   [
+    "Restricted electives, group A (6 credits)",
+    ["ACC 210", "CSC 281"]
+   ],
+   [
+    "Restricted electives, group B (6 credits)",
+    ["BUS 320", "PSY 340"]
+   ],
+   [
+    "College requirements",
+    ["E 101", "E 102", "E 115", "EC 201"]
+   ],
+   [
+    "Writing and communication",
+    ["ENG 101", "ENG 331"]
+   ],
+   [
+    "Humanities",
+    ["HI 254", "HI 233"]
+   ],
+   [
+    "Social sciences",
+    ["PSY 200"]
+   ],
+   [
+    "Interdisciplinary perspectives",
+    ["ANT 261"]
+   ],
+   [
+    "Additional breadth",
+    ["MUS 180"]
+   ],
+   [
+    "Health and exercise",
+    ["HESF 101", "HESO 258"]
+   ]
+  ],
+  "backup": {
+   "full": "CSC 417",
+   "instead": [
+    ["CSC 401", "Data and Computer Communications Networks"],
+    ["CSC 422", "Automated Learning and Data Analysis"],
+    ["CSC 540", "Database Management Concepts and Systems"]
+   ]
+  }
+ },
+ {
+  "slug": "unc",
+  "name": "UNC Chapel Hill",
+  "theme": {
+   "accent": "#4B9CD3",
+   "deep": "#13294B",
+   "on_accent": "#FFFFFF",
+   "tint": "#E8F2FA",
+   "short_name": "UNC",
+   "nickname": "Tar Heels",
+   "monogram": "U",
+   "logo": "/schools/unc.svg",
+   "logo_kind": "mark"
+  },
+  "majors": 93,
+  "unit": "credits",
+  "total": 120.0,
+  "program": "Computer Science, B.S.",
+  "gen_ed": true,
+  "assumes": "Assumes placement into Calculus I and Intermediate Spanish.",
+  "terms": [
+   [
+    ["COMP 110", "Intro to Programming", 0, 3.0],
+    ["MATH 231", "Calculus I", 1, 4.0],
+    ["ENGL 105", "English Composition", 2, 3.0],
+    ["ENGL 57", "Science Fictions", 2, 3.0],
+    ["IDST 101", "College Thriving", 2, 1.0]
+   ],
+   [
+    ["COMP 210", "Data Structures", 0, 3.0],
+    ["COMP 283", "Discrete Structures", 0, 3.0],
+    ["MATH 232", "Calculus II", 1, 4.0],
+    ["SPAN 203", "Intermediate Spanish I", 2, 3.0],
+    ["IDST 111L", "Data Literacy Lab", 2, 1.0],
+    ["LFIT 113", "Weight Training", 2, 1.0]
+   ],
+   [
+    ["COMP 211", "Systems Fundamentals", 0, 3.0],
+    ["COMP 301", "Foundations of Programming", 0, 3.0],
+    ["MATH 233", "Calculus III", 1, 4.0],
+    ["PHYS 118", "Mechanics", 1, 4.0]
+   ],
+   [
+    ["COMP 311", "Computer Organization", 0, 3.0],
+    ["MATH 347", "Linear Algebra", 1, 3.0],
+    ["PHYS 119", "Electromagnetism", 1, 4.0],
+    ["POLI 100", "American Democracy", 2, 3.0],
+    ["SPAN 204", "Intermediate Spanish II", 2, 3.0]
+   ],
+   [
+    ["COMP 455", "Models of Languages", 0, 3.0],
+    ["COMP 426", "Modern Web Programming", 0, 3.0],
+    ["STOR 435", "Intro to Probability", 1, 3.0],
+    ["COMP 227", "Effective Peer Teaching", 2, 3.0],
+    ["HIST 128", "American History since 1865", 2, 3.0]
+   ],
+   [
+    ["COMP 550", "Algorithms and Analysis", 0, 3.0],
+    ["COMP 421", "Files and Databases", 0, 3.0],
+    ["MUSC 121", "Tonal Music I", 2, 3.0],
+    ["GEOG 210I", "Global Issues", 2, 3.0],
+    ["", "Free elective", 3, 3.0]
+   ],
+   [
+    ["COMP 431", "Internet Services", 0, 3.0],
+    ["COMP 433", "Mobile Computing", 0, 3.0],
+    ["COMP 495", "Mentored Research", 2, 3.0],
+    ["COMM 113", "Public Speaking", 2, 3.0],
+    ["GEOG 121", "Geographies of Globalization", 2, 3.0]
+   ],
+   [
+    ["COMP 523", "Software Engineering Lab", 0, 4.0],
+    ["INLS 201", "Information Science", 2, 3.0],
+    ["SOCI 101", "Intro to Sociology", 2, 3.0],
+    ["PHIL 160", "Virtue, Value, Happiness", 2, 3.0],
+    ["", "Free elective", 3, 3.0]
+   ]
+  ],
+  "covers": [
+   [
+    "Gateway",
+    ["COMP 110"]
+   ],
+   [
+    "Core",
+    ["COMP 210", "COMP 211", "COMP 301", "COMP 311", "COMP 283", "COMP 455", "COMP 550"]
+   ],
+   [
+    "Five COMP courses numbered 420 or higher",
+    ["COMP 421", "COMP 426", "COMP 431", "COMP 433", "COMP 523"]
+   ],
+   [
+    "Math and statistics",
+    ["MATH 231", "MATH 232", "MATH 233", "MATH 347", "STOR 435"]
+   ],
+   [
+    "Two science courses",
+    ["PHYS 118", "PHYS 119"]
+   ],
+   [
+    "First-year foundations",
+    ["ENGL 105", "ENGL 57", "IDST 101", "IDST 111L", "SPAN 203"]
+   ],
+   [
+    "Aesthetic analysis",
+    ["MUSC 121"]
+   ],
+   [
+    "Creative expression",
+    ["SPAN 204"]
+   ],
+   [
+    "Human past",
+    ["HIST 128"]
+   ],
+   [
+    "Ethical and civic values",
+    ["PHIL 160"]
+   ],
+   [
+    "Global understanding",
+    ["GEOG 121"]
+   ],
+   [
+    "Power and society",
+    ["SOCI 101"]
+   ],
+   [
+    "Ways of knowing",
+    ["INLS 201"]
+   ],
+   [
+    "Research and discovery",
+    ["COMP 495"]
+   ],
+   [
+    "High-impact experience",
+    ["COMP 227"]
+   ],
+   [
+    "Communication beyond Carolina",
+    ["COMM 113"]
+   ],
+   [
+    "Interdisciplinary",
+    ["GEOG 210I"]
+   ],
+   [
+    "Foundations of American democracy",
+    ["POLI 100"]
+   ],
+   [
+    "Lifetime fitness",
+    ["LFIT 113"]
+   ]
+  ],
+  "backup": {
+   "full": "HIST 128",
+   "instead": [
+    ["HIST 127", "American History to 1865"],
+    ["HIST 140", "The World since 1945"],
+    ["CLAS 122", "The Romans"]
+   ]
+  }
+ }
+]

@@ -89,7 +89,10 @@ Still open in Phase 1:
 - [x] Quality-of-life pass (22 Dec 2026): searchable Department and Counts toward dropdowns (`SearchSelect`); catalog search, filters and page live in the address (Back, reload and shared links keep them); per-page tab titles (`useTitle`); named Track buttons, a sticky filter bar and larger tap targets on Programs and the catalog's Add button; landing stops touring other schools once one is chosen; course page grading text tidied
 - [x] Plan page load: profiling showed the wait was the API building the catalog view, three times at once, on the first requests after a restart and again every 10 minutes (calendar, audit and validate each waited 3 to 5 s). Now one build is shared and an expired view is rebuilt in the background; steady state is about 1 s. The first requests after a deploy still wait for the one build (the startup warm-up starts it)
 - [x] Programs page: tracked programs are pinned above the filters; every card has the same layout (concentrations open as a panel and never move the grid)
-- [x] Landing page (22 Dec 2026): the first screen is one band per school (open one, search or tap a major, see the first two years, then Plan); a chosen major is tracked on the empty plan so the welcome page opens with it selected. Only Computer Science shows the school's real sample plan; other majors show a labelled generic outline. The "3 schools" sentence is gone and there is a "More coming soon" band. Follow-ups: real first-two-years data for other majors from the program pages; the band layout for 8+ schools (use the old marquee); the progress percentage on the preview is a placeholder
+- [x] Landing page (22 Dec 2026): one band per school, each with a full four-year Computer Science plan checked against the catalog (120 credits UNC, 121 NC State, 34 units Duke), then How it works and feature highlights. The page is drawn from `frontend/lib/landing.json`, so it needs no API call. After changing a sample plan, theme or catalog run `python -m degreebuddy.tools.landing_snapshot` (from `backend/`); it refuses to write if a plan fails
+- [ ] Landing: decide which of the two lower sections to keep (`HowItWorks`, `FeatureHighlights` in `frontend/app/page.tsx`)
+- [ ] **Audit is too generous (found 22 Dec 2026):** UNC CS B.S. still audits at 100% with both physics courses removed (GEOG 210I and COMM 113 are counted as the two science courses), and COMP 455 counts as both a core course and one of the five additional electives. The sample plans carry their own requirement map (`SAMPLE_INFO["covers"]`) because of this
+- [ ] **Auto-plan returns an empty NC State plan (found 22 Dec 2026, live site):** computer-science-bs or economics-bs with general-education-program gives only free electives, 0% audits, and a message saying every requirement is satisfied. CSC 201, CSC 301, CSC 217 and E 102 are required by the CS program but missing from the loaded course list
 - [x] Catalog (22 Dec 2026): Department and Counts toward filters take several choices at once (repeated `subject` and `attr` parameters, any-match, kept in the address); the Department filter sits with the other filters; Counts toward leads with the gen-ed code (e.g. FC-AESTH) with the full name as a subtitle and searches both; Level buttons follow each school's graduate cutoff (`graduate_from`: UNC and Duke 700, NC State 600; the API takes `level` for one hundreds digit and `level_min` for "and above")
 - [ ] Production still needs `python -m degreebuddy.tools.sync_schools` so NC State's cutoff (and the other recent config fields) reach the live database; not run yet. Candidate follow-up: show the gen-ed code on catalog cards and the course page so they match the filter
 - [ ] Still open from the crawl: the plan page has three `h1`s (print sheet and others); no jump-to-letter on the 93-card Programs list; course pages have no "what in my plan needs this" line and the long OR prerequisite lists have no "show more"; invalid-share and 404 pages are bare; the account page took 30 s to settle in one run (not reproduced)
@@ -97,7 +100,6 @@ Still open in Phase 1:
 - [ ] Name: "DegreeBuddy" not checked for existing products or trademarks
 - [ ] School logos (Wikimedia Commons SVGs) and nicknames are in use; permission and brand rules unchecked. Revisit before any public launch
 - [ ] Catalog filter by credit count is missing
-- [ ] Landing marquee for 8+ schools is built but unseen with real data
 - [ ] Dev note: after editing components, Next's dev server (Turbopack) can serve stale HTML and drop `data-theme`; restart `npm run dev`
 
 ## Later (backlog from before the roadmap, still valid)
@@ -193,7 +195,6 @@ Credit units: the planner now takes the free-elective size, light-load cap, "mos
 
 ## Landing hero and nicknames
 - Schools now have an optional `nickname` in the theme data (Tar Heels, Wolfpack, Blue Devils), shown on the hero school chips and as "Go <nickname>." Still to do: check each nickname and its use against the schools' brand and trademark rules (same open question as the logos); show it elsewhere (school switcher, share view) only if it feels natural.
-- The 8+ school marquee on the landing hero is built but not seen with real data (only 3 schools exist); check it when a fourth to eighth school is added, along with the Search schools box and the card grid.
 
 
 ## More schools (shortlist, researched)
