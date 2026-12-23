@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, joinedload, sessionmaker
 from degreebuddy.db.models import CatalogEdition, Course, CourseAlias, OfferingPatternRow, Program, ReviewItem, School
 from degreebuddy.offerings import OfferingPattern, describe
 from degreebuddy.db.session import make_engine, make_session_factory
+from degreebuddy.engine.catalog import trust_level
 from degreebuddy.engine.config import EngineConfig
 from degreebuddy.api.account_routes import build_router as build_account_router
 from degreebuddy.api.advisor_routes import build_router as build_advisor_router, default_client as default_advisor_client
@@ -188,7 +189,8 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
         hit = program_cache.get(edition_id)
         if hit and time.monotonic() - hit[0] < 300:
             return hit[1]
-        rows = [{"slug": p.slug, "name": p.name, "kind": p.kind, "has_rules": bool(p.rule and p.rule.status != "rejected" and p.rule.rules.get("sections"))}
+        rows = [{"slug": p.slug, "name": p.name, "kind": p.kind, "url": p.url, "has_rules": bool(p.rule and p.rule.status != "rejected" and p.rule.rules.get("sections")),
+                 "trust": trust_level(p.rule.status, p.rule.confidence) if p.rule else None}
                 for p in s.query(Program).filter_by(edition_id=edition_id).options(joinedload(Program.rule)).order_by(Program.name)]
         program_cache[edition_id] = (time.monotonic(), rows)
         return rows
@@ -206,7 +208,7 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
         if p is None:
             raise HTTPException(404, "program not found")
         return {"slug": p.slug, "name": p.name, "kind": p.kind, "url": p.url, "sample_plan": p.sample_plan,
-                "rules": p.rule and {"rules": p.rule.rules, "confidence": p.rule.confidence, "status": p.rule.status}}
+                "rules": p.rule and {"rules": p.rule.rules, "confidence": p.rule.confidence, "status": p.rule.status, "trust": trust_level(p.rule.status, p.rule.confidence)}}
 
     @app.get("/admin/editions/{edition_id}/review", dependencies=[Depends(admin)])
     def review_queue(edition_id: int, status: str = "open", severity: str | None = None, limit: int = Query(100, le=500), s: Session = Depends(db)):

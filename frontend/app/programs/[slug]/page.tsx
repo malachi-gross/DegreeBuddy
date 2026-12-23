@@ -9,6 +9,7 @@ import { Button, Card, Skeleton } from "@/components/ui";
 import { usePlan } from "@/lib/plan";
 import { QuickAdd, useQuickAdd } from "@/components/AddToPlan";
 import { api } from "@/lib/api";
+import { TrustNote } from "@/components/audit/Trust";
 
 export default function ProgramPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
@@ -46,6 +47,7 @@ export default function ProgramPage({ params }: { params: Promise<{ slug: string
         {sections.length > 0 && (
           <div className="px-5 py-4 sm:px-7">
             <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-ink-2">What it requires</h2>
+            <TrustNote trust={p.rules?.trust} className="mb-3" />
             <ol className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
               {sections.map((s, i) => <li key={i} className="flex gap-2"><span className="w-5 shrink-0 text-right font-bold text-ink-2">{i + 1}</span><span>{s.name}{s.optional ? <span className="text-ink-2"> (optional)</span> : null}</span></li>)}
             </ol>

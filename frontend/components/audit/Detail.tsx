@@ -6,10 +6,11 @@ import type { Audit, PoolRequest, SectionResult } from "@/lib/types";
 import { StatusChip } from "../ui";
 import { Requirement } from "./Requirement";
 import { Legend, SegBar } from "./SegBar";
+import { TrustNote } from "./Trust";
 
 const rank = (s: SectionResult) => ({ unsatisfied: 0, partial: 1, unknown: 2, satisfied: 3, not_applicable: 4 })[s.status];
 
-function SectionCard({ s, onFill, defaultOpen, focus }: { s: SectionResult; onFill: (p: PoolRequest) => void; defaultOpen: boolean; focus?: boolean }) {
+function SectionCard({ s, low, onFill, defaultOpen, focus }: { s: SectionResult; low: boolean; onFill: (p: PoolRequest) => void; defaultOpen: boolean; focus?: boolean }) {
   const [open, setOpen] = useState(defaultOpen || !!focus);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => { if (focus) ref.current?.scrollIntoView({ block: "center" }); }, [focus]);
@@ -19,29 +20,29 @@ function SectionCard({ s, onFill, defaultOpen, focus }: { s: SectionResult; onFi
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
         <span><span className="text-base font-semibold">{s.name}</span>
           {s.credits_stated && <span className="ml-2 whitespace-nowrap text-xs text-ink-2">{s.credits_stated[1] && s.credits_stated[1] !== s.credits_stated[0] ? `${s.credits_stated[0]}–${s.credits_stated[1]}` : s.credits_stated[0]} credits</span>}</span>
-        <span className="flex items-center gap-2"><StatusChip status={s.status} basis={s.basis} /><ChevronDown size={18} className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden /></span>
+        <span className="flex items-center gap-2">{!low && <StatusChip status={s.status} basis={s.basis} />}<ChevronDown size={18} className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden /></span>
       </button>
-      <div className="mt-2.5"><SegBar t={t} label={`${s.name} progress`} /></div>
+      {!low && <div className="mt-2.5"><SegBar t={t} label={`${s.name} progress`} /></div>}
       {open && <div className="mt-3.5"><Requirement n={{ ...s, label: null }} onFill={onFill} title={s.name} /></div>}
     </section>
   );
 }
 
-function Tile({ s, onFill }: { s: SectionResult; onFill: (p: PoolRequest) => void }) {
+function Tile({ s, low, onFill }: { s: SectionResult; low: boolean; onFill: (p: PoolRequest) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <section className={`rounded-lg border-2 border-ink bg-surface p-4 ${open ? "sm:col-span-2 lg:col-span-3" : ""}`}>
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="w-full text-left">
-        <span className="flex items-start justify-between gap-2"><span className="font-semibold leading-snug">{s.name}</span><StatusChip status={s.status} basis={s.basis} /></span>
-        <span className="mt-2.5 block"><SegBar t={tally(s)} label={`${s.name} progress`} /></span>
+        <span className="flex items-start justify-between gap-2"><span className="font-semibold leading-snug">{s.name}</span>{!low && <StatusChip status={s.status} basis={s.basis} />}</span>
+        {!low && <span className="mt-2.5 block"><SegBar t={tally(s)} label={`${s.name} progress`} /></span>}
       </button>
       {open && <div className="mt-3.5"><Requirement n={{ ...s, label: null }} onFill={onFill} title={s.name} /></div>}
     </section>
   );
 }
 
-export default function Detail({ audits, names, kinds, initial, section, onClose, onFill }: {
-  audits: Audit[]; names: Record<string, string>; kinds: Record<string, string | null>; initial: string; section?: string; onClose: () => void; onFill: (p: PoolRequest) => void;
+export default function Detail({ audits, names, urls, kinds, initial, section, onClose, onFill }: {
+  audits: Audit[]; names: Record<string, string>; urls: Record<string, string | undefined>; kinds: Record<string, string | null>; initial: string; section?: string; onClose: () => void; onFill: (p: PoolRequest) => void;
 }) {
   const [slug, setSlug] = useState(initial);
   useEffect(() => { const h = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [onClose]);
@@ -51,7 +52,7 @@ export default function Detail({ audits, names, kinds, initial, section, onClose
   const secs = a.sections.filter((s) => s.status !== "not_applicable");
   const sorted = grid ? secs : [...secs].sort((x, y) => rank(x) - rank(y));
   const steps = nextSteps(a), confirm = toConfirm(a), unmet = a.constraints.filter((c) => c.status === "unsatisfied");
-  const t = tallyAudit(a);
+  const t = tallyAudit(a), low = a.trust === "low";
   const tsum = t.done + t.inprog + t.planned + t.unknown + t.missing;
   const pctDone = tsum ? Math.round((100 * (t.done + t.inprog + t.planned)) / tsum) : 0;
   return (
@@ -66,10 +67,11 @@ export default function Detail({ audits, names, kinds, initial, section, onClose
         </div>
         <div className="flex-1 space-y-5 overflow-y-auto px-5 pb-6 pt-4 sm:px-7">
           <header>
-            <div className="flex flex-wrap items-center gap-3"><h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{names[a.slug] ?? a.slug}</h2><StatusChip status={a.status} /></div>
-            <div className="mt-3 flex max-w-2xl items-center gap-4"><div className="min-w-0 flex-1"><SegBar t={t} label="Overall progress" tall /><Legend t={t} /></div><span className="font-display text-4xl font-bold tabular-nums" aria-label={`${pctDone} percent complete or planned`}>{pctDone}%</span></div>
+            <div className="flex flex-wrap items-center gap-3"><h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{names[a.slug] ?? a.slug}</h2>{!low && <StatusChip status={a.status} />}</div>
+            <TrustNote trust={a.trust} url={urls[a.slug]} className="mt-2" />
+            {!low && <div className="mt-3 flex max-w-2xl items-center gap-4"><div className="min-w-0 flex-1"><SegBar t={t} label="Overall progress" tall /><Legend t={t} /></div><span className="font-display text-4xl font-bold tabular-nums" aria-label={`${pctDone} percent complete or planned`}>{pctDone}%</span></div>}
             {a.credits_required && <p className="mt-2 text-sm text-ink-2">The catalog states a {a.credits_required}-credit total; {a.credits_counted} credits are counted in the requirements listed below.</p>}
-            {Object.entries(a.alternatives).map(([g, v]) => <p key={g} className="mt-1 text-sm text-ink-2">Best-fit option: <strong>{v.chosen}</strong>. Other options: {Object.entries(v.tracks).filter(([k]) => k !== v.chosen).map(([k, x]) => `${k} (${Math.round(x.percent)}%)`).join("; ") || "none"}</p>)}
+            {Object.entries(a.alternatives).map(([g, v]) => <p key={g} className="mt-1 text-sm text-ink-2">Best-fit option: <strong>{v.chosen}</strong>. Other options: {Object.entries(v.tracks).filter(([k]) => k !== v.chosen).map(([k, x]) => x.percent == null ? k : `${k} (${Math.round(x.percent)}%)`).join("; ") || "none"}</p>)}
           </header>
 
           {unmet.length > 0 && <div role="alert" className="rounded-lg border-2 border-warn-ink bg-bad-bg px-4 py-3 text-sm text-warn-ink"><strong>Program rules not met:</strong><ul className="list-disc pl-5">{unmet.map((c, i) => <li key={i}>{c.text}</li>)}</ul></div>}
@@ -86,7 +88,7 @@ export default function Detail({ audits, names, kinds, initial, section, onClose
           )}
 
           <div className={grid ? "grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3" : `grid items-start gap-3 ${sorted.length > 1 ? "lg:grid-cols-2" : ""}`}>
-            {sorted.map((s, i) => grid ? <Tile key={i} s={s} onFill={onFill} /> : <SectionCard key={i} s={s} onFill={onFill} defaultOpen={s.status !== "satisfied"} focus={!!section && s.name === section && a.slug === initial} />)}
+            {sorted.map((s, i) => grid ? <Tile key={i} s={s} low={low} onFill={onFill} /> : <SectionCard key={i} s={s} low={low} onFill={onFill} defaultOpen={s.status !== "satisfied"} focus={!!section && s.name === section && a.slug === initial} />)}
           </div>
 
           {a.optional_sections.length > 0 && <p className="text-sm text-ink-2">Also in the catalog, not required: {a.optional_sections.map((s) => s.name).join("; ")}.</p>}

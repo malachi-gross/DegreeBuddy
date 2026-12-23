@@ -50,7 +50,8 @@ function GroupCard({ g, text, tracked, toggle }: { g: Group; text: string; track
         {g.concs.length > 0
           ? <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-1 text-sm font-semibold text-ink-2 hover:text-ink">
               {open ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />}{g.concs.length} concentration{g.concs.length > 1 ? "s" : ""}</button>
-          : g.main && !g.main.has_rules ? <span className="text-xs text-ink-2" title="Requirements have not been machine-read yet">Coming soon</span> : <span />}
+          : g.main && !g.main.has_rules ? <span className="text-xs text-ink-2" title="Requirements have not been machine-read yet">Coming soon</span>
+          : g.main?.trust === "low" ? <span className="text-xs font-semibold text-warn-ink">Requirements uncertain</span> : <span />}
         {g.main && <TrackButton p={g.main} on={mainOn} toggle={toggle} />}
       </div>
       {open && g.concs.length > 0 && (

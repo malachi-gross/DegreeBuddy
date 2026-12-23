@@ -2,10 +2,19 @@
 
 Grouped by the phases in `ROADMAP.md` (section 9). Add items as we find them; delete them when done (git history keeps the record). Quick, related fixes are done in place and not listed. Background on what exists: `STATUS.md`. Pilot target: a working UNC and NC State pilot in early March 2027. Duke is built three-school-ready; go or no-go for the pilot at the end of Phase 3.
 
+## Launch readiness (23 Dec 2026)
+- [x] Programs say who checked their rules (`trust` in the API: reviewed, unreviewed, low). Low-confidence programs show no percentage and Auto-plan refuses them until a person approves the rule (`status = approved`)
+- [x] The plan page warns when the student's catalog year is missing
+- [x] Publishing a catalog year no longer archives the others
+- [x] CI (`.github/workflows/ci.yml`): tests, build, typecheck, lint. Still to do: make it required before deploys (GitHub branch protection, Railway "Wait for CI")
+- [ ] Swaps, backups and registration day still say "checked against your degree audit" for programs with low-confidence rules
+- [ ] A command to record a review (who, when, source) and approve or reject a program's rules
+
 ## Phase 0: map the code and pin down what works
 - [x] Code map and gap analysis (`ROADMAP.md` section 0, `STATUS.md` section 3)
 - [x] P0 reproduced offline and pinned by `backend/degreebuddy/tests/test_p0_caps.py` (5 strict xfail tests, plus audit behaviour that must survive). They flip to passing when Phase 1 lands; strict mode then forces the markers to be removed
 - [ ] Still wanted: real-plan fixtures. The plan that exposed P0 (UNC computer science + neuroscience minor) was seen on the live site and is not in the repo. Export it from the app (or save it from an account) into `backend/degreebuddy/tests/fixtures/`, plus one NC State and one Duke plan
+- [ ] `test_course_that_many_others_need_is_placed_early` fails about 1 run in 6 (2 of 12 on the code of 23 Dec 2026): the solver is not deterministic. CI retries failures once; make the test or the solver stable
 - [ ] The frontend has no test runner, so minor tracking on the board and duplicate blocking in the UI are unprotected. Backend equivalents are covered (`test_engine.py`, `test_accounts.py`)
 - [ ] Record the registrar permission already received (which schools and offices, what is allowed, rate limits, date) in `ROADMAP.md` section 12; this also covers the UNC archive crawl noted under "Catalog years" below
 

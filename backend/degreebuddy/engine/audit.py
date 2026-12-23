@@ -52,6 +52,19 @@ class AuditResult:
                 "credits_required": self.credits_required, "gpa": self.gpa, "notes": self.notes, "no_credit": self.no_credit, "counted_codes": self.counted_codes}
 
 
+def for_student(cat: CatalogView, audit: dict) -> dict:
+    """An audit (`AuditResult.to_dict()`) as a student may see it: it says how far the rules can be trusted, and when they were read
+    with low confidence it makes no claim of completion. The planner and the sweeps keep using the raw numbers."""
+    trust = cat.programs[audit["slug"]].trust
+    out = {**audit, "trust": trust}
+    if trust == "low":
+        out["percent"] = None
+        out["alternatives"] = {g: {**v, "tracks": {t: {**x, "percent": None} for t, x in v["tracks"].items()}} for g, v in audit["alternatives"].items()}
+        if audit["status"] == Status.SATISFIED.value:
+            out["status"] = Status.UNKNOWN.value
+    return out
+
+
 def compute_gpa(cat: CatalogView, student: StudentRecord) -> float | None:
     pts, cr = 0.0, 0.0
     for e in student.enrollments:

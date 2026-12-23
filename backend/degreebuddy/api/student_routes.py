@@ -16,6 +16,7 @@ from degreebuddy.core.terms import Calendar
 from degreebuddy.db.models import CatalogEdition
 from degreebuddy.engine.pool import bundles_with, match_selector
 from degreebuddy.engine import (CatalogView, EngineConfig, Enrollment, StudentProfile, StudentRecord, audit_programs, check_requisites, validate_plan)
+from degreebuddy.engine.audit import for_student
 from degreebuddy.engine.student import Override, TermInfo
 from degreebuddy.schools import get_school
 
@@ -266,7 +267,7 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
             raise HTTPException(404, f"unknown program(s): {', '.join(missing)}")
         record = body.student.to_record(cat.cfg)
         audits, no_credit = audit_programs(cat, _copy(record), body.programs, assume_planned=body.assume_planned)
-        return {"audits": [a.to_dict() for a in audits], "no_credit": no_credit}     # no_credit: courses over a limit that no tracked program uses
+        return {"audits": [for_student(cat, a.to_dict()) for a in audits], "no_credit": no_credit}     # no_credit: courses over a limit that no tracked program uses
 
     @r.post("/plan/validate")
     def plan(edition_id: int, body: PlanIn, s: Session = Depends(db)):
@@ -293,6 +294,9 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
         missing = [p for p in body.programs if p not in cat.programs]
         if missing:
             raise HTTPException(404, f"unknown program(s): {', '.join(missing)}")
+        unsure = [cat.programs[p].name for p in body.programs if cat.programs[p].trust == "low"]
+        if unsure:
+            raise HTTPException(422, f"Auto-plan is not available for {', '.join(unsure)}: its requirements have not been read reliably enough to plan from. Follow the official catalog page and your advisor.")
         if not body.student.profile.cohort:
             raise HTTPException(422, "profile.cohort (entry term, e.g. '2026-fall') is required to plan")
         if not _GEN_SLOTS.acquire(blocking=False):

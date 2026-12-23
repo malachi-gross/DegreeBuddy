@@ -46,7 +46,7 @@ class CourseListCard(BaseModel):
 class ProgressItem(BaseModel):
     slug: str
     name: str
-    percent: int
+    percent: int | None                                        # None: the program's rules are too uncertain for a number
     status: str
     credits: dict                                              # {done, inprog, planned, missing, unknown}
     next: list[str] = Field(default_factory=list)

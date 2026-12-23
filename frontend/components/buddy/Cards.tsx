@@ -132,10 +132,10 @@ export function Progress({ card }: { card: ProgressCard }) {
       {card.items.map((p) => (
         <div key={p.slug} className="space-y-2 px-3.5 py-3">
           <div className="flex items-end gap-3">
-            <b className="font-display text-3xl leading-none tabular-nums">{p.percent}%</b>
-            <div className="min-w-0 pb-0.5"><p className="truncate text-sm font-bold leading-tight">{p.name}</p><p className="text-xs text-ink-2">done, in progress or planned</p></div>
+            {p.percent != null && <b className="font-display text-3xl leading-none tabular-nums">{p.percent}%</b>}
+            <div className="min-w-0 pb-0.5"><p className="truncate text-sm font-bold leading-tight">{p.name}</p><p className="text-xs text-ink-2">{p.percent != null ? "done, in progress or planned" : "No reliable percentage: follow the official catalog page"}</p></div>
           </div>
-          <SegBar t={p.credits} label={`${p.name} progress`} />
+          {p.percent != null && <SegBar t={p.credits} label={`${p.name} progress`} />}
           {p.next.length > 0 && <ul className="space-y-0.5 text-[13px]">{p.next.map((n, i) => <li key={i} className="flex gap-1.5"><ArrowRight size={13} className="mt-0.5 shrink-0 text-ink-3" aria-hidden />{n}</li>)}</ul>}
         </div>
       ))}

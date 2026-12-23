@@ -7,21 +7,23 @@ import { nextSteps, tallyAudit } from "@/lib/audit";
 import type { Audit, ProgramSummary, StudentIn } from "@/lib/types";
 import { Button, StatusChip } from "./ui";
 import { Legend, SegBar } from "./audit/SegBar";
+import { TrustNote } from "./audit/Trust";
 
 const pctOf = (a: Audit) => { const t = tallyAudit(a); const sum = t.done + t.inprog + t.planned + t.unknown + t.missing; return sum ? Math.round((100 * (t.done + t.inprog + t.planned)) / sum) : 0; };
 const counted = (a: Audit) => new Set(a.sections.flatMap((s) => s.codes)).size;
 
-function Column({ a, name, tracked, onTrack }: { a: Audit; name: string; tracked: boolean; onTrack: () => void }) {
-  const t = tallyAudit(a), steps = nextSteps(a, 4), open = a.sections.filter((s) => s.status !== "satisfied" && s.status !== "not_applicable").length;
+function Column({ a, name, url, tracked, onTrack }: { a: Audit; name: string; url?: string; tracked: boolean; onTrack: () => void }) {
+  const low = a.trust === "low", t = tallyAudit(a), steps = nextSteps(a, 4), open = a.sections.filter((s) => s.status !== "satisfied" && s.status !== "not_applicable").length;
   return (
     <section className="flex flex-col rounded-xl border-2 border-ink bg-surface p-4">
       <h3 className="font-display text-lg font-bold leading-snug">{name}</h3>
-      <div className="mt-2 flex items-center gap-3"><span className="font-display text-4xl font-bold tabular-nums">{pctOf(a)}%</span><StatusChip status={a.status} /></div>
+      <TrustNote trust={a.trust} url={url} className="mt-2" />
+      {!low && <><div className="mt-2 flex items-center gap-3"><span className="font-display text-4xl font-bold tabular-nums">{pctOf(a)}%</span><StatusChip status={a.status} /></div>
       <p className="text-xs text-ink-2">of this program is done or planned with your current courses</p>
-      <div className="mt-3"><SegBar t={t} label={`${name} progress`} /><Legend t={t} /></div>
+      <div className="mt-3"><SegBar t={t} label={`${name} progress`} /><Legend t={t} /></div></>}
       <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
         <div className="rounded-lg bg-canvas px-3 py-2"><dt className="text-xs text-ink-2">Your courses that count</dt><dd className="text-lg font-bold">{counted(a)}</dd></div>
-        <div className="rounded-lg bg-canvas px-3 py-2"><dt className="text-xs text-ink-2">Sections still open</dt><dd className="text-lg font-bold">{open}</dd></div>
+        {!low && <div className="rounded-lg bg-canvas px-3 py-2"><dt className="text-xs text-ink-2">Sections still open</dt><dd className="text-lg font-bold">{open}</dd></div>}
       </dl>
       {steps.length > 0 && <><h4 className="mt-3 text-xs font-bold uppercase tracking-wider text-ink-2">Next steps</h4><ol className="mt-1 list-decimal space-y-0.5 pl-5 text-sm">{steps.map((s, i) => <li key={i}>{s.text}</li>)}</ol></>}
       <div className="mt-auto pt-4">{tracked ? <span className="text-sm font-bold text-ink-2">Already tracking</span> : <Button variant="accent" onClick={onTrack}><Plus size={15} aria-hidden />Track this program</Button>}</div>
@@ -64,7 +66,7 @@ export default function WhatIf({ edition, student, programs, tracked, trackedAud
           {res.error && <p role="alert" className="text-sm text-warn-ink">Could not run the comparison.</p>}
           {cols.length > 0 && (
             <div className={`grid items-stretch gap-3 ${cols.length > 1 ? "md:grid-cols-2" : ""} ${cols.length > 2 ? "xl:grid-cols-3" : ""}`}>
-              {cols.map(({ a, tracked: t }) => <Column key={a.slug} a={a} name={names[a.slug] ?? a.slug} tracked={t} onTrack={() => { onTrack(a.slug); setPicked(picked.filter((x) => x !== a.slug)); }} />)}
+              {cols.map(({ a, tracked: t }) => <Column key={a.slug} a={a} name={names[a.slug] ?? a.slug} url={programs.find((p) => p.slug === a.slug)?.url} tracked={t} onTrack={() => { onTrack(a.slug); setPicked(picked.filter((x) => x !== a.slug)); }} />)}
             </div>
           )}
         </div>
