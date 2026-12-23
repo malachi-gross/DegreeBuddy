@@ -78,16 +78,18 @@ def audit_program(cat: CatalogView, student: StudentRecord, slug: str, *, assume
     best = _run_own_courses(cat, student, rules, units, plain)
     audit = _assemble(cat, student, slug, rules, *best)
     # Pools take courses in a fixed order, so one may hold a course only an "additional" requirement could use while it has others to choose from.
-    # Move one course at a time, keeping a move that improves the audit; failing that, one that costs nothing, since it may open the way to the next.
+    # Keep a move that improves the audit; failing that, one that costs nothing, since it may open the way to the next.
     score = lambda a: (round(a.percent, 6), _ORDER.get(a.status, 0))
     here, here_score, bans, tries = best, score(audit), {}, MAX_MOVES
     while tries > 0:
         level = None
-        for nid, rep in _moves(units, *here, bans):
+        for move in _moves(units, *here, bans):
             if tries <= 0:
                 break
             tries -= 1
-            trial_bans = {**bans, nid: bans.get(nid, Counter()) + Counter({rep: 1})}
+            trial_bans = dict(bans)
+            for nid, rep in move:
+                trial_bans[nid] = trial_bans.get(nid, Counter()) + Counter({rep: 1})
             trial = _run_own_courses(cat, student, rules, units, here, trial_bans)
             other = _assemble(cat, student, slug, rules, *trial)
             if score(other) > here_score:
@@ -180,9 +182,10 @@ def _could_use(unit: Unit, rep: str, ctx: Ctx) -> bool:
     return False
 
 
-def _moves(units: list[Unit], results, ctx: Ctx, bans: dict[int, Counter]) -> list[tuple[int, str]]:
-    """(id of a pool, course class) for every course a pool holds that an additional requirement still short of courses could use instead,
-    where the pool has another of the student's courses to fall back on."""
+def _moves(units: list[Unit], results, ctx: Ctx, bans: dict[int, Counter]) -> list[list[tuple[int, str]]]:
+    """Ways to free courses for an additional requirement that is still short, each a list of (id of a pool, course class to keep out of it).
+    One course at a time, where the pool has another of the student's courses to fall back on or does not need this one; then everything the
+    requirement could use out of every competing pool at once, for when two pools hold two courses and any single step looks worse."""
     mine = [i for i in (ctx.cat.info(rep) for rep in {ctx.class_of(e.code) for e in ctx.student.enrollments}) if i is not None]
     spare: dict[int, bool] = {}
     def has_spare(nid, n, r):
@@ -190,6 +193,10 @@ def _moves(units: list[Unit], results, ctx: Ctx, bans: dict[int, Counter]) -> li
             out = {ctx.class_of(c) for c in r.codes} | set(bans.get(nid, ()))
             spare[nid] = any(ctx.class_of(i.code) not in out and match_selector(n.pool, i, ctx.cat) for i in mine) or any(f.bundles for f in n.pool.include)
         return spare[nid]
+    credits = {ctx.class_of(e.code): enrollment_credits(e, ctx.cat) or 0.0 for e in ctx.student.enrollments}
+    def not_needed(n, r, rep):
+        left = [c for c in {ctx.class_of(c) for c in r.codes} if c != rep]
+        return len(left) >= (n.min_courses or 0) and sum(credits.get(c, 0.0) for c in left) >= (n.min_credits or 0)
     held: dict[int, tuple] = {}
     def visit(sec, node, res):
         held[id(node)] = (node, res, sec)
@@ -206,11 +213,16 @@ def _moves(units: list[Unit], results, ctx: Ctx, bans: dict[int, Counter]) -> li
         if res is None or res.status not in (Status.PARTIAL, Status.UNSATISFIED, Status.UNKNOWN):
             continue
         useful = {rep for rep in ctx.blocked.get(id(u.node), ()) if _could_use(u, rep, ctx)}
+        wanted = useful | {ctx.class_of(c) for c in res.codes}
+        clear = []
         for nid, (n, r, sec) in held.items():
             if nid not in u.ids and isinstance(n, SelectNode) and competes(u, sec, n):
                 taken = {ctx.class_of(c) for c in r.codes} & useful
-                if taken and has_spare(nid, n, r):
-                    out += [(nid, rep) for rep in sorted(taken) if (nid, rep) not in out]
+                spare_here = bool(taken) and has_spare(nid, n, r)
+                out += [[(nid, rep)] for rep in sorted(taken) if (spare_here or not_needed(n, r, rep)) and [(nid, rep)] not in out]
+                clear += [(nid, rep) for rep in sorted(wanted) if not bans.get(nid, {}).get(rep) and (i := ctx.cat.info(rep)) and match_selector(n.pool, i, ctx.cat)]
+        if len(clear) > 1 and clear not in out:
+            out.append(clear)
     return out
 
 

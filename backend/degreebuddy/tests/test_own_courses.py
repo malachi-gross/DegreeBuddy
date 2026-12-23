@@ -269,3 +269,23 @@ def test_a_credit_maximum_counts_whole_courses():
     res = generate_plan(cat, plan_of([]), ["p"])
     codes = {i.code for i in res.items if i.code}
     assert res.status != "failed_verification" and {"PHYS 118", "ASTR 100L"} <= codes and audit(cat, sorted(codes)).status == Status.SATISFIED
+
+
+# ------------------------------------------------------------------ settling who gets a contested course
+def test_two_pools_give_up_two_courses_at_once():
+    """NC State German Studies: "Additional Literature" needs both literature courses, while the core pool and the advised electives each hold
+    one and could use a third course instead. Moving any single course looks worse, so the audit has to free both together."""
+    pool = ["COMP 421", "COMP 426", "COMP 431"]
+    cat = cat_of([sec("Major", all_of(sel([{"codes": pool}], label="Core pool", min_credits=3),
+                                      sel([{"codes": pool[:2]}], label="Additional Literature Requirement", min_credits=6))),
+                  sec("Electives", sel([{"codes": pool + ["CHEM 101"]}], label="Advised Electives", min_credits=6))])
+    assert audit(cat, [*pool, "CHEM 101"]).status == Status.SATISFIED
+    assert audit(cat, [*pool[:2], "CHEM 101"]).status == Status.PARTIAL        # without the third course it really is short
+
+
+def test_a_pool_gives_up_a_course_it_does_not_need():
+    """NC State Psychology: the basic pool took a small course and then a big one that covers it alone, and never let the small one go."""
+    cat = cat_of([sec("Science", all_of(sel([{"codes": ["ASTR 100L", "CHEM 101"]}], label="Basic science", min_credits=3),
+                                        sel([{"codes": ["ASTR 100L"]}], label="Additional science", min_credits=1)))])
+    assert audit(cat, ["ASTR 100L", "CHEM 101"]).status == Status.SATISFIED
+    assert audit(cat, ["CHEM 101"]).status == Status.PARTIAL
