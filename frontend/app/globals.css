@@ -75,9 +75,9 @@ input[class*="bg-transparent"]:focus-visible { outline: none; }
    --tx --ty --tw on smaller ones, where the stage is tall instead. Stops leave in term order (--t). */
 .stage { --glide: cubic-bezier(.65, 0, .35, 1); }
 .stage-field { height: var(--th); transition: height .8s var(--glide); }
-.stop { position: absolute; left: var(--tx); top: var(--ty); width: var(--tw); height: 2.25rem; translate: -50% -50%; display: flex; align-items: center; justify-content: center; border-radius: 1.5rem;
+.stop { position: absolute; left: var(--tx); top: var(--ty); width: var(--tw); height: 2.25rem; translate: -50% -50%; rotate: var(--tilt, 0deg); display: flex; align-items: center; justify-content: center; border-radius: 1.5rem;
   transition: left .75s var(--glide) calc(var(--t) * 30ms), top .75s var(--glide) calc(var(--t) * 30ms), width .75s var(--glide) calc(var(--t) * 30ms), height .75s var(--glide) calc(var(--t) * 30ms),
-    background-color .3s var(--ripple), border-color .3s var(--ripple), color .3s var(--ripple), opacity .4s, scale .4s, visibility 0s; }
+    background-color .3s var(--ripple), border-color .3s var(--ripple), color .3s var(--ripple), opacity .4s, scale .4s, visibility 0s, rotate .75s var(--glide); }
 .stop:has(.stop-long) { height: 2.75rem; }
 .stop.is-off { opacity: 0; scale: .5; visibility: hidden; transition-delay: calc(var(--t) * 30ms), calc(var(--t) * 30ms), calc(var(--t) * 30ms), calc(var(--t) * 30ms), 0s, 0s, 0s, 0s, 0s, .4s; }
 .stop-long { animation: stop-text .5s .35s ease backwards; }
@@ -91,13 +91,11 @@ input[class*="bg-transparent"]:focus-visible { outline: none; }
   .stop { left: var(--x); top: var(--y); width: var(--w); height: 2.125rem; }
   .stop:has(.stop-long) { height: 3.5rem; }
 }
-.map-wait .map-lines, .map-wait .stop { opacity: 0; }
+/* the routes draw themselves in term order each time the map opens */
 @keyframes map-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 @keyframes map-across { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@keyframes map-stop { from { opacity: 0; scale: .4; } }
-.map-draw .map-lines { animation: map-down 1.7s linear backwards; }
-@media (min-width: 1280px) { .map-draw .map-lines { animation-name: map-across; } }
-.map-draw .stop:not(.is-off) { animation: map-stop .35s cubic-bezier(.34, 1.56, .64, 1) backwards; animation-delay: calc(var(--t) * .2s); }
+.is-on > .map-lines { animation: map-down 1.3s .6s linear backwards; }
+@media (min-width: 1280px) { .is-on > .map-lines { animation-name: map-across; } }
 @keyframes landing-swap { from { opacity: 0; } }
 .landing [data-for] { animation: landing-swap .5s ease; }
 
