@@ -7,6 +7,8 @@ export interface LandingSchool {
   unit: string; total: number; program: string; gen_ed: boolean; assumes: string;
   terms: [code: string, title: string, kind: number, credits: number][][];     // eight terms; kind: 0 major, 1 math and science, 2 general education, 3 elective; code "" = free elective
   covers: [requirement: string, codes: string[]][];
+  routes: [earlier: string, later: string][];                                  // planned prerequisites, for the map
+  lanes: Record<string, number>;                                               // where each course sits on the map, across its term
   backup: { full: string; instead: [code: string, title: string][] };
 }
 // "Calculus II" never wraps before its numeral

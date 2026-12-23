@@ -1,5 +1,5 @@
 import LandingClient from "@/components/LandingClient";
-import { FeatureHighlights, HowItWorks } from "@/components/LandingSections";
+import { LandingFeatures } from "@/components/LandingFeatures";
 import { SchoolBands } from "@/components/SchoolBands";
 import { LANDING } from "@/lib/landing";
 
@@ -25,9 +25,8 @@ export default function Home() {
         <p className="mx-auto mt-1.5 max-w-[72ch] text-balance text-[15px] text-ink-2 sm:text-base">Pick your school to see a complete four-year plan, then build your own. Free, no account needed.</p>
       </div>
       <SchoolBands schools={LANDING} />
-      <HowItWorks schools={LANDING} />
-      <FeatureHighlights schools={LANDING} />
-      <p className="mx-4 border-t-2 border-ink py-6 text-center text-sm font-bold text-ink-2 sm:mx-8">Free for students · No account to start · Not an official degree audit</p>
+      <LandingFeatures schools={LANDING} />
+      <p className="mx-4 border-t-2 border-ink py-6 text-center text-sm font-bold text-ink-2 sm:mx-8">Free for students, with no account needed to start. DegreeBuddy is not an official degree audit.</p>
     </main>
   );
 }

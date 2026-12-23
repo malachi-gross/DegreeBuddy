@@ -71,6 +71,26 @@ input[class*="bg-transparent"]:focus-visible { outline: none; }
   .when-open { width: calc(100cqw - var(--closed) * 11rem - 7rem - 3px); }
   .when-closed { width: calc(11rem - 3px); }
 }
+/* The course map (components/LandingFeatures.tsx). Terms run left to right on wide screens and top to bottom on smaller ones; --t is a stop's term, --l its lane. */
+.map { display: grid; grid-template: repeat(8, 4.75rem) / 3.5rem 1fr; }
+.map-term { grid-area: calc(var(--t) + 1) / 1; align-self: center; }
+.map-field { grid-area: 1 / 2 / -1 / 3; }
+.map-stop { position: absolute; left: calc((var(--l) + .5) * 100% / var(--lanes)); top: calc((var(--t) + .5) * 12.5%); width: min(92% / var(--lanes), 6.5rem); min-height: 2.25rem; padding: .15rem .1rem; translate: -50% -50%; }
+@media (min-width: 1280px) {
+  .map { grid-template: auto calc(var(--lanes) * 4.25rem) / repeat(8, 1fr); }
+  .map-term { grid-area: 1 / calc(var(--t) + 1); justify-self: center; }
+  .map-field { grid-area: 2 / 1 / 3 / -1; }
+  .map-stop { left: calc((var(--t) + .5) * 12.5%); top: calc((var(--l) + .5) * 100% / var(--lanes)); width: 6.75rem; }
+}
+.map-wait .map-lines, .map-wait .map-stop { opacity: 0; }
+@keyframes map-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes map-across { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes map-stop { from { opacity: 0; scale: .4; } }
+.map-draw .map-lines { animation: map-down 1.7s linear backwards; }
+@media (min-width: 1280px) { .map-draw .map-lines { animation-name: map-across; } }
+.map-draw .map-stop { animation: map-stop .35s cubic-bezier(.34, 1.56, .64, 1) backwards; animation-delay: calc(var(--t) * .2s); }
+@keyframes swap-in { from { transform: translateY(-100%); opacity: 0; } }
+.swap-in { animation: swap-in .35s cubic-bezier(.33, 1, .68, 1); }
 @keyframes landing-swap { from { opacity: 0; } }
 .landing [data-for] { animation: landing-swap .5s ease; }
 

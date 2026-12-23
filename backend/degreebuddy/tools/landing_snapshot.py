@@ -8,6 +8,8 @@ programs. It reads the public API only (no database, no keys). If any plan has a
 from __future__ import annotations
 import argparse
 import json
+import math
+import random
 import re
 import sys
 import time
@@ -49,6 +51,57 @@ def runs_in(offering: dict | None, season: str) -> bool:
         return offering is None or offering.get("label") is None
     m = re.search(rf"(\d+) of the last (\d+) {season}s", offering["text"])
     return bool(m) and int(m[1]) / int(m[2]) >= 0.6
+
+
+def course_codes(node: dict | None) -> set[str]:
+    """Every course a requisite rule names."""
+    if not node:
+        return set()
+    own = {node["code"], *node.get("aliases", []), *node.get("formerly", [])} if node.get("type") == "course" else set()
+    return own.union(*(course_codes(c) for c in node.get("children") or []))
+
+
+def prerequisite_routes(terms: list[list[str]], named: dict[str, set[str]]) -> list[list[str]]:
+    """[earlier course, later course] for every planned prerequisite, leaving out a direct route when the same trip exists through a course between."""
+    term = {c: i for i, cs in enumerate(terms) for c in cs}
+    before = {c: {p for p in named.get(c, ()) if p in term and term[p] < term[c]} for c in term}
+    def reach(c: str) -> set[str]:
+        return set().union(*({p} | reach(p) for p in before[c]))
+    return [[p, c] for c in term for p in sorted(before[c], key=lambda x: (term[x], x)) if not any(p in reach(q) for q in before[c] if q != p)]
+
+
+def route_lanes(terms: list[list[str]], routes: list[list[str]]) -> dict[str, int]:
+    """A lane for every course so that the routes run short and seldom cross. A seeded search: the same plan always gives the same map."""
+    lanes = max(map(len, terms))
+    term = {c: i for i, cs in enumerate(terms) for c in cs}
+    grid = [cs + [None] * (lanes - len(cs)) for cs in terms]
+    on = {c for r in routes for c in r}
+
+    def cost() -> float:
+        at = {c: j for col in grid for j, c in enumerate(col) if c}
+        total = sum(abs(at[a] - at[b]) ** 1.5 / (term[b] - term[a]) for a, b in routes)
+        total += sum(.15 * abs(at[c] - (lanes - 1) / 2) for c in on)               # courses on a route sit near the middle
+        for i, (a, b) in enumerate(routes):
+            for c, d in routes[:i]:
+                if term[a] < term[d] and term[c] < term[b] and a != c and b != d:
+                    total += 1.2 * ((at[a] - at[c]) * (at[b] - at[d]) < 0)
+        return total
+
+    rng, best, now = random.Random(7), None, cost()
+    low = now
+    for step in range(12000):
+        heat = 2.5 * (1 - step / 12000) ** 2 + .01
+        col = rng.choice(grid)
+        i, j = rng.sample(range(lanes), 2) if lanes > 1 else (0, 0)
+        col[i], col[j] = col[j], col[i]
+        new = cost()
+        if new <= now or rng.random() < math.exp((now - new) / heat):
+            now = new
+            if best is None or now < low:
+                low, best = now, [list(c) for c in grid]
+        else:
+            col[i], col[j] = col[j], col[i]
+    return {c: j for col in best or grid for j, c in enumerate(col) if c}
 
 
 class Api:
@@ -130,9 +183,11 @@ def build_school(api: Api, cfg, live: dict) -> tuple[dict, list[str]]:
     swaps = {x["code"]: x["title"] for x in api(f"/editions/{ed}/plan/swaps", {"student": student, "programs": programs, "code": full})["swaps"]}
     bad += [f"{c} is not a swap the engine offers for {full} (it offers {', '.join(list(swaps)[:12])})" for c in instead if c not in swaps]
     majors = sum(1 for p in api(f"/editions/{ed}/programs") if p["kind"] == "major" and p["has_rules"])
+    by_term = [[c for c, _t, _k in term if c] for term in plan]
+    routes = prerequisite_routes(by_term, {c: course_codes(((d or {}).get("requisites") or {}).get("rules", {}).get("root")) for c, d in found.items()})
     entry = {"slug": cfg.slug, "name": cfg.name, "theme": cfg.theme, "majors": majors, "unit": cal["unit_label"], "total": total, "program": info["program_name"],
              "gen_ed": bool(info["gen_ed"]), "assumes": info["assumes"], "terms": terms,
-             "covers": [[name, list(cs)] for name, cs in info["covers"].items()], "backup": {"full": full, "instead": [[c, swaps.get(c, "")] for c in instead]}}
+             "covers": [[name, list(cs)] for name, cs in info["covers"].items()], "backup": {"full": full, "instead": [[c, swaps.get(c, "")] for c in instead]}, "routes": routes, "lanes": route_lanes(by_term, routes)}
     return entry, bad
 
 
