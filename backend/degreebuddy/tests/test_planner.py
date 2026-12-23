@@ -414,3 +414,16 @@ def test_a_plan_that_meets_nothing_is_not_called_satisfied():
 def test_a_complete_plan_still_says_every_requirement_is_satisfied():
     res = generate_plan(cat_of(CODES, REQS, PROG), student(), ["p"])
     assert res.message.startswith("Every requirement the engine can check is satisfied.")
+
+
+def test_repeating_a_course_does_not_pass_its_credit_limit():
+    """UNC Environmental Microbiology minor: "three courses", where only 3 credits of a repeatable one may count. Planning it twice filled two
+    of the three places in the planner but only one in the audit."""
+    rep = CourseInfo("ENV 335", "ENV", "335", title="Topics", credits_min=3.0, credits_max=3.0, repeatable=True)
+    codes = ["ENV 101", "ENV 102", "ENV 335"]
+    pool = sel([{"codes": codes}], min_courses=3, sub=[{"where": [{"codes": ["ENV 335"]}], "max_credits": 3}])
+    cat = cat_of(codes, {}, {"p": {"sections": [sec("Core", pool)]}})
+    cat.courses["ENV 335"] = rep
+    for _ in range(5):
+        res = generate_plan(cat, student(), ["p"], PlanOptions(regular_terms=8))
+        assert res.status in ("ok", "verified_with_gaps") and {i.code for i in res.items if i.code} >= set(codes), res.message

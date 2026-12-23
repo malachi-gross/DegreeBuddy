@@ -508,20 +508,21 @@ class _Model:
 
     def _count(self, lit, members, k, use, packs, credits: bool, caps=()):
         use = {**use, **{n: v for n, (v, _) in packs.items()}}
-        w = (lambda c: packs[c][1] if c in packs else self.cr_of(c)) if credits else (lambda c: 1)
-        if credits:
-            # Under a credit maximum the engine counts whole courses: two 3-credit courses under "at most 4" earn 3, not 4.
-            for sub, mx, cap_credits in caps:
-                if cap_credits:
-                    for c in sub:
-                        counted = self.m.NewIntVar(0, self.T, f"counted_{c}")
-                        self.m.Add(counted <= use[c])
-                        use[c] = counted
-                    self.m.Add(sum((w(c) * use[c] for c in sub), 0) <= mx)
+        size = lambda c: packs[c][1] if c in packs else self.cr_of(c)
+        w = size if credits else (lambda c: 1)
+        # Under a credit maximum the engine counts whole courses: two 3-credit courses under "at most 4" earn 3, not 4, and a course taken
+        # twice under "at most 3" is one course.
+        for sub, mx, cap_credits in caps:
+            if cap_credits and sub:
+                for c in sub:
+                    counted = self.m.NewIntVar(0, self.T, f"counted_{c}")
+                    self.m.Add(counted <= use[c])
+                    use[c] = counted
+                self.m.Add(sum((size(c) * use[c] for c in sub), 0) <= mx)
         total = sum((w(c) * use[c] for c in members), 0)
         for sub, mx, cap_credits in caps:
             if cap_credits or not sub:
-                continue                      # done above, or a credit cap on a course count, which is not modelled; the audit still enforces it
+                continue                      # done above
             if credits:
                 # "at most N of these courses" while counting credits: the engine credits N courses, and may pick the smallest ones,
                 # so only N times the smallest credit value among them is safe to count
