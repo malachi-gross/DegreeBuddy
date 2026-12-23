@@ -227,6 +227,13 @@ class CatalogCache:
             with self._guard:
                 self._refreshing.discard(edition_id)
 
+    def set_trust(self, edition_id: int, slug: str, trust: str) -> None:
+        """A reviewer's verdict shows at once instead of at the next rebuild."""
+        with self._guard:
+            hit = self._d.get(edition_id)
+            if hit is not None and slug in hit[1].programs:
+                hit[1].programs[slug].trust = trust
+
     def get(self, s: Session, edition_id: int) -> CatalogView:
         with self._guard:
             hit = self._d.get(edition_id)

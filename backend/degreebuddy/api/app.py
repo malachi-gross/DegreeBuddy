@@ -18,6 +18,7 @@ from degreebuddy.offerings import OfferingPattern, describe
 from degreebuddy.db.session import make_engine, make_session_factory
 from degreebuddy.engine.catalog import trust_level
 from degreebuddy.engine.config import EngineConfig
+from degreebuddy.api.admin_routes import build_router as build_admin_router
 from degreebuddy.api.account_routes import build_router as build_account_router
 from degreebuddy.api.advisor_routes import build_router as build_advisor_router, default_client as default_advisor_client
 from degreebuddy.api.share_routes import build_router as build_share_router
@@ -182,6 +183,12 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
         return out
 
     program_cache: dict[int, tuple[float, list[dict]]] = {}
+
+    def program_reviewed(edition_id: int, slug: str, trust: str) -> None:
+        cache.set_trust(edition_id, slug, trust)
+        program_cache.pop(edition_id, None)
+
+    app.include_router(build_admin_router(db, program_reviewed))
 
     def program_list(edition_id: int, s: Session) -> list[dict]:
         """Every program of an edition, built with ONE joined query and kept for a few minutes: it used to lazy-load each program's rules

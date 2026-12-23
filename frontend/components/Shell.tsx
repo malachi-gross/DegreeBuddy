@@ -46,6 +46,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const name = theme.short_name ?? school?.name ?? "DegreeBuddy";
   const mono = theme.monogram ?? name[0];
   const isOn = (href: string) => path === href || path.startsWith(href + "/");
+  if (path === "/admin") return <>{children}</>;      // the review desk needs the whole window
   return (
     <div className="flex min-h-screen min-w-0 flex-col overflow-x-clip">
       {path === "/" ? (

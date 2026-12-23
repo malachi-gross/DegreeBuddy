@@ -273,3 +273,9 @@ Decisions: edits are proposal cards the student applies (with Undo); sign-in sta
 - Single replica only (in-memory plan state, rate limits, catalog cache). Moving to more replicas needs shared state.
 
 - **Graduate cutoff and graduate catalogs.** `graduate_from` (UNC 700, Duke 700, NC State 600) drives the catalog's Level buttons; it reaches production with `python -m degreebuddy.tools.sync_schools`. The NC State and Duke catalogs we ingest are undergraduate-focused (NC State has 1 course numbered 600+, Duke 99 numbered 700+ against UNC's 3,774), so their Graduate button looks nearly empty until graduate catalogs are added.
+
+### Catalog review dashboard (23 Dec 2026)
+- `/admin` shows a program's or course's stored rules beside the school's catalog page, with approve, flag (with a note) and undo. It opens only for addresses in `DEGREEBUDDY_ADMIN_EMAILS`.
+- Approving a program lifts its "not checked" label for students. A flag is a to-do for us: it does **not** hide the program or change what students see.
+- Fixing a flagged rule still means correcting the parser output; the dashboard cannot edit rules.
+- Courses the catalog lists without any requisites are not in the queue. Duke has no page per course, so its courses are compared with the saved catalog text.
