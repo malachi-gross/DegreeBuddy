@@ -20,7 +20,7 @@ export interface CourseItem { code: string; title: string; credits: number; why:
 export interface CourseListCard { type: "courses"; title: string; term: number | null; term_label: string; items: CourseItem[] }
 export interface ProgressCard {
   type: "progress";
-  items: { slug: string; name: string; percent: number; status: string; credits: { done: number; inprog: number; planned: number; missing: number; unknown: number }; next: string[] }[];
+  items: { slug: string; name: string; percent: number | null; status: string; credits: { done: number; inprog: number; planned: number; missing: number; unknown: number }; next: string[] }[];
 }
 export interface TermCard { type: "term"; term: number; label: string; credits: number; cap: number | null; courses: { code: string; title: string; credits: number; status: string }[] }
 export interface RepliesCard { type: "replies"; replies: string[] }

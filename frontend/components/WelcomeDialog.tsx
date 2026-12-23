@@ -11,10 +11,10 @@ import { Button } from "./ui";
 const STEPS = ["Start term", "Your program", "Your courses"];
 
 /** First visit to a school: a full-page welcome, one question at a time. Skippable at any point; nothing here is permanent. */
-export default function WelcomePage({ school, programs, tracked, onToggle, entry, seasons, onEntry, onAutoPlan, onImport, busy, courseCount, onClose }: {
+export default function WelcomePage({ school, programs, tracked, onToggle, entry, seasons, onEntry, canAutoPlan, onAutoPlan, onImport, busy, courseCount, onClose }: {
   school: School | null; programs: Program[]; tracked: string[]; onToggle: (slug: string) => void;
   entry: { year: number; season: string }; seasons: string[]; onEntry: (e: { year: number; season: string }) => void;
-  onAutoPlan: () => void; onImport: () => void; busy: boolean; courseCount: number; onClose: () => void;
+  canAutoPlan: boolean; onAutoPlan: () => void; onImport: () => void; busy: boolean; courseCount: number; onClose: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   // while the import dialog is open on top of this page, Escape belongs to it
@@ -83,16 +83,17 @@ export default function WelcomePage({ school, programs, tracked, onToggle, entry
                 <div className="mt-4 space-y-2.5">
                   {imported ? (
                     <>
-                      <button className={choice} onClick={() => { onClose(); onAutoPlan(); }}><Sparkles size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Plan the rest of my degree</b><span className="text-sm text-ink-2">Auto-plan schedules what is left, term by term.</span></span></button>
+                      <button className={choice} disabled={!canAutoPlan} onClick={() => { onClose(); onAutoPlan(); }}><Sparkles size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Plan the rest of my degree</b><span className="text-sm text-ink-2">Auto-plan schedules what is left, term by term.</span></span></button>
                       <button className={choice} onClick={onImport}><ClipboardPaste size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Import more courses</b><span className="text-sm text-ink-2">Add another transcript or list.</span></span></button>
                     </>
                   ) : (
                     <>
                       <button className={choice} onClick={onImport}><ClipboardPaste size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Import courses I&apos;ve taken</b><span className="text-sm text-ink-2">Paste a transcript, degree audit or course list. You can plan the rest right after.</span></span></button>
-                      <button className={choice} onClick={() => { onClose(); onAutoPlan(); }}><Sparkles size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Build my plan</b><span className="text-sm text-ink-2">Auto-plan fills every term around your requirements.</span></span></button>
+                      <button className={choice} disabled={!canAutoPlan} onClick={() => { onClose(); onAutoPlan(); }}><Sparkles size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Build my plan</b><span className="text-sm text-ink-2">Auto-plan fills every term around your requirements.</span></span></button>
                     </>
                   )}
                 </div>
+                {!canAutoPlan && <p role="note" className="mt-3 text-sm text-ink-2">Auto-plan is off for your program: we could not read its requirements reliably enough to plan from.</p>}
                 <div className="mt-6 flex flex-wrap items-center gap-3">{!imported && back}<button onClick={onClose} className="text-sm font-bold underline underline-offset-2">{imported ? "Go to my plan and finish it myself" : "Start with an empty plan"}</button></div>
               </>
             )}

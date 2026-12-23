@@ -289,6 +289,8 @@ class ToolBox:
         for slug in slugs:
             if slug not in ctx.cat.programs or ctx.cat.programs[slug].rules is None:
                 continue
+            if ctx.cat.programs[slug].trust == "low":        # no percentage to compare
+                continue
             b = A.percent(ctx.audit(slug)) if slug in ctx.state.student.profile.programs else 0
             a = A.percent(ctx.audit(slug, after)) if slug in after.student.profile.programs else 0
             out.append({"slug": slug, "name": ctx.program_name(slug), "before": b, "after": a})
@@ -332,6 +334,9 @@ class ToolBox:
         progs = list(ctx.state.student.profile.programs)
         if not progs:
             return err("no tracked programs yet; track a major or minor first (propose_changes with op 'track')")
+        unsure = [ctx.program_name(p) for p in progs if p in ctx.cat.programs and ctx.cat.programs[p].trust == "low"]
+        if unsure:
+            return err(f"cannot auto-plan {', '.join(unsure)}: its requirements were not read reliably. Point the student to the official catalog page and their advisor.")
         try:
             res = generate_plan(ctx.cat, ctx.record(), progs, PlanOptions(regular_terms=max(1, min(int(regular_terms), 12)), summers=summers, load=load, lock_planned=bool(keep_planned), time_limit_s=12.0))
         except ValueError as e:

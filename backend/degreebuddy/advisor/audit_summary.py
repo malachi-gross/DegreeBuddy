@@ -49,8 +49,10 @@ def total(t: dict) -> float:
     return sum(t[k] for k in _KEYS)
 
 
-def percent(a: dict) -> int:
-    """The banner's headline: done + in progress + planned, as a share of the requirement."""
+def percent(a: dict) -> int | None:
+    """The banner's headline: done + in progress + planned, as a share of the requirement. None when the rules are too uncertain to say."""
+    if a.get("trust") == "low":
+        return None
     t = tally_audit(a)
     tot = total(t)
     return round(100 * (t["done"] + t["inprog"] + t["planned"]) / tot) if tot else 0
@@ -141,6 +143,7 @@ def summary(a: dict, name: str) -> dict:
     return {
         "program": a["slug"], "name": name, "status": a["status"], "percent_planned_or_done": percent(a), "credits": rounded(t),
         "credits_counted": a.get("credits_counted"), "credits_required": a.get("credits_required"), "gpa": a.get("gpa"),
+        "rules_checked_by_a_person": a.get("trust") == "reviewed", "rules_unreliable": a.get("trust") == "low",
         "sections": secs, "next_steps": [{k: v for k, v in s.items() if k in ("text", "where")} for s in next_steps(a)],
         "needs_a_person_to_confirm": to_confirm(a),
         "constraints_not_met": [c.get("text") for c in a.get("constraints", []) if c.get("status") in ("unsatisfied",) and c.get("kind") != "other"][:6],

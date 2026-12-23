@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from degreebuddy.api.student_routes import EnrollmentIn, StudentIn, _copy
 from degreebuddy.core.terms import Calendar
+from degreebuddy.engine.audit import for_student
 from degreebuddy.engine import CatalogView, audit_program, validate_plan
 
 CODE_RE = re.compile(r"^[A-Z&]{1,10} \d{2,4}[A-Z]{0,3}$")
@@ -96,7 +97,7 @@ class PlanContext:
     # ---- engine ----
     def audit(self, slug: str, state: PlanState | None = None) -> dict:
         st = state or self.state
-        return audit_program(self.cat, _copy(st.student.to_record(self.cat.cfg)), slug).to_dict()
+        return for_student(self.cat, audit_program(self.cat, _copy(st.student.to_record(self.cat.cfg)), slug).to_dict())
 
     def issues(self, state: PlanState | None = None) -> list[dict]:
         st = state or self.state

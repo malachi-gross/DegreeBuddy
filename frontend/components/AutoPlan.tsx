@@ -22,8 +22,8 @@ function Choice<T extends string>({ name, value, onChange, options }: { name: st
   );
 }
 
-export default function AutoPlan({ edition, plan, programs, names, seasons, unit, lightCap, maxChoices, onPreview, onClose }: {
-  edition: number; seasons: string[]; unit: string; lightCap: number; maxChoices: number[]; plan: Plan; programs: string[]; names: Record<string, string>; onPreview: (r: GeneratedPlan, o: PlanOptions) => void; onClose: () => void;
+export default function AutoPlan({ edition, plan, programs, leftOut, names, seasons, unit, lightCap, maxChoices, onPreview, onClose }: {
+  edition: number; seasons: string[]; unit: string; lightCap: number; maxChoices: number[]; plan: Plan; programs: string[]; leftOut: string[]; names: Record<string, string>; onPreview: (r: GeneratedPlan, o: PlanOptions) => void; onClose: () => void;
 }) {
   const [opt, setOpt] = useState<PlanOptions>(DEFAULTS);
   useEffect(() => { const h = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [onClose]);
@@ -42,6 +42,10 @@ export default function AutoPlan({ edition, plan, programs, names, seasons, unit
           </div>
           <button onClick={onClose} aria-label="Close" className="rounded-md p-1.5 hover:bg-canvas"><X size={18} /></button>
         </div>
+
+        {leftOut.length > 0 && (
+          <p role="note" className="rounded-lg border-2 border-part bg-warn-bg px-3.5 py-2.5 text-sm"><strong>Not included: {leftOut.map((p) => names[p] ?? p).join(", ")}.</strong> We could not read {leftOut.length > 1 ? "their" : "its"} requirements well enough to plan from. Add those courses yourself, using the official catalog page and your advisor.</p>
+        )}
 
         {!r && (
           <>

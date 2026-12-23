@@ -24,12 +24,21 @@ class CourseInfo:
     requisites_text: str = ""
 
 
+def trust_level(status: str | None, confidence: str | None) -> str:
+    """How far a program's machine-read rules can be relied on: "reviewed" (a person approved them), "low" (nobody has, and the
+    parser itself was unsure: no completion percentage, no Auto-plan) or "unreviewed" (everything else)."""
+    if status == "approved":
+        return "reviewed"
+    return "low" if confidence == "low" else "unreviewed"
+
+
 @dataclass
 class ProgramInfo:
     slug: str
     name: str
     kind: str | None
     rules: ProgramRequirements | None
+    trust: str = "unreviewed"             # see trust_level
 
 
 def _with_renamed_subjects(p: ProgramInfo, renamed: dict[str, tuple[str, ...]]) -> ProgramInfo:
@@ -148,7 +157,7 @@ class CatalogView:
         programs = {}
         for p in session.query(Program).filter_by(edition_id=edition_id).options(selectinload(Program.rule)):
             rules = ProgramRequirements.model_validate(p.rule.rules) if p.rule and p.rule.status != "rejected" else None
-            programs[p.slug] = ProgramInfo(p.slug, p.name, p.kind, rules)
+            programs[p.slug] = ProgramInfo(p.slug, p.name, p.kind, rules, trust_level(p.rule and p.rule.status, p.rule and p.rule.confidence))
         from degreebuddy.db.models import CatalogEdition
         ed = session.get(CatalogEdition, edition_id)
         view = cls(courses, reqs, programs, links, cfg)

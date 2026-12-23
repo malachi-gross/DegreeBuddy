@@ -76,9 +76,10 @@ export default function PrintSheet({ title, schoolName, catalogLabel, entry, cou
               const t = tallyAudit(a), tot = total(t), pc = tot ? Math.round((100 * (t.done + t.inprog + t.planned)) / tot) : 0, dn = tot ? Math.round((100 * t.done) / tot) : 0;
               return (
                 <li key={a.slug}>
-                  <div className="ps-prog-top"><b>{names[a.slug] ?? a.slug}</b><span>{STATUS_LABEL[a.status] ?? a.status}</span></div>
-                  <div className="ps-prog-num"><strong>{pc}%</strong><span>planned or done · {dn}% done · {n1(t.done + t.inprog + t.planned)} of {n1(tot)} {unit}</span></div>
+                  <div className="ps-prog-top"><b>{names[a.slug] ?? a.slug}</b><span>{a.trust === "low" ? "Not checked" : STATUS_LABEL[a.status] ?? a.status}</span></div>
+                  {a.trust === "low" ? <p className="ps-empty">No reliable percentage: follow the official catalog page.</p> : <><div className="ps-prog-num"><strong>{pc}%</strong><span>planned or done · {dn}% done · {n1(t.done + t.inprog + t.planned)} of {n1(tot)} {unit}</span></div>
                   <SegBar t={t} label={`${names[a.slug] ?? a.slug} progress`} />
+                  {a.trust !== "reviewed" && <p className="ps-empty">Requirements not yet checked by a person.</p>}</>}
                 </li>
               );
             })}

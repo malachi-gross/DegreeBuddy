@@ -96,6 +96,8 @@ export default function PlanPage() {
   const kinds = useMemo(() => Object.fromEntries((programs.data ?? []).map((p) => [p.slug, p.kind])), [programs.data]);
   const names = useMemo(() => Object.fromEntries((programs.data ?? []).map((p) => [p.slug, p.name])), [programs.data]);
   const genEd = useMemo(() => (programs.data ?? []).filter((p) => p.kind === "gen_ed" && p.has_rules).map((p) => p.slug), [programs.data]);
+  const urls = useMemo(() => Object.fromEntries((programs.data ?? []).map((p) => [p.slug, p.url])), [programs.data]);
+  const uncertain = useMemo(() => new Set((programs.data ?? []).filter((p) => p.trust === "low").map((p) => p.slug)), [programs.data]);   // rules read too badly to plan from
   const tracked = useMemo(() => plan?.programs ?? [], [plan?.programs]);
   const auditSlugs = useMemo(() => [...tracked, ...genEd.filter((g) => !tracked.includes(g))], [tracked, genEd]);
 
@@ -137,6 +139,7 @@ export default function PlanPage() {
   if (!plan || !saved || edition == null || !calendar.data || (plan.programs.length > 0 && !programs.data && !programs.error)) {
     return calendar.error ? <p className="px-3 py-10 text-ink-2">This school does not start terms in that season. Pick another entry term.</p> : <PlanSkeleton />;
   }
+  const canAutoPlan = tracked.some((s) => !uncertain.has(s));
   const seasons = (school?.calendar?.terms ?? [{ name: "fall", optional: false }, { name: "spring", optional: false }]).map((t) => t.name);
   const degree = calendar.data.degree_credits ?? 120;
   const unit = calendar.data.unit_label ?? "credits";
@@ -172,7 +175,7 @@ export default function PlanPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 print:hidden">
-              <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={tracked.length === 0 || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
+              <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={!canAutoPlan || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : !canAutoPlan ? "The requirements of the programs you track could not be read reliably enough to plan from" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
               <Button variant="secondary" onClick={() => setWhatIf(true)} disabled={!plan.courses.length} title="Compare how your courses count toward other majors"><GitCompareArrows size={14} aria-hidden />What if…</Button>
               <Popover label="Plan settings" title="Start term and summers" button={<><SlidersHorizontal size={14} aria-hidden /><span className="max-sm:sr-only">Starts {plan.entry.season[0].toUpperCase() + plan.entry.season.slice(1)} {plan.entry.year}</span></>} panelClass="w-64">
                 {() => (
@@ -219,7 +222,10 @@ export default function PlanPage() {
             {noCredit.map((n) => `${n.code} (${n.credits} ${n.credits === 1 ? unit.replace(/s$/, "") : unit}, ${n.why})`).join("; ")}. They are over a limit in your requirements and nothing else you track uses them, so they are left out of your total.
           </p>
         )}
-        <ProgressBanner audits={audits} names={names} tracked={tracked} loading={audit.isFetching} error={audit.error ? "Could not check requirements right now." : null} unit={unit}
+        {catalogNote && (
+          <p role="note" className="mb-3 rounded-lg border-2 border-part bg-warn-bg px-3.5 py-2.5 text-sm print:hidden"><strong>This may not be your catalog year.</strong> {catalogNote} Check your own year’s requirements with your advisor.</p>
+        )}
+        <ProgressBanner audits={audits} names={names} urls={urls} tracked={tracked} loading={audit.isFetching} error={audit.error ? "Could not check requirements right now." : null} unit={unit}
           onOpen={(slug, section) => setDetail({ slug, section })} onFill={(p) => setPicker({ term: nextTerm, suggest: p })} />
         {preview && (
           <div role="region" aria-label="Auto-plan preview" className="mb-4 space-y-2 rounded-xl bg-surface p-4 outline-dashed outline-2 -outline-offset-4 outline-ink/30">
@@ -257,10 +263,10 @@ export default function PlanPage() {
       </main>
       {decisionsOpen && <DecisionsPanel courses={plan.courses} onClose={() => setDecisionsOpen(false)} onEdit={(c) => { setDecisionsOpen(false); setFocusCode(c); }}
         onUndo={(c) => setOverride(c, null)} onClearGrade={clearGradeFloor} />}
-      {detail && <Detail audits={audits} names={names} kinds={kinds} initial={detail.slug} section={detail.section} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
-      {autoOpen && <AutoPlan unit={unit} lightCap={calendar.data.light_cap ?? 15} maxChoices={calendar.data.max_credit_choices ?? [12, 13, 14, 15, 16, 17]} seasons={seasons} edition={edition} plan={saved} programs={auditSlugs} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
+      {detail && <Detail audits={audits} names={names} urls={urls} kinds={kinds} initial={detail.slug} section={detail.section} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
+      {autoOpen && canAutoPlan && <AutoPlan unit={unit} lightCap={calendar.data.light_cap ?? 15} maxChoices={calendar.data.max_credit_choices ?? [12, 13, 14, 15, 16, 17]} seasons={seasons} edition={edition} plan={saved} programs={auditSlugs.filter((s) => !uncertain.has(s))} leftOut={auditSlugs.filter((s) => uncertain.has(s))} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
       {fresh && !welcomed && programs.data && !preview && (
-        <WelcomeDialog school={school} programs={programs.data} tracked={tracked} onToggle={toggleProgram} entry={plan.entry} seasons={seasons} onEntry={setEntry} onAutoPlan={() => setAutoOpen(true)} onImport={() => setImporting(true)} busy={importing} courseCount={plan.courses.length} onClose={() => setWelcomed(true)} />
+        <WelcomeDialog school={school} programs={programs.data} tracked={tracked} onToggle={toggleProgram} entry={plan.entry} seasons={seasons} onEntry={setEntry} canAutoPlan={canAutoPlan} onAutoPlan={() => setAutoOpen(true)} onImport={() => setImporting(true)} busy={importing} courseCount={plan.courses.length} onClose={() => setWelcomed(true)} />
       )}
       {swapFor && student && <SwapDialog edition={edition} student={student} programs={auditSlugs} code={swapFor} onClose={() => setSwapFor(null)}
         onReplace={(from, o) => { removeCourse(from); addCourse({ code: o.code, title: o.title, credits: o.credits, term: o.term, status: "planned", source: "resident" }); }} />}

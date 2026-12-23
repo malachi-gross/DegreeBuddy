@@ -6,6 +6,7 @@ import { nextSteps, tally, tallyAudit, total, type Tally } from "@/lib/audit";
 import type { Audit, PoolRequest } from "@/lib/types";
 import { Button } from "../ui";
 import { SegBar } from "./SegBar";
+import { TrustNote } from "./Trust";
 
 const KEY = "degreebuddy.progress.collapsed";
 const counted = (t: Tally) => t.done + t.inprog + t.planned;
@@ -13,8 +14,8 @@ const pct = (t: Tally) => (total(t) ? Math.round((100 * counted(t)) / total(t)) 
 const n1 = (x: number) => String(Math.round(x * 10) / 10);
 
 /** Degree progress across the top of the plan: the headline number, a labelled bar, one chip per requirement and the next steps. */
-export default function ProgressBanner({ audits, names, tracked, loading, error, unit, onOpen, onFill }: {
-  audits: Audit[]; names: Record<string, string>; tracked: string[]; loading: boolean; error: string | null; unit: string;
+export default function ProgressBanner({ audits, names, urls, tracked, loading, error, unit, onOpen, onFill }: {
+  audits: Audit[]; names: Record<string, string>; urls: Record<string, string | undefined>; tracked: string[]; loading: boolean; error: string | null; unit: string;
   onOpen: (slug: string, section?: string) => void; onFill: (p: PoolRequest) => void;
 }) {
   const [slug, setSlug] = useState<string | null>(null);
@@ -40,7 +41,7 @@ export default function ProgressBanner({ audits, names, tracked, loading, error,
     );
   }
   const t = tallyAudit(a), p = pct(t), steps = nextSteps(a, 3);
-  const name = names[a.slug] ?? a.slug;
+  const name = names[a.slug] ?? a.slug, low = a.trust === "low";      // low: the rules were read badly, so no number, bar or "complete" anywhere
   const secs = a.sections.filter((s) => s.status !== "not_applicable");
   const legend: [string, number, string][] = [["Done", t.done, "bg-ok"], ["In progress", t.inprog, "bg-[#8db3f5]"], ["Planned", t.planned, "bg-[repeating-linear-gradient(45deg,#78cba0,#78cba0_4px,#c5ead8_4px,#c5ead8_8px)]"], ["Needs a look", t.unknown, "bg-unk"], ["Still to do", t.missing, "border border-ink/40"]];
 
@@ -63,37 +64,39 @@ export default function ProgressBanner({ audits, names, tracked, loading, error,
 
       {collapsed ? (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <b className="font-display text-3xl leading-none tabular-nums">{p}%</b>
-          <div className="min-w-[8rem] flex-1"><SegBar t={t} label={`${name} progress`} /></div>
+          {!low && <><b className="font-display text-3xl leading-none tabular-nums">{p}%</b>
+          <div className="min-w-[8rem] flex-1"><SegBar t={t} label={`${name} progress`} /></div></>}
+          <TrustNote trust={a.trust} url={urls[a.slug]} className="basis-full" />
           {steps[0] && <p className="basis-full text-sm sm:basis-auto"><span className="font-bold">Next:</span> {steps[0].text}</p>}
           <Button variant="secondary" size="sm" onClick={() => onOpen(a.slug)}>Full audit<ArrowRight size={14} aria-hidden /></Button>
         </div>
       ) : (
         <div className="mt-4 grid gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-4">
-            <div className="flex flex-wrap items-end gap-x-5 gap-y-1">
+            {!low && <div className="flex flex-wrap items-end gap-x-5 gap-y-1">
               <b className="font-display text-5xl leading-[.9] tabular-nums sm:text-6xl" aria-label={`${p} percent`}>{p}%</b>
               <p className="pb-1 text-sm font-semibold leading-snug text-ink-2">of {name} is done, in progress or planned<br />{n1(counted(t))} of {n1(total(t))} {unit}</p>
-            </div>
-            <div>
+            </div>}
+            <TrustNote trust={a.trust} url={urls[a.slug]} />
+            {!low && <div>
               <ul className="mb-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-ink-2">
                 {legend.filter(([, v]) => v > 0).map(([l, v, cls]) => (
                   <li key={l} className="flex items-center gap-1.5"><span aria-hidden className={`inline-block size-2.5 rounded-sm ${cls}`} />{l} <b className="text-ink">{n1(v)}</b></li>
                 ))}
               </ul>
               <SegBar t={t} label={`${name} progress`} size="lg" />
-            </div>
+            </div>}
             <ul aria-label="Requirements" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {secs.map((s, i) => {
-                const st = tally(s), done = s.status === "satisfied";
+                const st = tally(s), done = !low && s.status === "satisfied";
                 return (
                   <li key={i}>
                     <button onClick={() => onOpen(a.slug, s.name)} className={`flex w-full flex-col gap-1.5 rounded-lg border-2 bg-surface px-3 py-2 text-left hover:bg-tint ${done ? "border-ok" : "border-ink"}`}>
                       <span className="flex items-center justify-between gap-2 text-[13px] font-bold">
                         <span className="flex min-w-0 items-center gap-1">{done && <Check size={14} strokeWidth={3} aria-label="Complete" className="shrink-0 text-ok" />}<span className="truncate">{s.name}</span></span>
-                        <span className="shrink-0 tabular-nums text-ink-2">{n1(counted(st))}/{n1(total(st))}</span>
+                        {!low && <span className="shrink-0 tabular-nums text-ink-2">{n1(counted(st))}/{n1(total(st))}</span>}
                       </span>
-                      <SegBar t={st} label={`${s.name} progress`} size="sm" />
+                      {!low && <SegBar t={st} label={`${s.name} progress`} size="sm" />}
                     </button>
                   </li>
                 );
@@ -102,7 +105,7 @@ export default function ProgressBanner({ audits, names, tracked, loading, error,
           </div>
           <div className="space-y-3 self-start rounded-xl bg-canvas p-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-ink-2">Next up</h3>
-            {steps.length === 0 ? <p className="text-sm">{a.status === "satisfied" ? "Everything counted. Check the full audit for anything to confirm." : "Nothing left to schedule. Check the full audit."}</p> : (
+            {steps.length === 0 ? <p className="text-sm">{low ? "Nothing more that we could read. Check the official catalog page for the rest." : a.status === "satisfied" ? "Everything counted. Check the full audit for anything to confirm." : "Nothing left to schedule. Check the full audit."}</p> : (
               <ol className="space-y-2.5">
                 {steps.map((s, i) => (
                   <li key={i} className="flex items-center gap-2.5 text-[13px] leading-snug">

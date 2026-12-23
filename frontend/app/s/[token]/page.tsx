@@ -89,7 +89,7 @@ export default function SharedPlanPage({ params }: { params: Promise<{ token: st
           <ul className="grid gap-2 sm:grid-cols-2">
             {slugs.map((s) => {
               const a = audit.data?.audits.find((x) => x.slug === s);
-              return <li key={s} className="flex items-center justify-between gap-3 rounded-2xl bg-canvas px-4 py-2.5 text-sm"><span className="font-semibold">{names[s] ?? s}</span><span className="text-ink-2">{a ? `${AUDIT_LABEL[a.status] ?? a.status} · ${Math.round(a.percent)}%` : audit.isLoading ? "Checking…" : ""}</span></li>;
+              return <li key={s} className="flex items-center justify-between gap-3 rounded-2xl bg-canvas px-4 py-2.5 text-sm"><span className="font-semibold">{names[s] ?? s}</span><span className="text-ink-2">{a ? a.percent == null ? "No reliable percentage" : `${AUDIT_LABEL[a.status] ?? a.status} · ${Math.round(a.percent)}%${a.trust === "reviewed" ? "" : " · not yet checked by a person"}` : audit.isLoading ? "Checking…" : ""}</span></li>;
             })}
           </ul>
         </section>

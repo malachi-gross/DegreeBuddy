@@ -31,13 +31,17 @@ export interface SectionResult extends NodeResult {
   credits_stated: [number, number | null] | null;
 }
 
+/** reviewed: a person approved the rules. unreviewed: read by software only. low: read badly, so no completion claim is made. */
+export type Trust = "reviewed" | "unreviewed" | "low";
+
 export interface Audit {
   slug: string;
+  trust?: Trust;
   status: Status;
-  percent: number;
+  percent: number | null;        // null when trust is "low"
   sections: SectionResult[];
   optional_sections: SectionResult[];
-  alternatives: Record<string, { chosen: string; tracks: Record<string, { status: Status; percent: number }> }>;
+  alternatives: Record<string, { chosen: string; tracks: Record<string, { status: Status; percent: number | null }> }>;
   constraints: { kind: string; text: string; status: string; note?: string; actual?: number }[];
   credits_counted: number;
   credits_required: number | null;
@@ -92,8 +96,8 @@ export interface CourseDetail extends CourseSummary {
   aliases: { code: string; kind: string }[];
 }
 export interface ReqNode { type: string; code?: string; text?: string; kind?: string; n?: number; min_grade?: string | null; children?: ReqNode[]; label?: string | null }
-export interface ProgramSummary { slug: string; name: string; kind: string | null; has_rules: boolean }
-export interface ProgramDetail { slug: string; name: string; kind: string | null; url: string; sample_plan: { term: string; items: string[][] }[] | null; rules?: { rules?: { sections?: { name: string; optional?: boolean }[] } } | null }
+export interface ProgramSummary { slug: string; name: string; kind: string | null; has_rules: boolean; trust?: Trust | null; url?: string }
+export interface ProgramDetail { slug: string; name: string; kind: string | null; url: string; sample_plan: { term: string; items: string[][] }[] | null; rules?: { trust?: Trust; rules?: { sections?: { name: string; optional?: boolean }[] } } | null }
 
 // ---- accounts and saved plans (mirror the API's strict payload models)
 export interface Me { id: number; email: string; school: { slug: string; name: string } }
