@@ -100,7 +100,19 @@ export interface ProgramSummary { slug: string; name: string; kind: string | nul
 export interface ProgramDetail { slug: string; name: string; kind: string | null; url: string; sample_plan: { term: string; items: string[][] }[] | null; rules?: { trust?: Trust; rules?: { sections?: { name: string; optional?: boolean }[] } } | null }
 
 // ---- accounts and saved plans (mirror the API's strict payload models)
-export interface Me { id: number; email: string; school: { slug: string; name: string } }
+// ---- catalog review (reviewer accounts only)
+export type ReviewKind = "program" | "course";
+export type ReviewState = "open" | "approved" | "flagged";
+export interface ReviewEdition { id: number; label: string; status: string; school: string; short_name: string | null }
+export interface ReviewRow { key: string; name: string; group: string | null; state: ReviewState; confidence: string | null; has_rule: boolean; reviewed_by: string | null }
+export interface ReviewDetail {
+  type: ReviewKind; key: string; name: string; url: string; state: ReviewState; note: string; seen: string; titles: Record<string, string>; reasons: string[];
+  rule: { rules: Record<string, unknown>; confidence: string; status: string; reviewed_by: string | null; updated_at: string } | null;
+  course?: { credits: [number, number]; description: string; requisites_text: string; grading: string | null; repeat_rules: string | null; attributes: Record<string, string[]>; aliases: { code: string; kind: string }[] };
+}
+export interface ReviewSource { url: string; embed: string | null; html: string | null; found: boolean }
+
+export interface Me { id: number; email: string; admin?: boolean; school: { slug: string; name: string } }
 export interface PlanData {
   v?: number;                    // saved-plan format version; the server upgrades older plans when it reads them
   entry: { year: number; season: string };

@@ -1,4 +1,4 @@
-import type { NoCredit, ImportResult, Calendar, Me, PlanData, PlanMeta, PlanFull, PlanVersionMeta, GeneratedPlan, PlanOptions, SwapResult, Flex, RegSession, PoolFilter, Audit, CourseDetail, CourseSummary, Issue, NodeResult, ProgramDetail, ProgramSummary, School, SharedPlanOut, ShareMeta, StudentIn } from "./types";
+import type { ReviewDetail, ReviewEdition, ReviewKind, ReviewRow, ReviewSource, NoCredit, ImportResult, Calendar, Me, PlanData, PlanMeta, PlanFull, PlanVersionMeta, GeneratedPlan, PlanOptions, SwapResult, Flex, RegSession, PoolFilter, Audit, CourseDetail, CourseSummary, Issue, NodeResult, ProgramDetail, ProgramSummary, School, SharedPlanOut, ShareMeta, StudentIn } from "./types";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -88,4 +88,11 @@ export const api = {
   revokeShare: (id: number) => send<unknown>("DELETE", `/shares/${id}`),
   sharedPlan: (token: string) => call<SharedPlanOut>(`/shared/${encodeURIComponent(token)}`),
   restorePlan: (id: string, base_version: number, version: number) => post<PlanFull>(`/plans/${id}/restore`, { base_version, version }),
+
+  // catalog review (reviewer accounts only)
+  reviewEditions: () => call<ReviewEdition[]>("/admin/review/editions"),
+  reviewItems: (ed: number, type: ReviewKind) => call<ReviewRow[]>(`/admin/review/${ed}/items?type=${type}`),
+  reviewItem: (ed: number, type: ReviewKind, key: string) => call<ReviewDetail>(`/admin/review/${ed}/item?${new URLSearchParams({ type, key })}`),
+  reviewSource: (ed: number, type: ReviewKind, key: string) => call<ReviewSource>(`/admin/review/${ed}/source?${new URLSearchParams({ type, key })}`),
+  reviewVerdict: (ed: number, body: { type: ReviewKind; key: string; action: "approve" | "flag" | "undo"; note: string; seen: string }) => post<ReviewDetail>(`/admin/review/${ed}/verdict`, body),
 };

@@ -131,3 +131,8 @@ def delete_account(s: Session, user: User) -> None:
     s.query(SharedPlan).filter_by(user_id=user.id).delete()
     s.delete(user)
     s.commit()
+
+
+def is_admin(email: str) -> bool:
+    """Listed in DEGREEBUDDY_ADMIN_EMAILS (comma-separated). Blank or missing means nobody."""
+    return email.strip().lower() in {e.strip().lower() for e in (env("DEGREEBUDDY_ADMIN_EMAILS") or "").split(",") if e.strip()}

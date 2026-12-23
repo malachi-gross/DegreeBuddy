@@ -174,7 +174,7 @@ def build_router(db, mailer: Mailer | None = None) -> APIRouter:
         if user is None:
             return {"user": None}
         sc = s.get(School, user.school_id)
-        return {"user": {"id": user.id, "email": user.email, "school": {"slug": sc.slug, "name": sc.name}}}
+        return {"user": {"id": user.id, "email": user.email, "admin": service.is_admin(user.email), "school": {"slug": sc.slug, "name": sc.name}}}
 
     @r.get("/me")
     def me(s: Session = Depends(db), user: User = Depends(require_user)):

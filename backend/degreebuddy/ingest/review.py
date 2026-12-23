@@ -12,6 +12,9 @@ from degreebuddy.db.models import CatalogEdition, Course, CourseAlias, Program, 
 from degreebuddy.ingest.hashing import stable_hash
 
 
+FLAGGED = "FLAGGED"          # a person said the rule is wrong; only a person clears it
+
+
 @dataclass(frozen=True)
 class ReviewPolicy:
     blocking: frozenset = frozenset({("course", "NO_RULE"), ("program", "NO_RULE"), ("program", "LOW_CONFIDENCE")})
@@ -110,7 +113,7 @@ def evaluate_review(session: Session, edition: CatalogEdition, policy: ReviewPol
                 if item.status != "open":
                     item.status, item.resolved_at, item.resolution_note = "open", None, "reopened: underlying detail changed"; reopened += 1
     for key, item in have.items():
-        if key not in want and item.status == "open":
+        if key not in want and item.status == "open" and item.reason != FLAGGED:
             item.status, item.resolved_at, item.resolution_note = "resolved", _now(), "auto: condition cleared"; auto_resolved += 1
     session.commit()
     return {"created": created, "reopened": reopened, "auto_resolved": auto_resolved, "open": open_counts(session, edition.id)}
@@ -140,12 +143,47 @@ def bulk_resolve(session: Session, edition_id: int, reason: str, status: str, no
     return len(items)
 
 
+def _rule(session: Session, edition_id: int, entity_type: str, key: str):
+    if entity_type == "course":
+        return session.query(Course).filter_by(edition_id=edition_id, code=key).one().requisite_rule
+    return session.query(Program).filter_by(edition_id=edition_id, slug=key).one().rule
+
+
+def _unapprove(session: Session, edition_id: int, entity_type: str, key: str) -> None:
+    """Back to unreviewed: the parser's own status again, and the questions that the approval closed are open again."""
+    row = _rule(session, edition_id, entity_type, key)
+    if row is None or row.status != "approved":
+        return
+    clean = row.confidence == "high" and not row.rules.get("ambiguities") and not row.rules.get("unparsed")
+    row.status, row.reviewed_by = "auto" if clean else "needs_review", None
+    for i in session.query(ReviewItem).filter_by(edition_id=edition_id, entity_type=entity_type, entity_key=key, status="resolved"):
+        if i.reason != FLAGGED and (i.resolution_note or "").startswith("approved by "):
+            i.status, i.resolved_at, i.resolution_note = "open", None, None
+
+
+def flag_rule(session: Session, edition_id: int, entity_type: str, key: str, reviewer: str, note: str) -> None:
+    """A person compared the rule with the catalog and it is wrong. Withdraws any approval and queues the note for fixing."""
+    _unapprove(session, edition_id, entity_type, key)
+    item = session.query(ReviewItem).filter_by(edition_id=edition_id, entity_type=entity_type, entity_key=key, reason=FLAGGED).one_or_none()
+    if item is None:
+        item = ReviewItem(edition_id=edition_id, entity_type=entity_type, entity_key=key, reason=FLAGGED)
+        session.add(item)
+    item.severity, item.status, item.resolved_at, item.resolution_note = "blocking", "open", None, None
+    item.detail = {"note": note, "by": reviewer}
+    session.commit()
+
+
+def reset_rule(session: Session, edition_id: int, entity_type: str, key: str) -> None:
+    """Undo a person's verdict, whichever it was."""
+    _unapprove(session, edition_id, entity_type, key)
+    for i in session.query(ReviewItem).filter_by(edition_id=edition_id, entity_type=entity_type, entity_key=key, reason=FLAGGED, status="open"):
+        i.status, i.resolved_at, i.resolution_note = "resolved", _now(), "withdrawn by reviewer"
+    session.commit()
+
+
 def approve_rule(session: Session, edition_id: int, entity_type: str, key: str, reviewer: str) -> None:
     """Human sign-off on a parsed rule: marks it approved and closes its open items."""
-    if entity_type == "course":
-        row = session.query(Course).filter_by(edition_id=edition_id, code=key).one().requisite_rule
-    else:
-        row = session.query(Program).filter_by(edition_id=edition_id, slug=key).one().rule
+    row = _rule(session, edition_id, entity_type, key)
     row.status, row.reviewed_by = "approved", reviewer
     for i in session.query(ReviewItem).filter_by(edition_id=edition_id, entity_type=entity_type, entity_key=key, status="open"):
         i.status, i.resolved_at, i.resolution_note = "resolved", _now(), f"approved by {reviewer}"
