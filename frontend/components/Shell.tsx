@@ -49,12 +49,11 @@ export default function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen min-w-0 flex-col overflow-x-clip">
       {path === "/" ? (
-        <header className="bg-[#14213d] text-white print:hidden">
+        <header className="landing-header text-accent-ink print:hidden">
           <div className="flex h-16 items-center gap-3 px-4 sm:h-[88px] sm:px-8">
-            <Link href="/" aria-label="DegreeBuddy home"><Wordmark size={44} light className="[&>b]:text-[28px] sm:[&>b]:text-[34px]" /></Link>
+            <Link href="/" aria-label="DegreeBuddy home"><Wordmark size={44} ink="var(--color-accent-ink)" paper="var(--color-accent)" tint="var(--landing-deep)" className="[&>b]:text-[28px] sm:[&>b]:text-[34px]" /></Link>
             <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3"><ThemeToggle /><AccountMenu /></div>
           </div>
-          <div aria-hidden className="h-1.5 transition-colors duration-500" style={{ background: "var(--landing-accent, #4b9cd3)" }} />
         </header>
       ) : (
       <header className="bg-gradient-to-r from-accent to-[color-mix(in_srgb,var(--color-accent)_78%,black)] text-accent-ink print:hidden">

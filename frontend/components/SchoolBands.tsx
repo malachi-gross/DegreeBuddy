@@ -35,7 +35,7 @@ function OpenBand({ s, hasPlan, onGo, headRef }: { s: LandingSchool; hasPlan: bo
   const [year, setYear] = useState(0);                     // phones show one year at a time; wider screens show all four
   const t = s.theme, short = shortName(s);
   return (
-    <section aria-labelledby={`${s.slug}-h`} className="when-open hidden flex-1 flex-col gap-4 p-4 sm:p-6">
+    <section aria-labelledby={`${s.slug}-h`} className="flex min-h-0 flex-col gap-4 overflow-hidden px-4 sm:px-6"><div aria-hidden className="-mb-4 h-4 shrink-0 sm:h-6" />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="flex items-center gap-4">
           <Logo s={s} className="h-12 w-auto max-w-16 sm:h-14 sm:max-w-20" />
@@ -70,8 +70,23 @@ function OpenBand({ s, hasPlan, onGo, headRef }: { s: LandingSchool; hasPlan: bo
         </div>
       </div>
       <p className="text-[15px] font-semibold">Studying something else? Choose from {s.majors} {short} majors on the next page.</p>
+      <div aria-hidden className="-mt-4 h-4 shrink-0 sm:h-6" />
     </section>
   );
+}
+
+/** Stacked bands: while the old school folds up and the new one unfolds, keep the pressed band under the student's eye and ease it toward the top of the screen. */
+function glide(band: HTMLElement, from: number) {
+  const to = Math.max(0, Math.min(from, window.innerHeight * 0.2)), ms = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600, t0 = performance.now();
+  const stop = new AbortController(), root = document.documentElement;
+  for (const e of ["wheel", "touchstart", "keydown", "pointerdown"]) window.addEventListener(e, () => stop.abort(), { signal: stop.signal, passive: true });
+  root.style.overflowAnchor = "none";                         // the browser's own scroll anchoring would fight this
+  const step = (now: number) => {
+    const p = ms ? Math.min(1, Math.max(0, (now - t0) / ms)) : 1, ease = 1 - (1 - p) ** 3;
+    if (!stop.signal.aborted) window.scrollBy({ top: band.getBoundingClientRect().top - (from + (to - from) * ease), behavior: "instant" });
+    if (p < 1 && !stop.signal.aborted) requestAnimationFrame(step); else { stop.abort(); root.style.overflowAnchor = ""; }
+  };
+  requestAnimationFrame(step);
 }
 
 /** One band per school, one open at a time. Every band's plan is already in the page; `<html data-school>` says which one shows (see app/page.tsx). */
@@ -82,25 +97,26 @@ export function SchoolBands({ schools }: { schools: LandingSchool[] }) {
   const heads = useRef<Record<string, HTMLHeadingElement | null>>({});
   useEffect(() => { try { setPlans(Object.fromEntries(schools.map((s) => [s.slug, hasContent(localStorage.getItem(`degreebuddy.plan.v2.${s.slug}`))]))); } catch { /* private mode */ } }, [schools]);
   const open = (slug: string) => {
+    const band = heads.current[slug]?.closest<HTMLElement>("[data-band]"), from = band?.getBoundingClientRect().top ?? 0;
     document.documentElement.dataset.school = slug;
     chooseSchool(slug);
     heads.current[slug]?.focus({ preventScroll: true });       // the button that was pressed is gone: keep the keyboard in the band it opened
-    if (window.matchMedia("(max-width: 1279px)").matches) heads.current[slug]?.scrollIntoView({ block: "nearest" });
+    if (band && window.matchMedia("(max-width: 1279px)").matches) glide(band, from);
   };
   const go = (slug: string) => { chooseSchool(slug); router.push("/plan"); };
   return (
-    <div className="flex flex-col border-y-[3px] border-ink xl:flex-row">
+    <div style={{ "--closed": schools.length - 1 } as React.CSSProperties} className="bands flex flex-col border-y-[3px] border-ink xl:flex-row">
       {schools.map((s) => (
-        <div key={s.slug} data-band={s.slug} style={{ "--color-accent": s.theme.accent, background: s.theme.accent, color: s.theme.on_accent ?? "#fff" } as React.CSSProperties} className="flex min-w-0 flex-col border-b-[3px] border-ink xl:w-44 xl:border-b-0 xl:border-r-[3px]">
-          <OpenBand s={s} hasPlan={!!plans[s.slug]} onGo={() => go(s.slug)} headRef={(el) => { heads.current[s.slug] = el; }} />
-          <button type="button" onClick={() => open(s.slug)} className="when-closed flex flex-1 items-center gap-4 px-4 py-3 text-left transition-[filter] hover:brightness-110 focus-visible:-outline-offset-8 focus-visible:outline-current sm:px-6 xl:flex-col xl:items-start xl:px-5 xl:py-6">
-            <Logo s={s} className="h-11 w-auto max-w-14 xl:h-14 xl:max-w-20" />
+        <div key={s.slug} data-band={s.slug} style={{ "--color-accent": s.theme.accent, background: s.theme.accent, color: s.theme.on_accent ?? "#fff" } as React.CSSProperties} className="band border-b-[3px] border-ink xl:border-b-0 xl:border-r-[3px]">
+          <div className="when-open"><OpenBand s={s} hasPlan={!!plans[s.slug]} onGo={() => go(s.slug)} headRef={(el) => { heads.current[s.slug] = el; }} /></div>
+          <div className="when-closed"><button type="button" onClick={() => open(s.slug)} className="flex min-h-0 items-center gap-4 overflow-hidden px-4 text-left transition-[filter] hover:brightness-110 focus-visible:-outline-offset-8 focus-visible:outline-current sm:px-6 xl:flex-col xl:items-start xl:px-5">
+            <Logo s={s} className="my-3 h-11 w-auto max-w-14 xl:mb-0 xl:mt-6 xl:h-14 xl:max-w-20" />
             <span><b className="block font-display text-2xl leading-none xl:text-3xl">{shortName(s)}</b><span className="mt-1.5 block text-sm font-semibold">{s.majors} majors</span></span>
-            <span className="ml-auto inline-flex items-center gap-1.5 text-[15px] font-extrabold xl:ml-0 xl:mt-auto">See the plan<ArrowRight size={15} aria-hidden /></span>
-          </button>
+            <span className="ml-auto inline-flex items-center gap-1.5 text-[15px] font-extrabold xl:mb-6 xl:ml-0 xl:mt-auto">See the plan<ArrowRight size={15} aria-hidden /></span>
+          </button></div>
         </div>
       ))}
-      <div className="flex items-center justify-center gap-2 bg-[repeating-linear-gradient(135deg,var(--color-surface)_0_14px,var(--color-tint)_14px_28px)] px-3 py-3 text-center text-ink-2 xl:w-28 xl:flex-col">
+      <div className="flex items-center justify-center gap-2 bg-[color-mix(in_srgb,var(--color-ink)_10%,var(--color-page))] px-3 py-3 text-center text-ink-2 xl:w-28 xl:shrink-0 xl:flex-col">
         <Plus size={18} aria-hidden /><b className="font-display text-base text-ink">More schools coming soon</b>
       </div>
     </div>

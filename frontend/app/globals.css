@@ -54,6 +54,26 @@ input[class*="bg-transparent"]:focus-visible { outline: none; }
 :has(> input[class*="bg-transparent"]:focus-visible) { outline: 3px solid var(--color-ink); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
+/* Landing page. The header strip takes the open school's color; which school that is comes from <html data-school> (app/page.tsx). */
+.landing-header { --color-accent: var(--landing-accent, #4b9cd3); --color-accent-ink: var(--landing-accent-ink, #fff); background: linear-gradient(to right, transparent, rgb(0 0 0 / .22)) var(--landing-accent, #4b9cd3); }
+.landing-header, .landing-header * { transition: background-color .6s cubic-bezier(.65, 0, .35, 1), color .6s cubic-bezier(.65, 0, .35, 1), stroke .6s cubic-bezier(.65, 0, .35, 1), fill .6s cubic-bezier(.65, 0, .35, 1); }
+/* School bands: the closed label and the open plan share a band. Opening one slides the bands and cross-fades the two; nothing inside re-wraps on the way,
+   because the plan always has its final width (a window sliding over it on desktop, a height that unfolds on smaller screens). */
+.band { overflow: hidden; flex-grow: var(--grow, 0); }   /* same value at every width, so crossing the breakpoint does not animate */
+.when-open, .when-closed { display: grid; grid-template-rows: var(--rows); opacity: var(--show); visibility: var(--vis);
+  transition: grid-template-rows .6s cubic-bezier(.33, 1, .68, 1), opacity .3s ease var(--wait), visibility 0s var(--hide); }
+.when-open { --rows: 0fr; --show: 0; --vis: hidden; --wait: 0s; --hide: .6s; }
+.when-closed { --rows: 1fr; --show: 1; --vis: visible; --wait: .3s; --hide: 0s; }
+@media (min-width: 1280px) {
+  .bands { container-type: inline-size; }
+  .band { display: grid; flex: var(--grow, 0) 0 11rem; min-width: 0; grid-template: 1fr / 100%; transition: flex-grow .6s cubic-bezier(.65, 0, .35, 1); }
+  .when-open, .when-closed { grid-area: 1 / 1; grid-template-rows: 1fr; }
+  .when-open { width: calc(100cqw - var(--closed) * 11rem - 7rem - 3px); }
+  .when-closed { width: calc(11rem - 3px); }
+}
+@keyframes landing-swap { from { opacity: 0; } }
+.landing [data-for] { animation: landing-swap .5s ease; }
+
 /* Dark theme: layout.tsx sets data-theme="light|dark" before first paint (stored choice, else the system setting). Screen only, so printing stays on white. */
 @media screen {
   :root[data-theme="dark"] {
