@@ -28,6 +28,16 @@ def test_plan_validate_endpoint(client_and_ids):
     assert r["ok"] is True
 
 
+def test_plan_links_endpoint(client_and_ids):
+    c, eid = client_and_ids
+    url = f"/editions/{eid}/plan/links"
+    assert c.post(url, json={"codes": ["comp 110", "COMP 210", "COMP 210"]}).json() == {"needs": {"COMP 210": ["COMP 110"]}}
+    assert c.post(url, json={"codes": ["COMP 210"]}).json() == {"needs": {}}                    # only courses that are in the plan
+    assert c.post(url, json={"codes": ["COMP 210", "GONE 999"]}).json() == {"needs": {}}        # a course the catalog no longer has
+    assert c.post(url, json={"codes": ["not a code"]}).status_code == 422 and c.post(url, json={"codes": ["COMP 110"] * 401}).status_code == 422
+    assert c.post("/editions/99999/plan/links", json={"codes": []}).status_code == 404
+
+
 def test_audit_endpoint(client_and_ids):
     c, eid = client_and_ids
     url = f"/editions/{eid}/audit"

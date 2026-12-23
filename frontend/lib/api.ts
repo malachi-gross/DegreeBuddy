@@ -49,6 +49,7 @@ export const api = {
     post<{ audits: Audit[]; no_credit?: NoCredit[] }>(`/editions/${ed}/audit`, { student, programs }),
   validate: (ed: number, student: StudentIn) =>
     post<{ ok: boolean; issues: Issue[] }>(`/editions/${ed}/plan/validate`, { student }),
+  links: (ed: number, codes: string[]) => post<{ needs: Record<string, string[]> }>(`/editions/${ed}/plan/links`, { codes }),
   pool: (ed: number, include: PoolFilter[], exclude: PoolFilter[], q: string, hide: string[]) =>
     post<{ items: { code: string; title: string; credits: [number, number] }[]; truncated: boolean; unmatchable: string[] }>(`/editions/${ed}/pool/courses`, { include, exclude, q: q || null, hide_codes: hide, limit: 40 }),
   calendar: (ed: number, cohort: string) => call<Calendar>(`/editions/${ed}/calendar?${new URLSearchParams({ cohort, count: "41" })}`),

@@ -96,6 +96,16 @@ input[class*="bg-transparent"]:focus-visible { outline: none; }
 @keyframes map-across { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .is-on > .map-lines { animation: map-down 1.3s .6s linear backwards; }
 @media (min-width: 1280px) { .is-on > .map-lines { animation-name: map-across; } }
+/* The map in My plan (components/PlanMap.tsx): terms run down the page, or across it once its own box is wide enough. */
+.pm-field { height: var(--th); }
+.pm-stop { position: absolute; left: var(--tx); top: var(--ty); width: var(--tw); height: 2.25rem; translate: -50% -50%; transition: left .5s cubic-bezier(.65, 0, .35, 1), top .5s cubic-bezier(.65, 0, .35, 1), background-color .2s, border-color .2s, color .2s; }
+.pm-across { display: none; }
+@container (min-width: 56rem) {
+  .pm-field { height: var(--h); }
+  .pm-stop { left: var(--x); top: var(--y); width: 6.25rem; }
+  .pm-across { display: block; }
+  .pm-down { display: none; }
+}
 @keyframes landing-swap { from { opacity: 0; } }
 .landing [data-for] { animation: landing-swap .5s ease; }
 

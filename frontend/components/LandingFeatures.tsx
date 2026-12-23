@@ -1,6 +1,7 @@
 "use client";
 import { Pause, Play, Plus, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { follow, track } from "@/lib/routes";
 import { shortName, shortUnit, termTotal, type LandingSchool } from "@/lib/landing";
 
 // One stage, four features, one set of courses. The courses of the open school's checked sample plan stay on screen and move: from a loose pile into
@@ -15,23 +16,6 @@ const SHOW_MS = 7000, H = 400, GUTTER = 56;                             // time 
 const planned = (s: LandingSchool): Course[] => s.terms.flatMap((t, term) => t.filter((c) => c[0]).map(([code, title, kind]) => ({ code, title, kind, term })));
 const pct = (n: number) => `${+n.toFixed(3)}%`;
 const lower = (t: string) => (/^[A-Z]{2}/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
-
-/** Every course reachable from `code`, following the routes forward (what builds on it) or backward (what leads to it). */
-function follow(routes: [string, string][], code: string, back = false) {
-  const seen = new Set<string>(), todo = [code];
-  while (todo.length) { const at = todo.pop()!; for (const r of routes) { const [a, b] = back ? [r[1], r[0]] : r; if (a === at && !seen.has(b)) { seen.add(b); todo.push(b); } } }
-  return seen;
-}
-
-/** A route between two stops on a grid of 100-unit cells. A long one leaves its lane and runs between the lanes, so it never passes behind another stop. */
-function track(a: [number, number], b: [number, number], nudge: number, turned: boolean) {
-  const p = (x: number, y: number) => (turned ? `${y} ${x}` : `${x} ${y}`);
-  const x1 = a[0] * 100 + 50, y1 = a[1] * 100 + 50, x2 = b[0] * 100 + 50, y2 = b[1] * 100 + 50;
-  const bend = (x: number, from: number, to: number) => `L${p(x - 18, from)}C${p(x + 2, from)} ${p(x - 2, to)} ${p(x + 18, to)}`;
-  if (b[0] - a[0] === 1) return `M${p(x1, y1)}${bend(x1 + 50, y1, y2)}L${p(x2, y2)}`;
-  const between = (Math.floor((a[1] + b[1]) / 2 - (a[1] === b[1] && a[1] > 0 ? 1 : 0)) + 1) * 100 + nudge;
-  return `M${p(x1, y1)}${bend(x1 + 50, y1, between)}${bend(x2 - 50, between, y2)}L${p(x2, y2)}`;
-}
 
 /** Requirements packed into rows of cells, first row with room wins; one longer than a row takes rows of its own. */
 function pack(groups: { name: string; codes: string[] }[], cols: number, least: number) {

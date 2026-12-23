@@ -1,7 +1,7 @@
 "use client";
 import { SkippedList } from "@/components/SkippedList";
 import { useQuery } from "@tanstack/react-query";
-import { Ellipsis, ListChecks, GitCompareArrows, ClipboardPaste, Eraser, FileDown, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { Columns3, Waypoints, Ellipsis, ListChecks, GitCompareArrows, ClipboardPaste, Eraser, FileDown, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTitle } from "@/lib/useTitle";
@@ -14,6 +14,7 @@ import Detail from "@/components/audit/Detail";
 import ProgressBanner from "@/components/audit/ProgressBanner";
 import { BackupCheck, SwapDialog } from "@/components/SwapDialog";
 import Board, { UnitContext, type Tag } from "@/components/Board";
+import PlanMap from "@/components/PlanMap";
 import ImportDialog from "@/components/ImportDialog";
 import WhatIf from "@/components/WhatIf";
 import Onboarding from "@/components/Onboarding";
@@ -33,6 +34,8 @@ import { Select, Checkbox } from "@/components/controls";
 const PALETTE = ["var(--color-accent)", "#d9822b", "#7a5fd0", "#c2456f"];
 const GEN = "var(--color-deep)", FREE = "#9aa3b2";
 
+const VIEW_KEY = "degreebuddy.planView";          // Terms or Map, whichever this browser used last
+
 function useDebounced<T>(v: T, ms = 350): T {
   const [d, setD] = useState(v);
   useEffect(() => { const t = setTimeout(() => setD(v), ms); return () => clearTimeout(t); }, [v, ms]);
@@ -45,6 +48,9 @@ export default function PlanPage() {
   useTitle("My plan", school?.theme?.short_name ?? school?.name);
   const { plan: saved, addCourse, removeCourse, moveCourse, setStatus, setEntry, setShowSummers, replaceCourses, setOverride, setGradeFloors, clearGradeFloor, reset, cloud, toggleProgram } = usePlan(school?.slug, edition);
   useEffect(() => { if (saved?.entry) reportEntry(saved.entry); }, [saved?.entry?.year, saved?.entry?.season, reportEntry]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const [view, setView] = useState<"terms" | "map">("terms");
+  useEffect(() => { if (localStorage.getItem(VIEW_KEY) === "map") setView("map"); }, []);
+  const show = (v: "terms" | "map") => { setView(v); localStorage.setItem(VIEW_KEY, v); };
   const [picker, setPicker] = useState<{ term: number; suggest?: PoolRequest } | null>(null);
   const [detail, setDetail] = useState<{ slug: string; section?: string } | null>(null);
   const [decisionsOpen, setDecisionsOpen] = useState(false);
@@ -106,6 +112,10 @@ export default function PlanPage() {
     queryKey: ["audit", edition, key], enabled: edition != null && snap.student != null && snap.auditSlugs.length > 0,
     queryFn: () => api.audit(edition!, snap.student!, snap.auditSlugs), placeholderData: (p) => p,
   });
+
+  // the map asks only when the set of courses changes; which term each sits in is compared on the page
+  const codes = useMemo(() => [...new Set((plan?.courses ?? []).filter((c) => !c.placeholder).map((c) => c.code))].sort(), [plan?.courses]);
+  const links = useQuery({ queryKey: ["links", edition, codes.join()], enabled: view === "map" && edition != null && codes.length > 0, queryFn: () => api.links(edition!, codes), placeholderData: (p) => p, staleTime: Infinity });
 
   useEffect(() => { if (saved && programs.data && edition != null && !welcomed && !fresh && saved.programs.length === 0 && saved.courses.length === 0) setFresh(true); }, [saved, programs.data, edition, welcomed, fresh]);
   const order = auditSlugs;
@@ -234,7 +244,15 @@ export default function PlanPage() {
             <button onClick={() => setLeftOut([])} aria-label="Dismiss" className="rounded-md p-0.5 hover:bg-surface/70"><X size={16} /></button>
           </div>
         )}
-        <DecisionsContext.Provider value={{ focus: focusCode, openAll: () => setDecisionsOpen(true), edit: (c) => { setDecisionsOpen(false); setFocusCode(c); }, clearFocus: () => setFocusCode(null) }}><UnitContext.Provider value={unit}><Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} onAddCourse={addCourse} onOverride={setOverride} onConfirmGrades={setGradeFloors} onSwap={student && auditSlugs.length > 0 ? setSwapFor : undefined} onBackup={student && auditSlugs.length > 0 ? setBackupTerm : undefined} /></UnitContext.Provider></DecisionsContext.Provider>
+        {codes.length > 0 && (
+          <div role="group" aria-label="Show your plan as" className="mb-3 inline-flex overflow-hidden rounded-md border-2 border-ink">
+            {([["terms", "Terms", Columns3], ["map", "Map", Waypoints]] as const).map(([v, label, Icon]) => (
+              <button key={v} type="button" aria-pressed={view === v} onClick={() => show(v)} className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-bold focus-visible:-outline-offset-2 ${view === v ? "bg-ink text-on-ink" : "bg-surface text-ink hover:bg-tint"}`}><Icon size={15} aria-hidden />{label}</button>
+            ))}
+          </div>
+        )}
+        {view === "map" && codes.length > 0 ? <PlanMap plan={plan} slots={slots} needs={links.data?.needs} failed={links.isError} onRetry={() => links.refetch()} issues={issues} onTerms={() => show("terms")} onSwap={preview ? undefined : setSwapFor} /> :
+        <DecisionsContext.Provider value={{ focus: focusCode, openAll: () => setDecisionsOpen(true), edit: (c) => { setDecisionsOpen(false); setFocusCode(c); }, clearFocus: () => setFocusCode(null) }}><UnitContext.Provider value={unit}><Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} onAddCourse={addCourse} onOverride={setOverride} onConfirmGrades={setGradeFloors} onSwap={student && auditSlugs.length > 0 ? setSwapFor : undefined} onBackup={student && auditSlugs.length > 0 ? setBackupTerm : undefined} /></UnitContext.Provider></DecisionsContext.Provider>}
         </div>
       </main>
       {decisionsOpen && <DecisionsPanel courses={plan.courses} onClose={() => setDecisionsOpen(false)} onEdit={(c) => { setDecisionsOpen(false); setFocusCode(c); }}

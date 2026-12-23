@@ -2,7 +2,7 @@
 No network and no seat data: the order rests on what the plan needs (how far graduation slips, what depends on a course, how many
 good swaps exist), so it works the same when a school's seat page is down. The server stores the result; the student's tap is the record."""
 from __future__ import annotations
-from degreebuddy.core.rules import course_codes
+from degreebuddy.core.rules import CourseNode, SelectNode, course_codes, walk
 from degreebuddy.engine import CatalogView, StudentRecord
 from degreebuddy.planner.swap import flexibility
 
@@ -21,6 +21,26 @@ def dependents(cat: CatalogView, student: StudentRecord, code: str) -> list[str]
         if rq is not None and rq.root is not None and {cat.rep(c) for c in course_codes(rq.root)} & {cat.rep(c) for c in me}:
             out.append(e.code)
     return sorted(set(out))
+
+
+def plan_links(cat: CatalogView, codes: list[str]) -> dict[str, list[str]]:
+    """For each course, the others in `codes` that its prerequisites or corequisites name, whatever term they are in. Every option of "one of
+    these" counts. Courses a rule only excludes do not, and neither does a rule that names no course ("any 200-level MATH")."""
+    mine: dict[str, list[str]] = {}
+    for c in codes:
+        mine.setdefault(cat.rep(c), []).append(c)
+    out: dict[str, list[str]] = {}
+    for code in codes:
+        rq, named = cat.requisites_for(code), set()
+        for n in walk(rq.root if rq is not None else None):
+            if isinstance(n, CourseNode):
+                named |= {n.code, *n.aliases, *n.formerly}
+            elif isinstance(n, SelectNode):
+                named |= {c for f in n.pool.include for c in [*f.codes, *(x for b in f.bundles for x in b)]}
+        found = sorted({c for rep in {cat.rep(x) for x in named} for c in mine.get(rep, []) if cat.rep(c) != cat.rep(code)})
+        if found:
+            out[code] = found
+    return out
 
 
 def _reason(label: str, needed: bool, deps: list[str], options: int) -> str:

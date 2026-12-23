@@ -125,6 +125,13 @@ class AuditIn(BaseModel):
     assume_planned: bool = True
 
 
+class LinksIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    codes: list[str] = Field(max_length=400)
+
+    _codes = field_validator("codes")(lambda cls, v: list(dict.fromkeys(EnrollmentIn._code(c) for c in v)))
+
+
 class PlanIn(BaseModel):
     model_config = {"extra": "forbid"}
     student: StudentIn
@@ -266,6 +273,13 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
         cat = cache.get(s, edition_id)
         issues = [i.to_dict() for i in validate_plan(cat, body.student.to_record(cat.cfg), include_completed=body.include_completed)]
         return {"ok": not any(i["severity"] == "error" for i in issues), "issues": issues}
+
+    @r.post("/plan/links")
+    def links(edition_id: int, body: LinksIn, s: Session = Depends(db)):
+        """Which of these courses each one names in its prerequisites: the lines of the plan map. The page compares terms itself, so moving a
+        course needs no new request."""
+        from degreebuddy.planner.registration import plan_links
+        return {"needs": plan_links(cache.get(s, edition_id), body.codes)}
 
     @r.post("/plan/generate")
     def generate(edition_id: int, body: GenerateIn, s: Session = Depends(db)):
