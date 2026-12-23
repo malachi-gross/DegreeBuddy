@@ -324,3 +324,55 @@ def test_course_that_many_others_need_is_placed_early():
         res = generate_plan(cat, student(), ["p"], PlanOptions(regular_terms=8, load="balanced"))
         assert res.status in ("ok", "verified_with_gaps"), res.message
         assert term_of(res, gate) == 0, f"gateway course placed in term {term_of(res, gate)}"
+
+
+# ---- one impossible requirement must not empty the plan (NC State: CS + gen ed came back as all free electives with 53 skipped)
+RENAMED = sel([{"subjects": ["FIT"]}], min_credits=6, sub=[{"where": [{"subjects": ["OLD"], "level_min": 100, "level_max": 199}], "min_credits": 1.0}])
+MAJOR = [f"MAJ {n}" for n in range(101, 113)]
+
+
+def _with_gen_ed(gen_ed_sections, reqs=None, extra=()):
+    major = {"sections": [sec("Major core", {"type": "all_of", "children": [C(c) for c in MAJOR] + [C("GHOST 201")]})]}
+    codes = [*MAJOR, *CODES, "FIT 100", "FIT 200", *extra]
+    return cat_of(codes, reqs or {}, {"major": major, "gened": {"sections": gen_ed_sections}}, degree_credits=60)
+
+
+def test_a_part_of_a_selection_nothing_matches_does_not_empty_the_plan():
+    """The gen-ed fitness rule asks for a credit from a subject code the school has renamed, so no course matches that part. The part is
+    reported, the rest of the requirement and every other requirement is still planned, and the message does not claim it is all satisfied."""
+    cat = _with_gen_ed([sec("Fitness", RENAMED), sec("Breadth", sel([{"codes": ["BBB 100", "CCC 100"]}], min_courses=1))])
+    res = generate_plan(cat, student(), ["major", "gened"], PlanOptions(summers="no"))
+    assert res.status == "verified_with_gaps", (res.status, res.message)
+    codes = {i.code for i in res.items if i.code}
+    assert set(MAJOR) | {"FIT 100", "FIT 200"} <= codes and codes & {"BBB 100", "CCC 100"}
+    assert {s["code"] for s in res.skipped} == {"GHOST 201", "Fitness: at least 1 credit from OLD 100-199"}
+    assert all(a["percent"] > 85 for a in res.audits), [(a["slug"], a["percent"]) for a in res.audits]
+    assert "satisfied" not in res.message and "Still open: Major core, Fitness" in res.message
+
+
+def test_only_the_requirement_that_cannot_be_met_is_dropped():
+    """AAA 200 and AAA 300 need each other. The solver's own conflict set can name every requirement in the plan; only this one may go."""
+    cat = _with_gen_ed([sec("Loop", C("AAA 200")), sec("Breadth", C("BBB 100"))], {"AAA 200": {"root": C("AAA 300")}, "AAA 300": {"root": C("AAA 200")}})
+    res = generate_plan(cat, student(), ["major", "gened"], PlanOptions(summers="no"))
+    assert res.status == "verified_with_gaps", (res.status, res.message)
+    assert {s["code"] for s in res.skipped} == {"GHOST 201", "gened: Loop"}
+    assert set(MAJOR) | {"BBB 100"} <= {i.code for i in res.items}
+    assert "satisfied" not in res.message
+
+
+def test_an_option_with_an_unfillable_part_is_avoided_when_another_option_works():
+    cat = _with_gen_ed([sec("Fitness or breadth", {"type": "any_of", "children": [RENAMED, C("BBB 200")]})])
+    res = generate_plan(cat, student(), ["major", "gened"], PlanOptions(summers="no"))
+    assert "BBB 200" in {i.code for i in res.items} and {s["code"] for s in res.skipped} == {"GHOST 201"}
+    assert next(a for a in res.audits if a["slug"] == "gened")["status"] == "satisfied"
+
+
+def test_a_plan_that_meets_nothing_is_not_called_satisfied():
+    prog = {"p": {"sections": [sec("Core", {"type": "all_of", "children": [C("GHOST 101"), C("GHOST 102")]})]}}
+    res = generate_plan(cat_of(CODES, {}, prog, degree_credits=30), student(), ["p"])
+    assert res.audits[0]["percent"] == 0 and "satisfied" not in res.message and "Still open: Core" in res.message
+
+
+def test_a_complete_plan_still_says_every_requirement_is_satisfied():
+    res = generate_plan(cat_of(CODES, REQS, PROG), student(), ["p"])
+    assert res.message.startswith("Every requirement the engine can check is satisfied.")

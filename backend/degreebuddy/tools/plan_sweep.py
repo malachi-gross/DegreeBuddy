@@ -4,7 +4,8 @@
 
 Each program is planned together with the school's general-education framework(s), the way students track them (--no-gen-ed to turn that off).
 Exit status is 1 if any program is infeasible, fails verification, crashes, takes longer than --slow seconds (default 10), or the plan breaks
-the validity invariant: no scheduled course may earn no credit (over a cap), and no maximum in a limit constraint may be exceeded (ROADMAP Phase 1).
+the validity invariant: no scheduled course may earn no credit (over a cap), no maximum in a limit constraint may be exceeded (ROADMAP Phase 1), and
+no audit may be at 0% (a plan of nothing but free electives breaks no rule, so it used to count as fine).
 Run it after loading new program rules: it found every planner bug fixed so far.
 """
 from __future__ import annotations
@@ -30,6 +31,8 @@ def invalid(cat, result, progs, cohort, quality: dict | None = None) -> list[str
         quality.update(plan_quality(cat, result.items, progs, {c for a in audits for c in a.counted_codes}))
     problems += [f"{n['code']} earns no credit ({n['why']})" for n in no_credit]
     for a in audits:
+        if a.percent == 0 and any(x.result.weight for x in a.sections):
+            problems.append(f"{a.slug}: the plan meets none of its requirements")
         problems += [f"{a.slug}: limit broken: {c['text'][:60]}" for c in a.constraints if any(l.get("over_max") for l in c.get("limits", []))]
     return problems
 
