@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 from degreebuddy.core.rules import CourseNode, ProgramRequirements, SelectNode, Section, walk
-from degreebuddy.engine.additional import Unit, additional_units, competes
+from degreebuddy.engine.additional import Unit, competes, own_course_units
 from degreebuddy.engine.applicability import evaluate_applicability
 from degreebuddy.engine.catalog import CatalogView
 from degreebuddy.engine.evaluate import Ctx, evaluate, enrollment_credits, NON_COUNTING
@@ -71,7 +71,7 @@ def audit_program(cat: CatalogView, student: StudentRecord, slug: str, *, assume
     if not assume_planned:
         student = StudentRecord([e for e in student.enrollments if e.status != "planned"], student.profile, student.terms, student.unassigned_credits)
     student.profile.gpa = student.profile.gpa if student.profile.gpa is not None else compute_gpa(cat, student)
-    units = additional_units(rules)
+    units = own_course_units(rules, cat)
     plain = _run(cat, student, rules)
     if not units:
         return _assemble(cat, student, slug, rules, *plain)
@@ -148,7 +148,8 @@ def _uses(sec: Section, node, res: NodeResult, ctx: Ctx, unit: Unit, units: list
     """Courses the requirements under `node` need, not counting `unit` itself. Of "one of these" only the options needed are used, so a second
     option the student also took stays free. What other additional requirements took is added to `own`."""
     if id(node) in done:
-        own.update(done[id(node)])
+        if competes(unit, sec, node):
+            own.update(done[id(node)])
         return Counter()
     if any(node is u.node for u in units) or res.status in (Status.NOT_APPLICABLE, Status.UNSATISFIED) or not competes(unit, sec, node):
         return Counter()
@@ -159,8 +160,9 @@ def _uses(sec: Section, node, res: NodeResult, ctx: Ctx, unit: Unit, units: list
         need = 1 if node.type == "any_of" else node.n
         def rank(pair):
             child, r = pair
-            clash = sum(_could_use(unit, c, ctx) for c in _codes(r, ctx))
-            return (id(unit.node) not in {id(x) for x in walk(child)}, r.status != Status.SATISFIED, -(r.earned / r.weight if r.weight else 0.0), clash, len(r.codes))
+            wanted = [c for c in _codes(r, ctx) if _could_use(unit, c, ctx)]             # of two equal options, the smaller course is used up here
+            size = sum(max((enrollment_credits(e, ctx.cat) or 0.0 for e in ctx.student.enrollments if ctx.class_of(e.code) == c), default=0.0) for c in wanted)
+            return (id(unit.node) not in {id(x) for x in walk(child)}, r.status != Status.SATISFIED, -(r.earned / r.weight if r.weight else 0.0), len(wanted), size, len(r.codes))
         kids = sorted(kids, key=rank)[:need]
     out = Counter()
     for child, r in kids:

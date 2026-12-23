@@ -10,7 +10,7 @@ from degreebuddy.core.terms import Calendar
 from degreebuddy.engine import CatalogView, Enrollment, StudentRecord, StudentProfile, Status, audit_program, audit_programs, validate_plan
 from degreebuddy.engine.applicability import evaluate_applicability
 from degreebuddy.engine.evaluate import enrollment_credits
-from degreebuddy.engine.additional import additional_units, competes
+from degreebuddy.engine.additional import competes, own_course_units
 from degreebuddy.engine.pool import match_selector, filter_is_unmatchable
 from degreebuddy.planner.options import PlanOptions
 
@@ -477,11 +477,20 @@ class _Model:
     def _count(self, lit, members, k, use, packs, credits: bool, caps=()):
         use = {**use, **{n: v for n, (v, _) in packs.items()}}
         w = (lambda c: packs[c][1] if c in packs else self.cr_of(c)) if credits else (lambda c: 1)
+        if credits:
+            # Under a credit maximum the engine counts whole courses: two 3-credit courses under "at most 4" earn 3, not 4.
+            for sub, mx, cap_credits in caps:
+                if cap_credits:
+                    for c in sub:
+                        counted = self.m.NewIntVar(0, self.T, f"counted_{c}")
+                        self.m.Add(counted <= use[c])
+                        use[c] = counted
+                    self.m.Add(sum((w(c) * use[c] for c in sub), 0) <= mx)
         total = sum((w(c) * use[c] for c in members), 0)
         for sub, mx, cap_credits in caps:
-            if not sub or (cap_credits and not credits):
-                continue                      # a credit cap on a course count is not modelled; the audit still enforces it
-            if credits and not cap_credits:
+            if cap_credits or not sub:
+                continue                      # done above, or a credit cap on a course count, which is not modelled; the audit still enforces it
+            if credits:
                 # "at most N of these courses" while counting credits: the engine credits N courses, and may pick the smallest ones,
                 # so only N times the smallest credit value among them is safe to count
                 mx = mx * min(packs[c][1] if c in packs else self.cr_of(c) for c in sub)
@@ -512,7 +521,7 @@ class _Model:
     def compile_programs(self):
         self.owner_use: dict[str, dict[str, list]] = {}
         for slug, rules in self.rules.items():
-            units = [(u, self._could_use(u)) for u in additional_units(rules)]
+            units = [(u, self._could_use(u)) for u in own_course_units(rules, self.cat)]
             self.own_keys += [u.node.label for u, _ in units if isinstance(u.node, SelectNode) and u.node.label
                               and isinstance(u.section.root, GroupNode) and any(c is u.node for c in u.section.root.children)]
             self.node_use: list[tuple] = []          # (section, node, the "one of these" group it is an option of, {course: variable}) wherever an additional requirement competes

@@ -129,10 +129,59 @@ def test_general_education_and_free_electives_still_share():
     assert audit(two(sel([{"any_course": True}], min_courses=1), ONE_MORE), ["MATH 521"]).status == Status.SATISFIED
 
 
-def test_plain_electives_are_unchanged():
-    plain = sel([{"subjects": ["MATH"], "level_min": 500}], label="MATH elective", min_courses=1)
-    assert audit(two(C("MATH 521"), plain), ["MATH 521"]).status == Status.SATISFIED
-    assert audit(two(C("MATH 521"), {**plain, "exclusive": True}), ["MATH 521"]).status == Status.PARTIAL      # unless the rule says so
+ELECTIVE = sel([{"subjects": ["MATH"], "level_min": 500}], label="MATH elective", min_courses=1)
+def one(*nodes, **kw): return cat_of([sec("One", all_of(*nodes), **kw)])
+
+
+def test_an_elective_refuses_what_its_own_section_requires_by_name():
+    cat = one(C("MATH 521"), ELECTIVE)
+    assert audit(cat, ["MATH 521"]).status == Status.PARTIAL and audit(cat, ["MATH 521", "MATH 522"]).status == Status.SATISFIED
+    choice = one(any_of(C("MATH 521"), C("MATH 522")), ELECTIVE)
+    assert audit(choice, ["MATH 521"]).status == Status.PARTIAL and audit(choice, ["MATH 521", "MATH 522"]).status == Status.SATISFIED      # the spare option counts
+
+
+def test_the_smaller_of_two_options_is_the_one_used_up():
+    lab = {"codes": ["ASTR 100", "ASTR 100L", "ASTR 101"]}                                 # ASTR 100L is one credit, the others three
+    for pair in (["ASTR 100", "ASTR 100L"], ["ASTR 100L", "ASTR 100"]):
+        cat = one(any_of(*map(C, pair)), sel([lab], label="Astronomy electives", min_credits=3))
+        assert audit(cat, ["ASTR 100", "ASTR 100L"]).status == Status.SATISFIED
+
+
+def test_an_elective_still_shares_everywhere_else():
+    assert audit(two(C("MATH 521"), ELECTIVE), ["MATH 521"]).status == Status.SATISFIED                        # named by another section
+    assert audit(two(C("MATH 521"), {**ELECTIVE, "exclusive": True}), ["MATH 521"]).status == Status.PARTIAL      # unless the rule says so
+    assert audit(one(C("MATH 521"), ELECTIVE, double_count="allowed"), ["MATH 521"]).status == Status.SATISFIED
+    other = sel([{"codes": ["MATH 521"]}], label="Theory", min_courses=1)
+    assert audit(one(C("COMP 110"), other, ELECTIVE), ["COMP 110", "MATH 521"]).status == Status.SATISFIED        # another pool, not a named course
+
+
+@pytest.mark.parametrize("label", ["Total of two MATH courses", "Two classes total (including the core course)", "A total of 2 MATH courses"])
+def test_a_running_total_counts_the_named_courses(label):
+    total = sel([{"subjects": ["MATH"], "level_min": 500}], label=label, min_courses=2)
+    assert audit(one(C("MATH 521"), total), ["MATH 521", "MATH 522"]).status == Status.SATISFIED
+
+
+def test_a_pool_of_only_named_courses_means_taking_one_again():
+    again = sel([{"codes": ["MATH 521"]}], label="MATH 521 may be repeated", min_courses=1)
+    assert audit(one(C("MATH 521"), again), ["MATH 521"]).status == Status.SATISFIED
+
+
+def test_an_additional_requirement_does_not_reuse_an_elective():
+    cat = one(C("MATH 521"), ELECTIVE, sel([{"subjects": ["MATH"]}], label="One additional MATH course", min_courses=1))
+    assert audit(cat, ["MATH 521", "MATH 522"]).status == Status.PARTIAL
+    assert audit(cat, ["MATH 521", "MATH 522", "MATH 577"]).status == Status.SATISFIED
+
+
+def test_the_planner_and_swaps_keep_an_elective_apart_from_the_core():
+    pytest.importorskip("ortools")
+    from degreebuddy.planner.generate import generate_plan
+    from degreebuddy.planner.swap import find_swaps
+    cat = one(C("MATH 521"), ELECTIVE)
+    res = generate_plan(cat, plan_of([]), ["p"])
+    codes = [i.code for i in res.items if i.code]
+    assert not res.skipped and audit(cat, codes).status == Status.SATISFIED and "MATH 521" in codes and {"MATH 522", "MATH 577"} & set(codes)
+    swaps = find_swaps(cat, plan_of(["MATH 521", "MATH 522"]), ["p"], "MATH 522")
+    assert swaps.needed and [x.code for x in swaps.swaps] == ["MATH 577"]
 
 
 def test_a_second_option_of_one_of_these_is_free_to_count():
@@ -209,3 +258,14 @@ def test_swaps_in_a_pool_with_bundles():
     offered = lambda codes, drop: {s.code for s in find_swaps(cat, plan_of(codes), ["p"], drop).swaps}
     assert offered(CS_PLAN, "PHYS 119") == {"CHEM 101"}
     assert offered([*less("PHYS 119"), "ASTR 100", "ASTR 100L"], "ASTR 100") == {"ASTR 101", "CHEM 101", "PHYS 119"}      # the lab is already planned
+
+
+def test_a_credit_maximum_counts_whole_courses():
+    pytest.importorskip("ortools")
+    from degreebuddy.planner.generate import generate_plan
+    math = {"codes": ["MATH 110", "MATH 130"]}                                              # three credits each, so "at most 4" lets one count
+    pool = sel([math, {"codes": ["PHYS 118", "ASTR 100L"]}], label="Science", min_credits=7, sub=[{"where": [math], "max_credits": 4}])
+    cat = cat_of([sec("Math", all_of(C("MATH 110"), C("MATH 130"))), sec("Science", pool)])
+    res = generate_plan(cat, plan_of([]), ["p"])
+    codes = {i.code for i in res.items if i.code}
+    assert res.status != "failed_verification" and {"PHYS 118", "ASTR 100L"} <= codes and audit(cat, sorted(codes)).status == Status.SATISFIED

@@ -154,8 +154,9 @@ Fixed, each with a regression test: course-count caps inside credit requirements
 
 ## Audit: courses that must not count twice (23 Dec)
 Fixed: a lecture + lab bundle filter used to match every course, and "additional" requirements counted courses the program already used. The wording rule is in `engine/additional.py`; the audit and the planner share it.
-- [ ] Decide: should plain elective pools with no "additional" wording ("Food Science Electives", "Four biology electives") also refuse courses the same section requires by name? 87 programs have one (27 UNC, 55 NC State, 5 Duke); some are totals ("Total of eight major courses") that must keep sharing.
+Decided 23 Dec: plain elective pools ("Four biology electives") refuse the courses their own section requires by name; a spare option of "one of these", running totals ("Total of eight major courses"), free electives and category pools still share. A pool holding nothing but named courses is left alone (EXSS 593 may be repeated). 83 programs have such a pool (23 UNC, 55 NC State, 5 Duke).
 - [ ] When two either/or tracks tie, the audit may pick the one whose courses an "additional" requirement needs, and report that requirement unmet (environmental-studies-major-ba, now and then). It errs strict, never false "met".
+- [ ] The planner now and then reports `failed_verification` where an "additional" pool overlaps a "one of" group or another pool (biology quantitative track about 1 in 4 runs, sociology-ba about 1 in 8, sociology-bs about 1 in 20). Same rate before and after the elective change.
 - [ ] `/pool/courses` now returns `take_with` for a lecture or lab that counts only with its partner; the website does not show it yet.
 
 ## Second school: NC State (done as a proof; draft edition, dev database only)
