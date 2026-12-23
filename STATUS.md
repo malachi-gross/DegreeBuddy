@@ -1,6 +1,6 @@
 # DegreeBuddy: status
 
-Last updated 22 Dec 2026 (`main` includes Phases 0 to 3, registration sessions, the quality-of-life pass, plan-page speed and the multi-select catalog filters; all live). Strategy and phases: `ROADMAP.md`. Running to-do list: `OUTSTANDING.md` (grouped by roadmap phase). Hosting: `DEPLOY.md`.
+Last updated 23 Dec 2026 (`main` includes the stricter audit, the planner fix for empty NC State plans, the static landing page with its four-part features stage, Phases 0 to 3, registration sessions, the quality-of-life pass, plan-page speed and the multi-select catalog filters; all live). Strategy and phases: `ROADMAP.md`. Running to-do list: `OUTSTANDING.md` (grouped by roadmap phase). Hosting: `DEPLOY.md`.
 The site is live (degreebuddy.com on Vercel, api.degreebuddy.com on Railway, Supabase Postgres). UNC and NC State offering history is loaded in production; Duke has none yet.
 
 ## 1. What exists
