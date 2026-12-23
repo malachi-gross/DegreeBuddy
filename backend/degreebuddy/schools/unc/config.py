@@ -25,6 +25,7 @@ UNC = SchoolConfig(
     },
     theme={"accent": "#4B9CD3", "deep": "#13294B", "on_accent": "#FFFFFF", "tint": "#E8F2FA", "short_name": "UNC", "nickname": "Tar Heels", "monogram": "U", "logo": "/schools/unc.svg", "logo_kind": "mark"},
     email_domains=("unc.edu",),
+    search_nicknames={"calculus 3": "calculus several variables", "intro psychology": "general psychology"},
     sample_plan=SAMPLE_PLAN,
     sample_info=SAMPLE_INFO,
     make_history_source=lambda: UNCHistorySource(),

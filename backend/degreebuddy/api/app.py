@@ -21,6 +21,7 @@ from degreebuddy.engine.config import EngineConfig
 from degreebuddy.api.admin_routes import build_router as build_admin_router
 from degreebuddy.api.account_routes import build_router as build_account_router
 from degreebuddy.api.advisor_routes import build_router as build_advisor_router, default_client as default_advisor_client
+from degreebuddy.api.course_search import course_search
 from degreebuddy.api.share_routes import build_router as build_share_router
 from degreebuddy.api.registration_routes import build_router as build_registration_router
 from degreebuddy.api.import_routes import build_router as build_import_router
@@ -105,7 +106,7 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
 
     @app.get("/editions/{edition_id}/courses")
     def courses(edition_id: int, q: str | None = None, subject: list[str] = Query([]), level: int | None = None, level_min: int | None = None, attr: list[str] = Query([]), limit: int = Query(25, le=100), offset: int = 0, s: Session = Depends(db)):
-        published_edition(edition_id, s)
+        ed = published_edition(edition_id, s)
         query = s.query(Course).filter_by(edition_id=edition_id)
         subjects = [x.strip().upper() for x in subject if x.strip()]
         if subjects:  # several departments: a course in any of them
@@ -118,14 +119,13 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
         wanted = [x.replace(chr(34), "") for x in attr if x.strip()]
         if wanted:  # exact attribute values, any namespace; a course carrying any one of them
             query = query.filter(or_(*[cast(Course.attributes, String).like(f'%"{x}"%') for x in wanted]))
-        if q:
-            like = f"%{q.strip()}%"
-            # a course code matches with or without the space, hyphen or case: "comp550", "COMP-550" and "comp 550" all find COMP 550
-            squashed = "".join(ch for ch in q.upper() if ch.isalnum() or ch == "&")
-            by_code = func.replace(func.replace(func.upper(Course.code), " ", ""), "-", "").like(f"{squashed}%") if len(squashed) >= 3 else Course.code.ilike(like)
-            query = query.filter(or_(Course.code.ilike(like), by_code, Course.title.ilike(like), Course.description.ilike(like)))
+        order = [Course.code]
+        if q and q.strip():
+            school = s.get(School, ed.school_id)
+            matches, order = course_search(q, school.config.get("search_nicknames") if school else None)
+            query = query.filter(matches)
         total = query.count()
-        rows = query.order_by(Course.code).offset(offset).limit(limit).all()
+        rows = query.order_by(*order).offset(offset).limit(limit).all()
         hist = offering_info(s, school_id_of(s, edition_id), [c.code for c in rows])
         return {"total": total, "items": [{"code": c.code, "title": c.title, "credits": [c.credits_min, c.credits_max], "attributes": c.attributes, "offering": hist.get(c.code)} for c in rows]}
 
