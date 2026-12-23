@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import "./migrate";
 import { api, ApiError } from "./api";
 import { useMe } from "./auth";
-import type { CourseOverride, EnrollmentIn, PlanData, PlanMeta, Slot, StudentIn } from "./types";
+import type { WaitOption, CourseOverride, EnrollmentIn, PlanData, PlanMeta, Slot, StudentIn } from "./types";
 
 export interface PlannedCourse {
   code: string; title: string; credits: number;
@@ -40,6 +40,30 @@ export function toStudent(plan: Plan): StudentIn {
     profile: { cohort: cohortOf(plan.entry), programs: plan.programs },
     unassigned_credits: plan.courses.filter((c) => c.placeholder && c.term >= 0).reduce((s, c) => s + c.credits, 0),
   };
+}
+
+/** The plan after "take it later": the course and everything that has to follow it, in their new terms. Free-elective placeholders are not known to
+ *  the server, so when the moves push a term over its limit, whole elective blocks go to the terms that lost a course. */
+export function applyWait(courses: PlannedCourse[], wait: WaitOption, slots: Slot[], electiveCredits = 3): PlannedCourse[] {
+  const to = new Map([wait, ...wait.moves].map((m) => [m.code, m]));
+  const out = courses.map((c) => { const m = to.get(c.code); return m && !c.placeholder && c.status === "planned" && c.term === m.from_term ? { ...c, term: m.to_term } : c; });
+  const load = (list: PlannedCourse[], t: number) => list.reduce((s, c) => s + (c.term === t ? c.credits : 0), 0);
+  const max = (t: number) => slots.find((s) => s.ordinal === t)?.credit_max ?? Infinity;
+  const touched = [...new Set([...to.values()].flatMap((m) => [m.from_term, m.to_term]))].sort((a, b) => a - b);
+  for (const t of touched) {
+    for (const u of touched) {
+      const card = out.find((c) => c.placeholder && c.term === t);
+      const over = load(out, t) - max(t), room = Math.min(max(u) - load(out, u), load(courses, u) - load(out, u));     // never fill a term beyond what it held before
+      if (!card || over <= 0 || u === t || card.credits % electiveCredits) continue;
+      const blocks = Math.min(Math.ceil(over / electiveCredits), Math.floor(room / electiveCredits), Math.floor(card.credits / electiveCredits));
+      if (blocks <= 0) continue;
+      const shift = blocks * electiveCredits, there = out.find((c) => c.placeholder && c.term === u);
+      const make = (term: number, credits: number): PlannedCourse => ({ ...card, code: `FREE-ELECTIVE-T${term}`, term, credits, title: `Free electives (${credits / electiveCredits} × ${electiveCredits} cr)` });
+      out.splice(out.indexOf(card), 1, ...(card.credits > shift ? [make(t, card.credits - shift)] : []));
+      if (there) out.splice(out.indexOf(there), 1, make(u, there.credits + shift)); else out.push(make(u, shift));
+    }
+  }
+  return out;
 }
 
 /** Slots to draw: through the REGULAR_TERMS-th regular term, or further if a course sits later. */

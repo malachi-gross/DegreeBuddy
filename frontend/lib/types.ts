@@ -63,7 +63,7 @@ export interface Issue {
 }
 
 export interface Slot { ordinal: number; key: string; label: string; name: string; year: number; kind: string; optional: boolean; credit_min: number; credit_max: number }
-export interface Calendar { slots: Slot[]; terms: { name: string; optional: boolean }[]; degree_credits: number | null; light_cap?: number; max_credit_choices?: number[]; unit_label?: string }
+export interface Calendar { slots: Slot[]; terms: { name: string; optional: boolean }[]; degree_credits: number | null; light_cap?: number; max_credit_choices?: number[]; unit_label?: string; default_course_credits?: number }
 export interface PlanItem { code: string | null; title: string; credits: number; term: number; kind: "course" | "free_elective"; flags: string[] }
 export interface GeneratedPlan {
   status: "ok" | "verified_with_gaps" | "failed_verification" | "infeasible" | "error";
@@ -138,9 +138,12 @@ export interface ImportFileNote { name: string; ok: boolean; message: string | n
 export interface ImportResult { files: ImportFileNote[]; rows: ImportRow[] }
 
 export interface SwapOption { code: string; title: string; credits: number; term: number; certainty: "sure" | "check"; credit_delta: number; reasons: string[]; offering: Offering | null }
-export interface SwapResult { dropped: string; term: number; swaps: SwapOption[]; blocked: { code: string; reasons: string[] }[]; needed: boolean; message: string }
-export interface Flex { code: string; label: "flexible" | "watch" | "critical"; needed: boolean; sure: number; options: number; swaps: SwapOption[] }
+export interface WaitMove { code: string; from_term: number; to_term: number; from_label: string; to_label: string }
+/** Taking the same course later: which other courses move, and whether graduation slips. */
+export interface WaitOption { code: string; from_term: number; to_term: number; to_label: string; label: "flexible" | "watch" | "critical"; moves: WaitMove[]; graduation: { delayed: boolean; terms: number; from_label: string; to_label: string; assumed: boolean }; reasons: string[]; offering: Offering | null }
+export interface SwapResult { dropped: string; term: number; swaps: SwapOption[]; blocked: { code: string; reasons: string[] }[]; needed: boolean; message: string; wait?: WaitOption | null }
+export interface Flex { code: string; label: "flexible" | "watch" | "critical"; needed: boolean; sure: number; options: number; swaps: SwapOption[]; wait?: WaitOption | null }
 
-export interface RegItem { code: string; title: string; credits: number; status: "todo" | "registered" | "full" | "swapped" | "dropped"; label: "critical" | "watch" | "flexible" | "unknown"; reason: string; needed?: boolean; dependents: string[]; options: number; swaps: SwapOption[]; swap_message?: string; swapped_to: string | null; replaces?: string }
+export interface RegItem { code: string; title: string; credits: number; status: "todo" | "registered" | "full" | "swapped" | "dropped"; label: "critical" | "watch" | "flexible" | "unknown"; reason: string; needed?: boolean; dependents: string[]; options: number; swaps: SwapOption[]; swap_message?: string; wait?: WaitOption | null; swapped_to: string | null; replaces?: string }
 export interface RegSummary { done: boolean; registered: string[]; swapped: { from: string; to: string }[]; unresolved: string[]; remaining: string[] }
 export interface RegSession { version: number; term: number; term_key: string | null; programs: string[]; items: RegItem[]; summary: RegSummary; edition_id: number | null; expires_at: string; token?: string }
