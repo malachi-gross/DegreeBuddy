@@ -154,6 +154,13 @@ Fixed, each with a regression test: course-count caps inside credit requirements
 - [ ] Engine/audit does not scope `program_sub_limit` constraints; check English Comparative and Contemporary European Studies
 - [ ] asian-studies-minor parsed at low confidence (course list lives on the major page); rerun with the major page text
 
+## Audit: courses that must not count twice (23 Dec)
+Fixed: a lecture + lab bundle filter used to match every course, and "additional" requirements counted courses the program already used. The wording rule is in `engine/additional.py`; the audit and the planner share it.
+Decided 23 Dec: plain elective pools ("Four biology electives") refuse the courses their own section requires by name; a spare option of "one of these", running totals ("Total of eight major courses"), free electives and category pools still share. A pool holding nothing but named courses is left alone (EXSS 593 may be repeated). 83 programs have such a pool (23 UNC, 55 NC State, 5 Duke).
+- [ ] When two either/or tracks tie, the audit may pick the one whose courses an "additional" requirement needs, and report that requirement unmet (environmental-studies-major-ba, now and then). It errs strict, never false "met".
+- [ ] The planner now and then reports `failed_verification` where an "additional" pool overlaps a "one of" group or another pool (biology quantitative track about 1 in 4 runs, sociology-ba about 1 in 8, sociology-bs about 1 in 20). Same rate before and after the elective change.
+- [ ] `/pool/courses` now returns `take_with` for a lecture or lab that counts only with its partner; the website does not show it yet.
+
 ## Second school: NC State (done as a proof; draft edition, dev database only)
 Crawled 637 pages (catalog.ncsu.edu, robots.txt obeyed, 1.2 s apart), loaded as a draft edition: 4,279 courses (graduate-only 600+ skipped), 413 programs, GEP framework. Rules parsed for all 413 programs (every major, minor, certificate, "other" and all 175 concentrations) + the GEP framework (Sonnet subagents, `needs_review`): 48 high, 305 medium and 59 low confidence. Requisite rules loaded for 1,353 distinct texts (2,270 courses); 426 courses still have unparsed requisite text. All 412 plan (`python -m degreebuddy.tools.plan_sweep --school ncsu`; UNC still 200 of 200).
 Leaks of UNC assumptions found and fixed by adding the second school: one-letter subject codes (E 115) were rejected by three patterns; the planner treated "Junior standing" / "major or approval" requisites as permission-only; a required selection with no schedulable course made the plan infeasible instead of skipped; `plan_sweep` hard-coded UNC's engine config; the frontend used the first school with an edition; accent text color assumed a light accent.

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from degreebuddy.core.rules import Filter, Selector
 from degreebuddy.core.terms import Calendar
 from degreebuddy.db.models import CatalogEdition
-from degreebuddy.engine.pool import match_selector
+from degreebuddy.engine.pool import bundles_with, match_selector
 from degreebuddy.engine import (CatalogView, EngineConfig, Enrollment, StudentProfile, StudentRecord, audit_programs, check_requisites, validate_plan)
 from degreebuddy.engine.student import Override, TermInfo
 
@@ -343,11 +343,14 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
         out = []
         for code in sorted(cat.courses):
             info = cat.courses[code]
-            if cat.rep(code) in hide or not match_selector(sel, info, cat):
+            alone = match_selector(sel, info, cat)
+            packs = [] if alone else bundles_with(sel, code, cat)
+            if cat.rep(code) in hide or not (alone or packs):
                 continue
             if q and q not in code.lower() and q not in info.title.lower():
                 continue
-            out.append({"code": code, "title": info.title, "credits": [info.credits_min, info.credits_max]})
+            out.append({"code": code, "title": info.title, "credits": [info.credits_min, info.credits_max],
+                        **({"take_with": sorted({c for b in packs for c in b if cat.rep(c) != cat.rep(code)})} if packs else {})})      # a lecture or lab that counts only with its partner
             if len(out) >= body.limit:
                 break
         return {"items": out, "truncated": len(out) >= body.limit,

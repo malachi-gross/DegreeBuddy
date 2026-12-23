@@ -13,7 +13,7 @@ from degreebuddy.advisor.context import Op, PlanContext, PlanState, norm
 from degreebuddy.core.rules import Filter, Selector
 from degreebuddy.engine import CatalogView, check_requisites
 from degreebuddy.engine.explain import explain_requisites
-from degreebuddy.engine.pool import match_selector
+from degreebuddy.engine.pool import bundles_with, match_selector
 
 STATUS_TEXT = {
     "get_plan": "Reading your plan", "get_audit": "Checking your degree progress", "search_courses": "Searching the catalog",
@@ -243,9 +243,17 @@ class ToolBox:
             return err("no open requirement matches; call get_audit and use a step number from next_steps (1-based)")
         have = {ctx.cat.rep(e.code) for e in ctx.state.student.enrollments}
         cands: list[str] = []
+        packs: dict[str, list[str]] = {}          # courses that count only together with another (lecture + lab): code -> partners
         if pick.get("pool"):
             sel = Selector(include=[Filter(**f) for f in pick["pool"]], exclude=[Filter(**f) for f in pick.get("exclude", [])])
-            cands = [c for c in sorted(ctx.cat.courses) if ctx.cat.rep(c) not in have and match_selector(sel, ctx.cat.courses[c], ctx.cat)]
+            for c in sorted(ctx.cat.courses):
+                if ctx.cat.rep(c) in have:
+                    continue
+                if match_selector(sel, ctx.cat.courses[c], ctx.cat):
+                    cands.append(c)
+                elif bs := bundles_with(sel, c, ctx.cat):
+                    cands.append(c)
+                    packs[c] = sorted({x for b in bs for x in b if ctx.cat.rep(x) != ctx.cat.rep(c)})
         elif pick.get("codes"):
             cands = [c for c in pick["codes"] if ctx.cat.info(c) and ctx.cat.rep(c) not in have]
         t = ctx.next_open_term() if term is None else term
@@ -255,7 +263,8 @@ class ToolBox:
             i = ctx.cat.courses.get(c) or ctx.cat.info(c)
             tt, ready, needs = self._first_ready(ctx, c, t) if len(rows) < 25 else (t, *self._ready(ctx, c, t))
             also = [ctx.program_name(s) for s, items in others.items() if any((sel is not None and match_selector(sel, i, ctx.cat)) or c in codes for _, sel, codes in items)]
-            rows.append({"code": c, "title": i.title, "credits": i.credits_min, "ready_in": ctx.slot_label(tt) if ready else None, "ready": ready, "missing": needs if not ready else [], "also_helps": also, "level": i.level or 0})
+            rows.append({"code": c, "title": i.title, "credits": i.credits_min, "ready_in": ctx.slot_label(tt) if ready else None, "ready": ready, "missing": needs if not ready else [], "also_helps": also, "level": i.level or 0,
+                         **({"counts_only_with": packs[c]} if c in packs else {})})
         rows.sort(key=lambda r: (r["ready"] is not True, -len(r["also_helps"]), r["level"]))
         for r in rows:
             r.pop("level")

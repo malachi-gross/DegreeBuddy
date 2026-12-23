@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from degreebuddy.core.rules import CourseNode, GroupNode, NOfNode, SelectNode, walk
 from degreebuddy.engine import CatalogView, Enrollment, StudentRecord, Status, audit_programs, validate_plan
-from degreebuddy.engine.pool import match_selector
+from degreebuddy.engine.pool import bundles_with, match_selector
 from degreebuddy.planner.generate import _person_gated
 
 RANK = {Status.SATISFIED: 3, Status.PARTIAL: 2, Status.UNKNOWN: 1, Status.UNSATISFIED: 0}
@@ -72,7 +72,8 @@ def _homes(audits: list, rep: str, cat: CatalogView) -> set[tuple]:
             else:
                 out.add((slug, name, path, node.label or node.text[:60]))
     for a in audits:
-        for sec in [*a.sections, *a.optional_sections]:
+        # a suggested pathway the student is not completing is no reason to refuse a replacement
+        for sec in [*a.sections, *(s for s in a.optional_sections if s.result.status == Status.SATISFIED)]:
             leaves(sec.result, a.slug, sec.name, ())
     return out
 
@@ -103,8 +104,9 @@ def _group_alternatives(root, rep: str, cat: CatalogView) -> set[str]:
     return out
 
 
-def candidates(cat: CatalogView, programs: list[str], drop_code: str) -> set[str]:
-    """Courses that could stand in for `drop_code`: other members of every pool it belongs to, and the other options of every "one of" group."""
+def candidates(cat: CatalogView, programs: list[str], drop_code: str, in_plan: set[str] = frozenset()) -> set[str]:
+    """Courses that could stand in for `drop_code`: other members of every pool it belongs to, and the other options of every "one of" group.
+    A lecture or lab that only counts as part of a bundle is suggested when the rest of the bundle is in the plan already (`in_plan`)."""
     rep = cat.rep(drop_code)
     info = cat.info(drop_code)
     out: set[str] = set()
@@ -115,8 +117,12 @@ def candidates(cat: CatalogView, programs: list[str], drop_code: str) -> set[str
         for sec in p.rules.sections:
             out |= _group_alternatives(sec.root, rep, cat)
             for n in walk(sec.root):
-                if isinstance(n, SelectNode) and info is not None and match_selector(n.pool, info, cat):
+                if isinstance(n, SelectNode) and info is not None and (match_selector(n.pool, info, cat) or bundles_with(n.pool, drop_code, cat)):
                     out.update(cat.rep(c) for c, ci in cat.courses.items() if match_selector(n.pool, ci, cat))
+                    for b in (b for f in n.pool.include for b in f.bundles):
+                        missing = {cat.rep(c) for c in b} - in_plan
+                        if len(missing) == 1:
+                            out |= missing
     out.discard(rep)
     return out
 
@@ -164,7 +170,7 @@ def find_swaps(cat: CatalogView, student: StudentRecord, programs: list[str], co
         p = cat.offering_for(c) if cat.offerings else None
         return (LABEL_ORDER.get(p.label if p else None, 2), not same_subject, abs((ci.level or 0) - (dropped_info.level or 0) if dropped_info else 0), abs(ci.credits_min - dropped_cr), c)
 
-    ranked = sorted((c for c in candidates(cat, programs, code) if c not in in_plan and cat.info(c) is not None), key=rank)
+    ranked = sorted((c for c in candidates(cat, programs, code, in_plan) if c not in in_plan and cat.info(c) is not None), key=rank)
     checked = 0
     skipped = 0
     for c in ranked:

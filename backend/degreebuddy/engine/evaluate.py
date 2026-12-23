@@ -1,5 +1,6 @@
 """Node evaluation, shared by requisite checking (at a term) and program audit (whole record)."""
 from __future__ import annotations
+from collections import Counter
 from dataclasses import dataclass, field
 from degreebuddy.core.rules import (CourseNode, SelectNode, ConditionNode, GroupNode, NOfNode, Filter, SubLimit)
 from degreebuddy.engine.catalog import CatalogView, CourseInfo
@@ -35,6 +36,8 @@ class Ctx:
     counted: dict[str, Pick] = field(default_factory=dict)           # every class counted anywhere (audit credit totals)
     prefer: list = field(default_factory=list)                        # program-wide minimum limits: counting prefers courses that help meet them
     capped: dict[str, set[str]] = field(default_factory=dict)        # class rep -> sections whose maximum refused it (it is over a cap there)
+    blocked: dict[int, Counter] = field(default_factory=dict)         # id(node) -> classes other requirements use, for nodes that need courses of their own (engine/additional.py)
+    block: Counter = field(default_factory=Counter)                   # the entry of `blocked` in force for the node being evaluated
 
     def class_of(self, code: str) -> str:
         return self.cat.rep(code)
@@ -102,6 +105,7 @@ def build_picks(ctx: Ctx, timing: str, min_grade: str | None, bundles: list[list
 
 
 def _bundle_picks(ctx: Ctx, bundles, timing, min_grade) -> list[Pick]:
+    """The bundles the student holds in full, as many as possible without using a course twice (one lab cannot complete two lectures)."""
     have = {p.key: p for p in build_picks(ctx, timing, min_grade)[0]}
     out = []
     for b in bundles:
@@ -110,11 +114,42 @@ def _bundle_picks(ctx: Ctx, bundles, timing, min_grade) -> list[Pick]:
             ps = [have[r] for r in reps]
             out.append(Pick("+".join(sorted(reps)), [c for p in ps for c in p.codes], sum(p.credits for p in ps),
                             weakest([p.basis for p in ps]), [i for p in ps for i in p.infos]))
+    out.sort(key=lambda p: (-_RANK[p.basis], p.key))
+
+    def best(i: int, used: frozenset) -> list[Pick]:
+        if i == len(out):
+            return []
+        mine = frozenset(ctx.class_of(c) for c in out[i].codes)
+        take = [] if mine & used else [out[i], *best(i + 1, used | mine)]
+        if len(take) == len(out) - i:
+            return take
+        skip = best(i + 1, used)
+        return skip if len(skip) > len(take) else take
+    return best(0, frozenset())
+
+
+def _unblocked(picks: list[Pick], ctx: Ctx) -> list[Pick]:
+    """Leave out what other requirements use. A course taken in several terms loses only as many of them as are used elsewhere."""
+    if not ctx.block:
+        return picks
+    left, out = Counter(ctx.block), []
+    for p in picks:
+        classes = [ctx.class_of(c) for c in p.codes]
+        if any(left[c] > 0 for c in classes):
+            left.subtract(classes)
+        else:
+            out.append(p)
     return out
 
 
 # ---------------------------------------------------------------- dispatcher
 def evaluate(node, ctx: Ctx) -> NodeResult:
+    if id(node) in ctx.blocked and ctx.block is not ctx.blocked[id(node)]:
+        before, ctx.block = ctx.block, ctx.blocked[id(node)]
+        try:
+            return evaluate(node, ctx)
+        finally:
+            ctx.block = before
     gate = _gate(node, ctx)
     if gate is not None:
         return gate
@@ -155,7 +190,9 @@ def _course(n: CourseNode, ctx: Ctx) -> NodeResult:
     weight = cr.credits_min if cr else ctx.cat.cfg.default_course_credits
     res = NodeResult("course", Status.UNSATISFIED, n.label, text=n.code, weight=weight, needs={"codes": [n.code], "min_grade": n.min_grade, "timing": n.timing})
     cands = [(e, ok) for e, ok in usable_enrollments(ctx, n.timing, n.min_grade) if ctx.class_of(e.code) in classes]
-    if ctx.strict_owner or n.exclusive:
+    if ctx.block:
+        cands = [(e, ok) for e, ok in cands if not ctx.block[ctx.class_of(e.code)]]
+    if ctx.strict_owner:
         cands = [(e, ok) for e, ok in cands if ctx.claimed.get(ctx.class_of(e.code), ctx.owner) == ctx.owner]
     if not cands:
         return res
@@ -169,12 +206,12 @@ def _course(n: CourseNode, ctx: Ctx) -> NodeResult:
         res.status = Status.UNKNOWN
         res.notes.append(f"grade {e.grade} cannot be compared with minimum {n.min_grade}")
     if res.status in (Status.SATISFIED, Status.UNKNOWN):
-        _claim(ctx, rep, [e.code], enrollment_credits(e, ctx.cat), e.status, n.exclusive, [cr] if cr else [])
+        _claim(ctx, rep, [e.code], enrollment_credits(e, ctx.cat), e.status, [cr] if cr else [])
     return res
 
 
-def _claim(ctx: Ctx, rep: str, codes, credits, basis, exclusive: bool, infos):
-    if ctx.owner and (exclusive or ctx.strict_owner):
+def _claim(ctx: Ctx, rep: str, codes, credits, basis, infos):
+    if ctx.owner and ctx.strict_owner:
         ctx.claimed.setdefault(rep, ctx.owner)
     ctx.counted.setdefault(rep, Pick(rep, list(codes), credits, basis, list(infos)))
 
@@ -182,6 +219,10 @@ def _claim(ctx: Ctx, rep: str, codes, credits, basis, exclusive: bool, infos):
 # --------------------------------------------------------------------- select
 def _sub_count(sub: SubLimit, picks: list[Pick], ctx: Ctx):
     def hit(p: Pick):
+        if len(p.codes) > 1:                # a bundle also matches a filter that names it as a bundle
+            mine = {ctx.class_of(c) for c in p.codes}
+            if any(mine == {ctx.class_of(c) for c in b} for f in sub.where for b in f.bundles):
+                return True
         return any(any(match_filter(f, i, ctx.cat, ctx.surplus) for f in sub.where) and not any(match_filter(x, i, ctx.cat, ctx.surplus) for x in sub.exclude)
                    for i in p.infos)
     sel = [p for p in picks if hit(p)]
@@ -197,10 +238,12 @@ def _select(n: SelectNode, ctx: Ctx) -> NodeResult:
                             "exclude": [f.model_dump(exclude_defaults=True) for f in n.pool.exclude]})
     singles, _ = build_picks(ctx, n.timing, n.min_grade)
     matched = [p for p in singles if match_selector(n.pool, p.infos[0], ctx.cat, applies, ctx.surplus)]
-    for f in n.pool.include:
-        if f.bundles and applies(f):
-            matched += _bundle_picks(ctx, f.bundles, n.timing, n.min_grade)
-    if ctx.strict_owner or n.exclusive:
+    bundles = [b for f in n.pool.include if f.bundles and applies(f) for b in f.bundles]
+    if bundles:
+        matched += _bundle_picks(ctx, bundles, n.timing, n.min_grade)
+    free = _unblocked(matched, ctx)
+    used_elsewhere, matched = [p for p in matched if p not in free], free
+    if ctx.strict_owner:
         matched = [p for p in matched if all(ctx.claimed.get(ctx.class_of(c), ctx.owner) == ctx.owner for c in p.codes)]
     # a bundle's members must not also count alone
     bundled = {ctx.class_of(c) for p in matched if len(p.codes) > 1 for c in p.codes}
@@ -232,6 +275,8 @@ def _select(n: SelectNode, ctx: Ctx) -> NodeResult:
         res.needs.update({"have_courses": cnt, "have_credits": cr,
                           "short_courses": max(0, (need_c or 0) - cnt), "short_credits": max(0.0, (need_cr or 0) - cr),
                           "unmet_sub_limits": [s.model_dump(exclude_defaults=True) for s in sub_fail]})
+        if used_elsewhere:
+            res.notes.append("already used by another requirement, so not counted here: " + ", ".join(sorted({c for p in used_elsewhere for c in p.codes})))
         if unmatch:
             res.notes.append("part of this pool is defined by approval or free text and cannot be matched automatically")
             if res.status == Status.UNSATISFIED:
@@ -239,7 +284,7 @@ def _select(n: SelectNode, ctx: Ctx) -> NodeResult:
     for p in counted:
         for c in p.codes:
             _claim(ctx, ctx.class_of(c), [c], enrollment_credits(next(e for e in ctx.student.enrollments if ctx.class_of(e.code) == ctx.class_of(c)), ctx.cat),
-                   p.basis, n.exclusive, p.infos)
+                   p.basis, p.infos)
     if ctx.owner and over:
         ctx.produced_surplus.setdefault(ctx.owner, set()).update(p.key for p in over if len(p.codes) == 1)
     return res

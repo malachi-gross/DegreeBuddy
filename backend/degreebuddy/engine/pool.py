@@ -20,8 +20,14 @@ def filter_is_unmatchable(f: Filter, cat: CatalogView | None = None) -> bool:
     return not structured
 
 
+def _only_bundles(f: Filter) -> bool:
+    return bool(f.bundles) and not (f.codes or f.subjects or f.attributes or f.suffixes or f.overflow_from or f.any_course
+                                    or f.level_min is not None or f.level_max is not None)
+
+
 def match_filter(f: Filter, info: CourseInfo, cat: CatalogView, surplus: dict[str, set[str]] | None = None) -> bool:
-    if filter_is_unmatchable(f, cat):
+    """Does this ONE course belong? A bundle (lecture + lab) belongs only as a whole, so its members never match alone: see `bundles_with`."""
+    if filter_is_unmatchable(f, cat) or _only_bundles(f):
         return False
     if f.codes and info.code not in cat.code_union(tuple(f.codes)):
         return False
@@ -49,3 +55,9 @@ def match_filter(f: Filter, info: CourseInfo, cat: CatalogView, surplus: dict[st
 def match_selector(sel: Selector, info: CourseInfo, cat: CatalogView, applies=lambda f: True, surplus=None) -> bool:
     inc = any(applies(f) and match_filter(f, info, cat, surplus) for f in sel.include)
     return inc and not any(match_filter(f, info, cat, surplus) for f in sel.exclude)
+
+
+def bundles_with(sel: Selector, code: str, cat: CatalogView, applies=lambda f: True) -> list[list[str]]:
+    """The pool's bundles that contain this course. Taking it helps only together with the rest of one of them."""
+    rep = cat.rep(code)
+    return [b for f in sel.include if f.bundles and applies(f) for b in f.bundles if any(cat.rep(c) == rep for c in b)]

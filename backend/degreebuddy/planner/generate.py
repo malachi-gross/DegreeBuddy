@@ -10,6 +10,7 @@ from degreebuddy.core.terms import Calendar
 from degreebuddy.engine import CatalogView, Enrollment, StudentRecord, StudentProfile, Status, audit_program, audit_programs, validate_plan
 from degreebuddy.engine.applicability import evaluate_applicability
 from degreebuddy.engine.evaluate import enrollment_credits
+from degreebuddy.engine.additional import competes, own_course_units
 from degreebuddy.engine.pool import match_selector, filter_is_unmatchable
 from degreebuddy.planner.options import PlanOptions
 
@@ -111,6 +112,7 @@ class _Model:
         self.drop = drop                           # requirements left out because together they made the plan infeasible
         self.relax = relax                         # diagnose: make each requirement optional so the solver can keep as many as possible
         self.soft: list[tuple[str, object]] = []   # (requirement key, literal that is true when the plan meets it)
+        self.own_keys: set[str] = set()            # requirements that need courses of their own (engine/additional.py)
         self.m = cp_model.CpModel()
         self.true = self.m.NewConstant(1)
         self.assumptions: set[str] = set()
@@ -163,6 +165,8 @@ class _Model:
         cand: set[str] = set(seeds)
         explicit: set[str] = set(seeds)       # named by code in a requirement or requisite: schedulable even if the title looks like a practicum
         for n, mem in pools:
+            for b in self._bundles(n):            # a lecture + lab only helps whole, so its parts are never cut by the ranking below
+                cand.update(b)
             ranked = sorted(mem, key=lambda c: (-score[c], cat.info(c).level or 0, c))
             cand.update(ranked[: self.opt.max_candidates_per_pool])
             # a sub-limit minimum ("at least one 500-level") needs candidates from that slice too, or the lowest-level ones crowd it out
@@ -212,6 +216,17 @@ class _Model:
                 continue
             if match_selector(n.pool, info, cat, ap):
                 seen.add(r); out.append(r)
+        return out
+
+    def _bundles(self, n: SelectNode) -> list[list[str]]:
+        """The pool's lecture + lab bundles whose courses are all in this catalog edition, as course classes."""
+        cat, out = self.cat, []
+        for f in n.pool.include:
+            if f.when is None or evaluate_applicability(f.when, self.student, cat.rep) is not False:
+                for b in f.bundles:
+                    reps = sorted({cat.rep(c) for c in b})
+                    if all(cat.info(c) for c in reps) and reps not in out:
+                        out.append(reps)
         return out
 
     # ------------------------------------------------------------ offering history
@@ -333,8 +348,9 @@ class _Model:
                 return False
             if node.min_grade:
                 self.assumptions.add("Minimum grades in requisites and requirements are assumed to be met.")
-            if ctx["strict"] or node.exclusive:
-                self._claimed_select(lit, [c for c in classes if c in self.universe], 1, ctx, node, credits=False, rel=rel(node.timing))
+            if ctx["strict"] or self._contested(node, ctx, classes):
+                use = self._use_vars(node, [c for c in classes if c in self.universe], ctx, rel(node.timing))
+                self.ge(lit, sum(use.values(), 0), 1)
             else:
                 expr = sum((self.have(c, rel(node.timing)) for c in classes), 0)
                 self.ge(lit, expr, 1)
@@ -347,17 +363,17 @@ class _Model:
                 self.assumptions.add("Part of some requirements (approved lists, free text, or categories this catalog does not label) cannot be matched automatically; check them with your advisor.")
                 if all(filter_is_unmatchable(f, cat) for f in live_filters):
                     return True                      # nothing to plan against; the audit reports it as "needs a look"
-            if not members and (node.min_courses or node.min_credits):
+            bundles = [b for b in self._bundles(node) if all(c in self.universe and c != ctx.get("self") for c in b)]
+            if not members and not bundles and (node.min_courses or node.min_credits):
                 # no course the planner could schedule matches (stale codes on the program page, or only permission-only courses): leave it out and say so
                 self.skipped.setdefault(_select_name(node, ctx.get("owner")), "none of its courses are in this catalog edition or can be scheduled")
                 return False
-            if members and not any(cat.info(c).repeatable for c in members) and not any(f.any_course or f.by_approval for f in live_filters) and (
+            if members and not bundles and not any(cat.info(c).repeatable for c in members) and not any(f.any_course or f.by_approval for f in live_filters) and (
                     (node.min_courses or 0) > len(members) or (node.min_credits or 0) > sum(cat.info(c).credits_min or 0 for c in members)):
                 # the catalog holds too few of the listed courses to ever reach the required count or credits (stale codes on the program page)
                 self.skipped.setdefault(_select_name(node, ctx.get("owner")), "too few of its courses are in this catalog edition or can be scheduled to meet it")
                 return False
             rl = rel(node.timing)
-            claimed = ctx["strict"] or node.exclusive
             if ctx.get("mode") == "req" and (node.max_courses is not None or node.max_credits is not None):
                 # A maximum ("only one first-year seminar") means courses beyond it earn nothing, so never schedule them. Courses that
                 # another requirement also lists stay free: they may be needed there. Only courses that exist to fill this pool are capped.
@@ -368,15 +384,18 @@ class _Model:
                 if node.max_credits is not None:
                     self.at_most(sum((self.cr_of(c) * self.have(c, None) for c in only), 0), _iround(node.max_credits))
             from degreebuddy.engine.pool import match_filter
+            use = self._use_vars(node, members, ctx, rl)
+            packs = self._bundle_vars(node, bundles, use, ctx, rl)       # {name: (variable, credits)}: each counts as one pick
             def sub_members(s):
-                return [c for c in members if any(match_filter(f, cat.info(c), cat) for f in s.where) and not any(match_filter(f, cat.info(c), cat) for f in s.exclude)]
+                named = [{cat.rep(c) for c in b} for f in s.where for b in f.bundles]
+                return [k for k in packs if set(k.split("+")) in named] + [c for c in members if any(match_filter(f, cat.info(c), cat) for f in s.where) and not any(match_filter(f, cat.info(c), cat) for f in s.exclude)]
             # The engine does not credit a course that would break a sub-limit maximum, so those caps must shape the count here too.
             caps = [(sub_members(s), s.max_courses, False) for s in node.sub if s.max_courses is not None] + \
                    [(sub_members(s), _iround(s.max_credits), True) for s in node.sub if s.max_credits is not None]
             if node.min_courses is not None:
-                self._count(lit, members, node.min_courses, ctx, node, False, rl, claimed, caps)
+                self._count(lit, [*members, *packs], node.min_courses, use, packs, False, caps)
             if node.min_credits is not None:
-                self._count(lit, members, _iround(node.min_credits), ctx, node, True, rl, claimed, caps)
+                self._count(lit, [*members, *packs], _iround(node.min_credits), use, packs, True, caps)
             for s in node.sub:
                 if s.min_courses is None and s.min_credits is None:
                     continue
@@ -388,9 +407,9 @@ class _Model:
                     self.skipped.setdefault(_slice_name(node, s, ctx.get("owner")), "too few courses in this catalog edition match this part; the rest of the requirement is planned")
                     continue
                 if s.min_courses is not None:
-                    self._count(lit, sm, s.min_courses, ctx, node, False, rl, False)
+                    self._count(lit, sm, s.min_courses, use, packs, False)
                 if s.min_credits is not None:
-                    self._count(lit, sm, _iround(s.min_credits), ctx, node, True, rl, False)
+                    self._count(lit, sm, _iround(s.min_credits), use, packs, True)
             return True
         if isinstance(node, ConditionNode):
             self.assumptions.add("Conditions that only a person can confirm (permission, admission, test scores) are assumed to be met: " + node.text[:80])
@@ -411,7 +430,7 @@ class _Model:
                     meetable += ch.kind not in GATE_KINDS
                     continue
                 b = self.m.NewBoolVar("b")
-                if self.compile(ch, b, ctx):
+                if self.compile(ch, b, ctx if ctx.get("choice") is not None else {**ctx, "choice": id(node)}):
                     opts.append(b)
                     live_children += 1
             if not opts:
@@ -429,17 +448,75 @@ class _Model:
             return True
         raise TypeError(type(node))
 
-    def _count(self, lit, members, k, ctx, node, credits: bool, rel, claimed: bool, caps=()):
-        w = (lambda c: self.cr_of(c)) if credits else (lambda c: 1)
-        use = self._claim_vars(members, ctx, rel) if claimed else {c: self.have(c, rel) for c in members}
+    def _use_vars(self, node, members, ctx, rel) -> dict:
+        """What each course contributes to this requirement: simply having it, or, where a course may count only once, a variable that says it is used here."""
+        if ctx["strict"]:
+            use = self._claim_vars(members, ctx, rel)
+        else:
+            use = {c: self.have(c, rel) for c in members}
+        contested = self._contested(node, ctx, members)
+        for c in contested:
+            if not ctx["strict"]:
+                have, use[c] = use[c], (self.m.NewIntVar(0, self.T, f"n_{c}") if self.cat.info(c).repeatable else self.m.NewBoolVar(f"n_{c}"))
+                self.m.Add(use[c] <= have)
+        if contested:
+            self.node_use.append((ctx["section"], node, ctx.get("choice"), {c: use[c] for c in contested}))
+        return use
+
+    def _contested(self, node, ctx, members) -> set[str]:
+        """Which of these courses cannot also count for another requirement: those an "additional" requirement of the program could use
+        (engine/additional.py), when this node is that requirement or competes with it."""
+        out: set[str] = set()
+        if ctx.get("mode") == "req":
+            for u, pool in ctx.get("units", ()):
+                if id(node) in u.ids or competes(u, ctx["section"], node):
+                    out |= pool & set(members)
+        return out
+
+    def _bundle_vars(self, node, bundles, use, ctx, rel) -> dict:
+        """One variable per lecture + lab bundle. As in the audit, a course completes one bundle only, and a complete bundle's courses do not also count alone."""
+        packs, by_course = {}, {}
+        for b in bundles:
+            haves = self._use_vars(node, b, ctx, rel)
+            v = self.m.NewBoolVar("bundle")
+            for c in b:
+                self.m.Add(v <= haves[c])
+                by_course.setdefault(c, []).append(v)
+            packs["+".join(b)] = (v, sum(self.cr_of(c) for c in b))
+            alone = [c for c in b if c in use]
+            if alone:
+                whole = self.m.NewBoolVar("whole")
+                self.m.Add(whole >= sum(haves[c] for c in b) - len(b) + 1)
+                for c in alone:
+                    u = self.m.NewBoolVar(f"alone_{c}")
+                    self.m.Add(u <= use[c])
+                    self.m.Add(u + whole <= 1)
+                    use[c] = u
+        for vs in by_course.values():
+            if len(vs) > 1:
+                self.m.Add(sum(vs) <= 1)
+        return packs
+
+    def _count(self, lit, members, k, use, packs, credits: bool, caps=()):
+        use = {**use, **{n: v for n, (v, _) in packs.items()}}
+        w = (lambda c: packs[c][1] if c in packs else self.cr_of(c)) if credits else (lambda c: 1)
+        if credits:
+            # Under a credit maximum the engine counts whole courses: two 3-credit courses under "at most 4" earn 3, not 4.
+            for sub, mx, cap_credits in caps:
+                if cap_credits:
+                    for c in sub:
+                        counted = self.m.NewIntVar(0, self.T, f"counted_{c}")
+                        self.m.Add(counted <= use[c])
+                        use[c] = counted
+                    self.m.Add(sum((w(c) * use[c] for c in sub), 0) <= mx)
         total = sum((w(c) * use[c] for c in members), 0)
         for sub, mx, cap_credits in caps:
-            if not sub or (cap_credits and not credits):
-                continue                      # a credit cap on a course count is not modelled; the audit still enforces it
-            if credits and not cap_credits:
+            if cap_credits or not sub:
+                continue                      # done above, or a credit cap on a course count, which is not modelled; the audit still enforces it
+            if credits:
                 # "at most N of these courses" while counting credits: the engine credits N courses, and may pick the smallest ones,
                 # so only N times the smallest credit value among them is safe to count
-                mx = mx * min(self.cr_of(c) for c in sub)
+                mx = mx * min(packs[c][1] if c in packs else self.cr_of(c) for c in sub)
             excess = self.m.NewIntVar(0, 10_000, "excess")
             self.m.Add(excess >= sum((w(c) * use[c] for c in sub), 0) - mx)
             total = total - excess
@@ -447,12 +524,6 @@ class _Model:
 
     def cr_of(self, c):
         return _iround(self.cat.info(c).credits_min)
-
-    def _claimed_select(self, lit, members, k, ctx, node, credits, rel):
-        """Exclusive / strict-section counting: each course is used by at most one owner (mirrors the engine's claim rule)."""
-        w = (lambda c: self.cr_of(c)) if credits else (lambda c: 1)
-        us = self._claim_vars(members, ctx, rel)
-        self.ge(lit, sum((w(c) * us[c] for c in members), 0), k)
 
     def _claim_vars(self, members, ctx, rel):
         owner = ctx["owner"] or "_"
@@ -473,6 +544,9 @@ class _Model:
     def compile_programs(self):
         self.owner_use: dict[str, dict[str, list]] = {}
         for slug, rules in self.rules.items():
+            units = [(u, self._could_use(u)) for u in own_course_units(rules, self.cat)]
+            self.own_keys |= {u.node.label for u, _ in units if isinstance(u.node, SelectNode) and u.node.label}
+            self.node_use: list[tuple] = []          # (section, node, the "one of these" group it is an option of, {course: variable}) wherever an additional requirement competes
             groups: dict[str, dict[str, list]] = {}
             for sec in rules.sections:
                 if sec.optional or (sec.when and evaluate_applicability(sec.when, self.student, self.cat.rep) is False):
@@ -482,7 +556,7 @@ class _Model:
                 if sec.alternative_of:
                     groups.setdefault(sec.alternative_of, {}).setdefault(sec.track or sec.name, []).append(sec)
                     continue
-                ctx = {"term": None, "owner": f"{slug}:{sec.name}", "strict": sec.double_count == "forbidden", "mode": "req", "must": True}
+                ctx = {"term": None, "owner": f"{slug}:{sec.name}", "strict": sec.double_count == "forbidden", "mode": "req", "must": True, "section": sec, "units": units}
                 skey = f"{slug}: {sec.name}"
                 root = sec.root
                 parts = [(None, root)]
@@ -512,7 +586,21 @@ class _Model:
                 self.m.Add(sum(tv.values()) == 1)
                 for t, secs in tracks.items():
                     for sec in secs:
-                        self.compile(sec.root, tv[t], {"term": None, "owner": f"{slug}:{sec.name}", "strict": sec.double_count == "forbidden", "mode": "req"})
+                        self.compile(sec.root, tv[t], {"term": None, "owner": f"{slug}:{sec.name}", "strict": sec.double_count == "forbidden", "mode": "req", "section": sec, "units": units})
+            for u, _ in units:
+                mine = [use for _, n, _, use in self.node_use if id(n) in u.ids]
+                others = [(choice, use) for sec, n, choice, use in self.node_use if id(n) not in u.ids and competes(u, sec, n)]
+                for a in mine:
+                    for _, b in others:
+                        for c in a.keys() & b.keys():
+                            self.m.Add(a[c] + b[c] <= self.have(c, None))      # 1, or once per term taken for a repeatable course
+                # the audit settles each "one of these" group on its own, so do not lean on one course answering two of them
+                picks = [(choice, use) for choice, use in others if choice is not None]
+                for i, (g, a) in enumerate(picks):
+                    for h, b in picks[i + 1:]:
+                        if g != h:
+                            for c in a.keys() & b.keys():
+                                self.m.Add(a[c] + b[c] <= self.have(c, None))
         self.compile_limit_constraints()
         for c, by_owner in self.owner_use.items():
             if len(by_owner) > 1:
@@ -523,6 +611,17 @@ class _Model:
                         self.m.Add(v >= u)
                     vs.append(v)
                 self.m.Add(sum(vs) <= 1)
+
+    def _could_use(self, unit) -> set[str]:
+        """Course classes an additional requirement could count."""
+        out: set[str] = set()
+        for n in walk(unit.node):
+            if isinstance(n, CourseNode):
+                out.update(self.cat.rep(c) for c in [n.code, *n.aliases, *n.formerly])
+            elif isinstance(n, SelectNode):
+                out.update(self._members(n))
+                out.update(c for b in self._bundles(n) for c in b)
+        return out
 
     def compile_limit_constraints(self):
         """Constraints that carry `limits` ("at most one first-year seminar", "at least two courses above 400") count courses across the
@@ -767,7 +866,9 @@ class _Model:
         if self.soft:
             # Only the number of requirements met matters here. (Asking the solver for a conflict set instead is not safe: the set it
             # returns is valid but not minimal, and is often simply every requirement.)
-            self.m.Maximize(sum(lit for _, lit in self.soft))
+            # keep as many as possible; between equal choices, leave out an "additional" requirement rather than the one it adds to
+            n = len(self.soft) + 1
+            self.m.Maximize(sum((n - (key in self.own_keys)) * lit for key, lit in self.soft))
         if not self.soft:
             s.parameters.relative_gap_limit = 0.02   # the objective is only soft preferences; stop once within 2% of optimal instead of proving it (15 s -> 2 s on large pools)
         st = s.Solve(self.m)
