@@ -67,6 +67,8 @@ def test_pool_courses_endpoint(client_and_ids):
     assert [x["code"] for x in r["items"]] == ["COMP 210"]
     r = c.post(url, json={"include": [{"by_approval": True, "description": "approved electives"}]}).json()
     assert r["items"] == [] and r["unmatchable"] == ["approved electives"]
+    r = c.post(url, json={"include": [{"bundles": [["COMP 110", "COMP 210"]]}]}).json()          # courses that count only together say so, and nothing else matches
+    assert [(x["code"], x["take_with"]) for x in r["items"]] == [("COMP 110", ["COMP 210"]), ("COMP 210", ["COMP 110"])]
     assert c.post(url, json={"include": []}).status_code == 422
     assert c.post(url, json={"include": [{"subjects": ["COMP"]}], "limit": 1}).json()["truncated"] is True
 

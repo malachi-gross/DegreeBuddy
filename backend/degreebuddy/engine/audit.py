@@ -1,14 +1,17 @@
 """Degree audit: evaluate a program's requirement tree against a student's record."""
 from __future__ import annotations
+from collections import Counter
 from dataclasses import dataclass, field
-from degreebuddy.core.rules import CourseNode, ProgramRequirements, SelectNode, Section
+from degreebuddy.core.rules import CourseNode, ProgramRequirements, SelectNode, Section, walk
+from degreebuddy.engine.additional import Unit, additional_units, competes
 from degreebuddy.engine.applicability import evaluate_applicability
 from degreebuddy.engine.catalog import CatalogView
 from degreebuddy.engine.evaluate import Ctx, evaluate, enrollment_credits, NON_COUNTING
-from degreebuddy.engine.pool import match_filter, match_selector
+from degreebuddy.engine.pool import bundles_with, match_filter, match_selector
 from degreebuddy.engine.student import StudentRecord
 from degreebuddy.engine.types import NodeResult, Status, all_of_status, weakest
 
+MAX_MOVES = 40          # audits tried while settling which pool gets a contested course
 _ORDER = {Status.SATISFIED: 3, Status.PARTIAL: 2, Status.UNKNOWN: 1, Status.UNSATISFIED: 0}
 
 
@@ -68,17 +71,149 @@ def audit_program(cat: CatalogView, student: StudentRecord, slug: str, *, assume
     if not assume_planned:
         student = StudentRecord([e for e in student.enrollments if e.status != "planned"], student.profile, student.terms, student.unassigned_credits)
     student.profile.gpa = student.profile.gpa if student.profile.gpa is not None else compute_gpa(cat, student)
+    units = additional_units(rules)
+    plain = _run(cat, student, rules)
+    if not units:
+        return _assemble(cat, student, slug, rules, *plain)
+    best = _run_own_courses(cat, student, rules, units, plain)
+    audit = _assemble(cat, student, slug, rules, *best)
+    # Pools take courses in a fixed order, so one may hold a course only an "additional" requirement could use while it has others to choose from.
+    # Move one course at a time, keeping a move that improves the audit; failing that, one that costs nothing, since it may open the way to the next.
+    score = lambda a: (round(a.percent, 6), _ORDER.get(a.status, 0))
+    here, here_score, bans, tries = best, score(audit), {}, MAX_MOVES
+    while tries > 0:
+        level = None
+        for nid, rep in _moves(units, *here, bans):
+            if tries <= 0:
+                break
+            tries -= 1
+            trial_bans = {**bans, nid: bans.get(nid, Counter()) + Counter({rep: 1})}
+            trial = _run_own_courses(cat, student, rules, units, here, trial_bans)
+            other = _assemble(cat, student, slug, rules, *trial)
+            if score(other) > here_score:
+                level = (trial, score(other), trial_bans)
+                break
+            if score(other) == here_score and level is None:
+                level = (trial, here_score, trial_bans)
+        if level is None:
+            break
+        here, here_score, bans = level
+        if here_score > score(audit):
+            audit = _assemble(cat, student, slug, rules, *here)
+    return audit
+
+
+def _run(cat: CatalogView, student: StudentRecord, rules: ProgramRequirements, blocked: dict | None = None):
     surplus: dict[str, set[str]] = {}
     # two passes: the second lets overflow pools see what other sections left over
     for _ in range(2):
-        ctx = Ctx(cat, student, surplus=surplus)
+        ctx = Ctx(cat, student, surplus=surplus, blocked=blocked or {})
         ctx.prefer = [lim for c in rules.constraints for lim in c.limits if (lim.min_courses or lim.min_credits)
                       and (c.when is None or evaluate_applicability(c.when, student, ctx.class_of) is True)]
         results = _run_sections(rules, ctx)
         if ctx.produced_surplus == surplus:
             break
         surplus = ctx.produced_surplus
-    return _assemble(cat, student, slug, rules, results, ctx)
+    return results, ctx
+
+
+def _run_own_courses(cat, student, rules: ProgramRequirements, units: list[Unit], first, bans: dict[int, Counter] = {}):
+    """Evaluate again with every "additional" requirement barred from the courses the others use. Which either/or track is in force can change
+    as a result, so repeat until nothing moves. `bans` keeps named courses out of particular pools (see `audit_program`)."""
+    results, ctx = first
+    for _ in range(4):
+        blocked: dict[int, Counter] = dict(bans)
+        done: dict[int, Counter] = {}               # courses taken by the additional requirements settled so far: they compete with each other too
+        in_force = _in_force(results)
+        for u in units:
+            shared, own = Counter(), Counter()
+            for sec, res in results:
+                if competes(u, sec) and (sec is u.section or sec.name in in_force or _same_track(sec, u.section)):
+                    shared |= _uses(sec, sec.root, res, ctx, u, units, done, own)
+            blocked[id(u.node)] = shared + own + bans.get(id(u.node), Counter())
+            trial = Ctx(cat, student, surplus=ctx.surplus, prefer=ctx.prefer, blocked=blocked, owner=u.section.name)
+            done[id(u.node)] = _codes(evaluate(u.node, trial), ctx)
+        blocked = {k: v for k, v in blocked.items() if v}
+        if blocked == ctx.blocked:
+            break
+        results, ctx = _run(cat, student, rules, blocked)
+    return results, ctx
+
+
+def _codes(res: NodeResult, ctx: Ctx) -> Counter:
+    return Counter(ctx.class_of(c) for c in res.codes)
+
+
+def _uses(sec: Section, node, res: NodeResult, ctx: Ctx, unit: Unit, units: list[Unit], done: dict[int, Counter], own: Counter) -> Counter:
+    """Courses the requirements under `node` need, not counting `unit` itself. Of "one of these" only the options needed are used, so a second
+    option the student also took stays free. What other additional requirements took is added to `own`."""
+    if id(node) in done:
+        own.update(done[id(node)])
+        return Counter()
+    if any(node is u.node for u in units) or res.status in (Status.NOT_APPLICABLE, Status.UNSATISFIED) or not competes(unit, sec, node):
+        return Counter()
+    if not res.children:
+        return _codes(res, ctx)
+    kids = list(zip(node.children, res.children))
+    if node.type != "all_of":
+        need = 1 if node.type == "any_of" else node.n
+        def rank(pair):
+            child, r = pair
+            clash = sum(_could_use(unit, c, ctx) for c in _codes(r, ctx))
+            return (id(unit.node) not in {id(x) for x in walk(child)}, r.status != Status.SATISFIED, -(r.earned / r.weight if r.weight else 0.0), clash, len(r.codes))
+        kids = sorted(kids, key=rank)[:need]
+    out = Counter()
+    for child, r in kids:
+        out |= _uses(sec, child, r, ctx, unit, units, done, own)
+    return out
+
+
+def _could_use(unit: Unit, rep: str, ctx: Ctx) -> bool:
+    info = ctx.cat.info(rep)
+    for n in walk(unit.node):
+        if isinstance(n, SelectNode) and info is not None and (match_selector(n.pool, info, ctx.cat) or bundles_with(n.pool, rep, ctx.cat)):
+            return True
+        if isinstance(n, CourseNode) and rep in {ctx.class_of(c) for c in [n.code, *n.aliases, *n.formerly]}:
+            return True
+    return False
+
+
+def _moves(units: list[Unit], results, ctx: Ctx, bans: dict[int, Counter]) -> list[tuple[int, str]]:
+    """(id of a pool, course class) for every course a pool holds that an additional requirement still short of courses could use instead,
+    where the pool has another of the student's courses to fall back on."""
+    mine = [i for i in (ctx.cat.info(rep) for rep in {ctx.class_of(e.code) for e in ctx.student.enrollments}) if i is not None]
+    spare: dict[int, bool] = {}
+    def has_spare(nid, n, r):
+        if nid not in spare:
+            out = {ctx.class_of(c) for c in r.codes} | set(bans.get(nid, ()))
+            spare[nid] = any(ctx.class_of(i.code) not in out and match_selector(n.pool, i, ctx.cat) for i in mine) or any(f.bundles for f in n.pool.include)
+        return spare[nid]
+    held: dict[int, tuple] = {}
+    def visit(sec, node, res):
+        held[id(node)] = (node, res, sec)
+        for c, r in zip(getattr(node, "children", None) or [], res.children):
+            visit(sec, c, r)
+    for sec, res in results:
+        visit(sec, sec.root, res)
+    out = []
+    in_force = _in_force(results)
+    for u in units:
+        if u.section.name not in in_force:
+            continue
+        _, res, _ = held.get(id(u.node), (None, None, None))
+        if res is None or res.status not in (Status.PARTIAL, Status.UNSATISFIED, Status.UNKNOWN):
+            continue
+        useful = {rep for rep in ctx.blocked.get(id(u.node), ()) if _could_use(u, rep, ctx)}
+        for nid, (n, r, sec) in held.items():
+            if nid not in u.ids and isinstance(n, SelectNode) and competes(u, sec, n):
+                taken = {ctx.class_of(c) for c in r.codes} & useful
+                if taken and has_spare(nid, n, r):
+                    out += [(nid, rep) for rep in sorted(taken) if (nid, rep) not in out]
+    return out
+
+
+def _same_track(a: Section, b: Section) -> bool:
+    return bool(a.alternative_of) and a.alternative_of == b.alternative_of and (a.track or a.name) == (b.track or b.name)
 
 
 def _run_sections(rules: ProgramRequirements, ctx: Ctx):
@@ -105,6 +240,39 @@ def _pct(rs: list[NodeResult]) -> float:
     return 100.0 * sum(min(r.earned, r.weight) for r in rs) / w if w else 100.0
 
 
+def _choose_tracks(groups: dict[str, dict[str, list[SectionResult]]]) -> dict[str, tuple[str, dict]]:
+    """For each either/or choice, the track the student is closest to finishing, with every track's (status, percent, sections)."""
+    out = {}
+    for g, tracks in groups.items():
+        scored = {}
+        for t, srs in tracks.items():
+            live = [s.result for s in srs if s.result.status != Status.NOT_APPLICABLE]
+            st = all_of_status([s.status for s in live]) if live else Status.NOT_APPLICABLE
+            scored[t] = (st, _pct(live), srs)
+        usable = {t: v for t, v in scored.items() if v[0] != Status.NOT_APPLICABLE}
+        if not usable:
+            continue
+        # fewest definite failures first (UNKNOWN is not a failure), then most progress
+        def rank(t):
+            hard = sum(x.result.status in (Status.UNSATISFIED, Status.PARTIAL) for x in usable[t][2])
+            return (-hard, usable[t][1])
+        best = max(usable, key=rank)
+        out[g] = (best, scored)
+    return out
+
+
+def _in_force(results) -> set[str]:
+    """Names of the required sections, with only the chosen track of each either/or choice."""
+    groups: dict[str, dict[str, list[SectionResult]]] = {}
+    names = set()
+    for sec, r in results:
+        if sec.alternative_of and not sec.optional:
+            groups.setdefault(sec.alternative_of, {}).setdefault(sec.track or sec.name, []).append(SectionResult(sec.name, r))
+        elif not sec.optional:
+            names.add(sec.name)
+    return names | {s.name for best, scored in _choose_tracks(groups).values() for s in scored[best][2]}
+
+
 def _assemble(cat, student, slug, rules: ProgramRequirements, results, ctx: Ctx) -> AuditResult:
     required: list[SectionResult] = []
     optional: list[SectionResult] = []
@@ -120,21 +288,8 @@ def _assemble(cat, student, slug, rules: ProgramRequirements, results, ctx: Ctx)
         else:
             required.append(sr)
     alts: dict[str, dict] = {}
-    for g, tracks in groups.items():
-        scored = {}
-        for t, srs in tracks.items():
-            live = [s.result for s in srs if s.result.status != Status.NOT_APPLICABLE]
-            st = all_of_status([s.status for s in live]) if live else Status.NOT_APPLICABLE
-            scored[t] = (st, _pct(live), srs)
-        usable = {t: v for t, v in scored.items() if v[0] != Status.NOT_APPLICABLE}
-        if not usable:
-            continue
-        # fewest definite failures first (UNKNOWN is not a failure), then most progress
-        def rank(t):
-            hard = sum(x.result.status in (Status.UNSATISFIED, Status.PARTIAL) for x in usable[t][2])
-            return (-hard, usable[t][1])
-        best = max(usable, key=rank)
-        required.extend(usable[best][2])
+    for g, (best, scored) in _choose_tracks(groups).items():
+        required.extend(scored[best][2])
         alts[g] = {"chosen": best, "tracks": {t: {"status": v[0].value, "percent": round(v[1], 1)} for t, v in scored.items()}}
     live = [s.result for s in required if s.result.status != Status.NOT_APPLICABLE]
     status = all_of_status([r.status for r in live]) if live else Status.NOT_APPLICABLE
@@ -310,7 +465,7 @@ def _has_other_role(cat: CatalogView, student: StudentRecord, rules: list[Progra
             for n in _walk(sec.root):
                 if isinstance(n, CourseNode) and rep in {cat.rep(c) for c in [n.code, *n.aliases, *n.formerly]}:
                     return True
-                if isinstance(n, SelectNode) and (n.label or sec.name) not in pools and match_selector(n.pool, info, cat):
+                if isinstance(n, SelectNode) and (n.label or sec.name) not in pools and (match_selector(n.pool, info, cat) or bundles_with(n.pool, rep, cat)):
                     return True
     for e in student.enrollments:
         req = cat.requisites_for(e.code)
