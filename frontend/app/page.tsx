@@ -26,7 +26,7 @@ export default function Home() {
       </div>
       <SchoolBands schools={LANDING} />
       <LandingFeatures schools={LANDING} />
-      <p className="mx-4 border-t-2 border-ink py-6 text-center text-sm font-bold text-ink-2 sm:mx-8">Free for students, with no account needed to start. DegreeBuddy is not an official degree audit.</p>
+      <p className="px-4 py-7 text-center text-sm font-bold text-ink-2 sm:px-8">Free for students, with no account needed to start. DegreeBuddy is not an official degree audit.</p>
     </main>
   );
 }
