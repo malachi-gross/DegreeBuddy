@@ -14,10 +14,10 @@ import json
 import sys
 import time
 from sqlalchemy import select
+from degreebuddy.api.student_routes import engine_config
 from degreebuddy.db.models import CatalogEdition, School
 from degreebuddy.db.session import make_engine, make_session_factory
 from degreebuddy.engine import CatalogView, Enrollment, StudentProfile, StudentRecord, audit_programs
-from degreebuddy.engine.config import EngineConfig
 from degreebuddy.planner import PlanOptions, generate_plan
 from degreebuddy.planner.quality import plan_quality, summarize
 
@@ -53,7 +53,7 @@ def main(argv=None) -> int:
     with make_session_factory(make_engine())() as s:
         school = s.scalars(select(School).where(School.slug == a.school)).one()
         ed = s.scalars(select(CatalogEdition).where(CatalogEdition.school_id == school.id).order_by(CatalogEdition.label.desc(), CatalogEdition.id.desc())).first()
-        cat = CatalogView.from_db(s, ed.id, EngineConfig.from_dict(school.config.get("engine")))    # the school's own calendar, credit limits and degree total
+        cat = CatalogView.from_db(s, ed.id, engine_config(school))    # the school's own calendar, credit limits and degree total
         gen_ed = [] if a.no_gen_ed else sorted(g for g, p in cat.programs.items() if p.kind == "gen_ed" and p.rules is not None)
         todo = [(slug, p) for slug, p in sorted(cat.programs.items()) if not (p.rules is None or p.kind == "gen_ed" or (a.slugs and slug not in a.slugs))]
         if a.sample:

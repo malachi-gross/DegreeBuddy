@@ -343,7 +343,7 @@ def _no_credit(cat: CatalogView, student: StudentRecord, ctx: Ctx, constraints=(
         for lim in c.limits:
             if lim.max_courses is None and lim.max_credits is None:
                 continue
-            matching = [h for h in held if _matches(lim, h[2], cat)]
+            matching = [h for h in held if _source_counts(c, h[3]) and _matches(lim, h[2], cat)]
             kept_n, kept_cr = 0, 0.0
             for rep, cr, info, e in matching:
                 if (lim.max_courses is None or kept_n + 1 <= lim.max_courses) and (lim.max_credits is None or kept_cr + cr <= lim.max_credits):
@@ -362,6 +362,11 @@ def _limit_hits(limit, items, cat: CatalogView):
     return [(k, cr, info) for k, cr, info in items if _matches(limit, info, cat)]
 
 
+def _source_counts(c, e) -> bool:
+    """A credit_source limit ("no more than 6 hours of transfer credit") is about where the credit came from, so it only counts those courses."""
+    return c.kind != "credit_source" or e.source in (c.sources or ("transfer",))
+
+
 def _limits_status(c, cat: CatalogView, student: StudentRecord, ctx: Ctx) -> dict:
     """A constraint that carries `limits` ("at most one first-year seminar", "at least two courses above 400") is counted over the
     courses the program uses (scope program) or everything the student holds (scope overall)."""
@@ -369,11 +374,12 @@ def _limits_status(c, cat: CatalogView, student: StudentRecord, ctx: Ctx) -> dic
         held = {}
         for e in student.enrollments:
             info = cat.info(e.code)
-            if info is not None and e.grade not in NON_COUNTING:
+            if info is not None and e.grade not in NON_COUNTING and _source_counts(c, e):
                 held.setdefault(ctx.class_of(e.code), (ctx.class_of(e.code), enrollment_credits(e, cat), info))
         items = list(held.values())
     else:
-        items = [(k, p.credits, p.infos[0]) for k, p in ctx.counted.items() if p.infos]
+        from_source = {ctx.class_of(e.code) for e in student.enrollments if _source_counts(c, e)}
+        items = [(k, p.credits, p.infos[0]) for k, p in ctx.counted.items() if p.infos and (c.kind != "credit_source" or k in from_source)]
     bad, detail = False, []
     for lim in c.limits:
         hits = _limit_hits(lim, items, cat)

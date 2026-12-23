@@ -84,7 +84,16 @@ def _blocked(node, cat) -> bool | None:
 
 def _person_gated(r, cat=None) -> bool:
     """A requisite no schedulable course combination can meet: permission/placement only, or every alternative is (the rest are not in the catalog)."""
-    return r is not None and r.root is not None and _blocked(r.root, cat) is True
+    if r is None or r.root is None or _placement_only(r.root):
+        return False
+    return _blocked(r.root, cat) is True
+
+
+def _placement_only(root) -> bool:
+    """The one thing asked for is the school's own placement ("Placement via English Department guidelines"). Every new student goes through it,
+    so the course is planned and the placement is listed as something to confirm. Advanced placement (AP) credit is not that: most students have none."""
+    text = (root.text or "").lower() if isinstance(root, ConditionNode) and root.kind == "test_score" else ""
+    return "placement" in text and "advanced placement" not in text
 
 
 def _select_name(node: SelectNode, owner: str | None) -> str:
@@ -633,6 +642,8 @@ class _Model:
             for c in rules.constraints:
                 if not c.limits or (c.when is not None and evaluate_applicability(c.when, self.student, cat.rep) is not True):
                     continue
+                if c.kind == "credit_source":
+                    continue                               # a limit on transfer credit: every course a plan adds is taken here
                 for lim in c.limits:
                     hit = lambda u: cat.info(u) and any(match_filter(f, cat.info(u), cat) for f in lim.where) and not any(match_filter(f, cat.info(u), cat) for f in lim.exclude)
                     mem = [u for u in self.universe if hit(u)]

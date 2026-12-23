@@ -1,7 +1,7 @@
 """In-memory, read-only view of one catalog edition. The engine is pure functions over this; no DB in the hot path."""
 from __future__ import annotations
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from degreebuddy.core.rules import ProgramRequirements, Requisites
 from degreebuddy.engine.config import EngineConfig
 
@@ -32,6 +32,28 @@ class ProgramInfo:
     rules: ProgramRequirements | None
 
 
+def _with_renamed_subjects(p: ProgramInfo, renamed: dict[str, tuple[str, ...]]) -> ProgramInfo:
+    """The program with every pool that names a retired subject naming its replacements instead."""
+    if p.rules is None or not renamed:
+        return p
+    changed = False
+
+    def walk(n):
+        nonlocal changed
+        if isinstance(n, list):
+            return [walk(x) for x in n]
+        if not isinstance(n, dict):
+            return n
+        out = {k: walk(v) for k, v in n.items()}
+        if any(s in renamed for s in out.get("subjects") or ()):
+            changed = True
+            out["subjects"] = list(dict.fromkeys(new for s in out["subjects"] for new in renamed.get(s, (s,))))
+        return out
+
+    data = walk(p.rules.model_dump())
+    return replace(p, rules=ProgramRequirements.model_validate(data)) if changed else p
+
+
 class CatalogView:
     def __init__(self, courses: dict[str, CourseInfo], requisites: dict[str, Requisites], programs: dict[str, ProgramInfo],
                  links: list[tuple[str, str]] = (), cfg: EngineConfig | None = None):
@@ -40,7 +62,9 @@ class CatalogView:
         self.offerings: dict = {}        # course code -> OfferingPattern (history of which terms it ran); empty when the school has no schedule data
         self.announced: dict[str, set[str]] = {}   # course code -> coming terms whose published schedule lists it
         self.announced_terms: set[str] = set()     # coming terms whose schedule is published (a course missing from one is not offered then)
-        self.courses, self.requisites, self.programs = courses, requisites, programs
+        in_catalog = {ci.subject for ci in courses.values()}      # an older edition that still has the subject keeps its rules as written
+        renamed = {old: new for old, new in self.cfg.renamed_subjects.items() if old not in in_catalog}
+        self.courses, self.requisites, self.programs = courses, requisites, {k: _with_renamed_subjects(p, renamed) for k, p in programs.items()}
         self._parent: dict[str, str] = {}
         for a, b in links:
             self._union(a, b)

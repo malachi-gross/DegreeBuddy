@@ -22,6 +22,8 @@ NCSU = SchoolConfig(
     portal={"portal": "MyPack Portal"},      # registration dates are not filled in until confirmed with the registrar
     supports={"offering_history": True},
     engine={"term_credit_limits": [12, 18], "degree_credits": 120,
+            # The GEP health page asks for a credit of "HES 100-level (Fitness and Wellness)"; the catalog now splits HES into these (only HESF has 100-level courses)
+            "renamed_subjects": {"HES": ["HESF", "HESA", "HESO", "HESR", "HESS", "HEST"]},
             "terms": [{"name": "fall", "offset": 0, "credit_min": 12, "credit_max": 18},
                       {"name": "spring", "offset": 1, "credit_min": 12, "credit_max": 18},
                       {"name": "summer", "offset": 1, "optional": True, "credit_min": 0, "credit_max": 9, "kind": "summer"}]},

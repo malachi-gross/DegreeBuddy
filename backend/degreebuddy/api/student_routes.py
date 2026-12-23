@@ -17,6 +17,17 @@ from degreebuddy.db.models import CatalogEdition
 from degreebuddy.engine.pool import bundles_with, match_selector
 from degreebuddy.engine import (CatalogView, EngineConfig, Enrollment, StudentProfile, StudentRecord, audit_programs, check_requisites, validate_plan)
 from degreebuddy.engine.student import Override, TermInfo
+from degreebuddy.schools import get_school
+
+
+def engine_config(school) -> EngineConfig:
+    """The school's stored settings, plus the renamed subjects from its pack: those are corrections to rule text, so they ship with the code."""
+    try:
+        renamed = get_school(school.slug).engine.get("renamed_subjects", {})
+    except KeyError:                 # a school that is only in the database (tests)
+        renamed = {}
+    return EngineConfig.from_dict({**(school.config.get("engine") or {}), "renamed_subjects": renamed})
+
 
 CODE = re.compile(r"^[A-Z&]{1,10} \d{2,4}[A-Z]{0,3}$")
 
@@ -190,7 +201,7 @@ class CatalogCache:
         ed = s.get(CatalogEdition, edition_id)
         if ed is None or not servable(ed):
             raise HTTPException(404, "edition not found")
-        view = CatalogView.from_db(s, edition_id, EngineConfig.from_dict(ed.school.config.get("engine")))
+        view = CatalogView.from_db(s, edition_id, engine_config(ed.school))
         with self._guard:
             self._d[edition_id] = (time.monotonic(), view)
             self._d.move_to_end(edition_id)

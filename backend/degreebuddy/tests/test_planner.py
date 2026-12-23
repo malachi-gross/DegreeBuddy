@@ -243,6 +243,44 @@ def test_course_whose_only_other_route_is_permission_is_skipped_not_fatal():
     assert [s["code"] for s in res.skipped] == ["AAA 200"]
 
 
+def test_a_course_gated_only_by_the_schools_placement_is_planned():
+    """NC State's ENG 101 asks only for "Placement via English Department guidelines": every student goes through it, so plan the course and say so."""
+    gate = lambda text: {"AAA 200": {"root": {"type": "condition", "kind": "test_score", "text": text}}}
+    prog = {"p": {"sections": [sec("Core", {"type": "all_of", "children": [C("AAA 100"), C("AAA 200")]})]}}
+    res = generate_plan(cat_of(CODES, gate("Placement via English Department guidelines"), prog), student(), ["p"])
+    assert "AAA 200" in {i.code for i in res.items} and not res.skipped, (res.status, res.message)
+    assert any("Placement via English" in a for a in res.assumptions)
+    # AP credit is something most students do not have, so such a course is still left out
+    res = generate_plan(cat_of(CODES, gate("Advanced placement credit for Mathematics 21"), prog), student(), ["p"])
+    assert [s["code"] for s in res.skipped] == ["AAA 200"]
+
+
+def test_a_transfer_credit_limit_does_not_cap_the_whole_plan():
+    """"No more than 6 hours of transfer credit" once capped every course in the plan at 6 credits (three NC State minors lost most of gen ed)."""
+    prog = {"p": {"sections": [sec("Core", {"type": "all_of", "children": [C("AAA 100"), C("BBB 100"), C("CCC 100")]})],
+                  "constraints": [{"kind": "credit_source", "limits": [{"where": [{"any_course": True}], "max_credits": 3}], "text": "No more than 3 hours of transfer credit"}]}}
+    cat = cat_of(CODES, {}, prog)
+    res = generate_plan(cat, student(), ["p"])
+    assert res.status == "ok" or not res.skipped, (res.status, res.skipped)
+    assert {i.code for i in res.items if i.code} == {"AAA 100", "BBB 100", "CCC 100"}
+    limit = lambda *src: audit_program(cat, StudentRecord([Enrollment(c, -1, "completed", "A", source=s) for c, s in zip(("AAA 100", "BBB 100", "CCC 100"), src)],
+                                                          StudentProfile(cohort="2026-fall")), "p").constraints[0]["status"]
+    assert limit("resident", "resident", "resident") == "satisfied"
+    assert limit("transfer", "resident", "resident") == "satisfied"
+    assert limit("transfer", "transfer", "resident") == "unsatisfied"
+
+
+def test_a_retired_subject_in_a_rule_means_its_replacements():
+    """NC State's health rule says HES 100-199; the catalog now has HESF, HESO and others. An edition that still has HES keeps its rule."""
+    prog = {"p": ProgramInfo("p", "p", "gen_ed", ProgramRequirements.model_validate({"sections": [sec("Health", sel(
+        [{"subjects": ["AAA", "BBB"]}], min_courses=2, sub=[{"where": [{"subjects": ["OLD"], "level_min": 100, "level_max": 199}], "min_courses": 1}]))]}))}
+    cfg = EngineConfig(renamed_subjects={"OLD": ("AAA", "CCC")})
+    build = lambda codes: CatalogView({c: course(c) for c in codes}, {}, prog, cfg=cfg).programs["p"].rules.sections[0].root
+    assert build(["AAA 100", "AAA 200", "BBB 200"]).sub[0].where[0].subjects == ["AAA", "CCC"]
+    assert build(["AAA 100", "OLD 100"]).sub[0].where[0].subjects == ["OLD"]
+    assert prog["p"].rules.sections[0].root.sub[0].where[0].subjects == ["OLD"]          # the stored rule is not touched
+
+
 def test_requirements_that_conflict_are_dropped_and_named():
     """AAA 200 and AAA 300 each need the other first, so no horizon helps: the plan still comes back and names what it left out."""
     reqs = {"AAA 200": {"root": C("AAA 300")}, "AAA 300": {"root": C("AAA 200")}}

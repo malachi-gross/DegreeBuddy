@@ -20,6 +20,7 @@ class EngineConfig:
     light_cap: float = 15.0                                                # most credits in a regular term for a "light" plan
     max_credit_choices: tuple[float, ...] = (12, 13, 14, 15, 16, 17)       # "most credits in any term" choices offered to students
     unit_label: str = "credits"                                            # what the school calls them ("units" at Duke)
+    renamed_subjects: dict = field(default_factory=dict)                    # {"OLD": ("NEWA", "NEWB")}: program pages still say OLD, the course list no longer has it
 
     @classmethod
     def from_dict(cls, d: dict | None) -> "EngineConfig":
@@ -37,6 +38,7 @@ class EngineConfig:
         if d.get("light_cap") is not None: kw["light_cap"] = float(d["light_cap"])
         if d.get("max_credit_choices"): kw["max_credit_choices"] = tuple(float(x) for x in d["max_credit_choices"])
         if d.get("unit_label"): kw["unit_label"] = str(d["unit_label"])
+        if d.get("renamed_subjects"): kw["renamed_subjects"] = {str(k): tuple(v) for k, v in d["renamed_subjects"].items()}
         return cls(**kw)
 
     def public(self) -> dict:
