@@ -160,6 +160,8 @@ def _uses(sec: Section, node, res: NodeResult, ctx: Ctx, unit: Unit, units: list
     kids = list(zip(node.children, res.children))
     if node.type != "all_of":
         need = 1 if node.type == "any_of" else node.n
+        if res.status == Status.UNKNOWN:                # the choice may be met by something only a person can confirm: a half-finished option claims nothing
+            kids = [(c, r) for c, r in kids if r.status != Status.PARTIAL]
         def rank(pair):
             child, r = pair
             wanted = [c for c in _codes(r, ctx) if _could_use(unit, c, ctx)]             # of two equal options, the smaller course is used up here

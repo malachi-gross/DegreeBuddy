@@ -1054,6 +1054,8 @@ def _generate_once(cat: CatalogView, student: StudentRecord, programs: list[str]
     res.audits = [a.to_dict() for a in shown]
     res.no_credit = shown_nc
     gaps: list[str] = []
+    # leaving courses out can make a shortened option of a choice look finished, and so use up a course: what the real audit calls met is met
+    met = {(a.slug, s.name) for a in shown for s in a.sections if s.result.status not in (Status.UNSATISFIED, Status.PARTIAL)}
     for a in checked:
         for c in a.constraints:
             if c["status"] == "unsatisfied":
@@ -1062,7 +1064,7 @@ def _generate_once(cat: CatalogView, student: StudentRecord, programs: list[str]
                 else:
                     bad.append(f"{a.slug}: {c['text'][:60]}")
         for s in a.sections:
-            if s.result.status in (Status.UNSATISFIED, Status.PARTIAL):
+            if s.result.status in (Status.UNSATISFIED, Status.PARTIAL) and (a.slug, s.name) not in met:
                 bad.append(f"{a.slug}: {s.name}")
     bad += [f"{n['code']} would earn no credit ({n['why']})" for n in no_credit]
     issues = validate_plan(vcat, rec)

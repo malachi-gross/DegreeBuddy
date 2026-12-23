@@ -289,3 +289,16 @@ def test_a_pool_gives_up_a_course_it_does_not_need():
                                         sel([{"codes": ["ASTR 100L"]}], label="Additional science", min_credits=1)))])
     assert audit(cat, ["ASTR 100L", "CHEM 101"]).status == Status.SATISFIED
     assert audit(cat, ["CHEM 101"]).status == Status.PARTIAL
+
+
+def test_a_half_finished_option_claims_nothing_when_the_choice_may_be_met_by_approval():
+    """UNC Jewish Studies: two courses of one listed language, or another language by approval. One course of a listed language must not be
+    taken from the electives; once that option is finished it is."""
+    lang = lambda *more: any_of(all_of(C("COMP 421"), C("COMP 426")), *more, label="Two language courses")
+    approval = sel([{"by_approval": True, "description": "another language approved by the department"}], min_courses=2)
+    electives = sel([{"subjects": ["COMP"]}], label="Two additional COMP courses", min_courses=2)
+    cat = cat_of([sec("Core", all_of(electives)), sec("Language", lang(approval))])
+    assert find(audit(cat, ["COMP 421", "COMP 431"]), "Two additional COMP courses").status == Status.SATISFIED
+    assert find(audit(cat, ["COMP 421", "COMP 426", "COMP 431"]), "Two additional COMP courses").status == Status.PARTIAL
+    strict = cat_of([sec("Core", all_of(electives)), sec("Language", lang())])
+    assert find(audit(strict, ["COMP 421", "COMP 431"]), "Two additional COMP courses").status == Status.PARTIAL
