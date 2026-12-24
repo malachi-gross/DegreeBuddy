@@ -96,19 +96,19 @@ def test_nothing_is_changed_in_the_students_record():
     assert [(e.code, e.term) for e in st.enrollments] == [("BBB 100", 0)]
 
 
-def test_flexibility_labels_follow_what_replacements_exist():
+def test_flexibility_labels_follow_the_cost_of_waiting_not_the_number_of_replacements():
     from degreebuddy.planner.swap import flexibility
     prog = {"p": {"sections": [
-        sec("Core", C("AAA 100")),
-        sec("Pick", {"type": "any_of", "children": [C("BBB 100"), C("CCC 100"), C("DDD 100")]}),
-        sec("Pair", sel([{"codes": ["CCC 200", "BBB 200"]}], min_courses=1))]}}
+        sec("Core", {"type": "all_of", "children": [C("AAA 100"), C("AAA 200"), C("AAA 300"), C("BBB 200"), C("CCC 100")]}),
+        sec("Pick", {"type": "any_of", "children": [C("BBB 100"), C("CCC 200"), C("DDD 100")]})]}}
     cat = cat_of(CODES, REQS, prog)
-    st = plan(("AAA 100", 0), ("BBB 100", 0), ("CCC 200", 0))
-    got = {r["code"]: r for r in flexibility(cat, st, ["p"], 0)}
-    assert got["AAA 100"]["label"] == "critical" and got["AAA 100"]["options"] == 0     # required, nothing can stand in
-    assert got["BBB 100"]["label"] == "flexible" and got["BBB 100"]["sure"] == 2          # CCC 100 and DDD 100
-    assert got["CCC 200"]["label"] == "watch" and got["CCC 200"]["options"] == 1          # only BBB 200
-    assert flexibility(cat, st, ["p"], 3) == []
+    st = plan(("AAA 100", 0), ("BBB 100", 0), ("AAA 200", 3), ("AAA 300", 4), ("CCC 100", 4))
+    first = {r["code"]: r for r in flexibility(cat, st, ["p"], 0)}
+    assert first["AAA 100"]["label"] == "flexible" and first["AAA 100"]["options"] == 0      # nothing can stand in, and that alone is not critical
+    assert first["BBB 100"]["label"] == "flexible" and first["BBB 100"]["sure"] == 2          # CCC 200 and DDD 100
+    second = flexibility(cat, st, ["p"], 3)
+    assert [(r["code"], r["label"]) for r in second] == [("AAA 200", "critical")] and second[0]["wait"]["graduation"]["delayed"]
+    assert flexibility(cat, st, ["p"], 6) == []
 
 
 def test_a_course_nothing_needs_gets_no_look_alike_replacements():

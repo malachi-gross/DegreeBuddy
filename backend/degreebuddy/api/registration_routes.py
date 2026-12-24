@@ -134,6 +134,7 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
             item["status"] = "dropped"           # the student leaves it for later; it is reported as unresolved
         elif body.action == "undo":
             item["status"], item["swapped_to"], item["swaps"] = "todo", None, []
+            item.pop("wait", None)
         else:                                     # full: work out replacements now, from the plan as it stands
             item["status"] = "full"
             cat = cache.get(s, x.edition_id)
@@ -145,6 +146,7 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
                 _SWAP_SLOTS.release()
             item["swaps"] = [w.to_dict() for w in res.swaps]
             item["swap_message"] = res.message
+            item["wait"] = res.wait.to_dict()
         save(s, x, data, {"code": item["code"], "action": body.action})
         return out(x)
 

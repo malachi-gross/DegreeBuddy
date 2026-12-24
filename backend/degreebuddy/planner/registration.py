@@ -43,18 +43,24 @@ def plan_links(cat: CatalogView, codes: list[str]) -> dict[str, list[str]]:
     return out
 
 
-def _reason(label: str, needed: bool, deps: list[str], options: int) -> str:
-    bits = []
-    if label == "critical":
-        bits.append("No replacement: if it is full, a requirement is left open")
-    elif label == "watch":
-        bits.append("Only one replacement, or one an advisor should confirm" if options else "Replacements need a check")
-    elif not needed:
+def _names(codes: list[str]) -> str:
+    return ", ".join(codes[:3]) + (" and more" if len(codes) > 3 else "")
+
+
+def _reason(label: str, needed: bool, deps: list[str], options: int, wait: dict) -> str:
+    grad, moves, bits = wait["graduation"], [m["code"] for m in wait["moves"]], []
+    if not needed:
         bits.append("Nothing in your plan needs it")
+    elif label == "critical":
+        bits.append(f"Missing it moves graduation from {grad['from_label']} to {grad['to_label']}" if grad["delayed"] else "Missing it leaves later courses without a prerequisite")
+    elif label == "watch":
+        bits.append(f"Missing it means moving {_names(moves)}")
     else:
-        bits.append(f"{options} replacement{'s' if options != 1 else ''} if it is full")
+        bits.append(f"It can wait until {wait['to_label']} without moving anything else")
+    if needed:
+        bits.append(f"{options} replacement{'s' if options != 1 else ''} if it is full" if options else "No replacement course found")
     if deps:
-        bits.append(f"{', '.join(deps[:3])}{' and more' if len(deps) > 3 else ''} {'needs' if len(deps) == 1 else 'need'} it first")
+        bits.append(f"{_names(deps)} {'needs' if len(deps) == 1 else 'need'} it first")
     return ". ".join(bits) + "."
 
 
@@ -73,7 +79,7 @@ def build_items(cat: CatalogView, student: StudentRecord, programs: list[str], t
         options = f["options"] if f else 0
         items.append({"code": e.code, "title": info.title if info else e.code, "credits": info.credits_min if info else 0,
                       "status": "todo", "label": label, "needed": f["needed"] if f else True, "options": options, "dependents": deps,
-                      "reason": _reason(label, f["needed"] if f else True, deps, options) if f else "Could not check this one against the catalog.",
+                      "reason": _reason(label, f["needed"], deps, options, f["wait"]) if f else "Could not check this one against the catalog.",
                       "swaps": [], "swapped_to": None})
     items.sort(key=lambda i: (RANK[i["label"]], -len(i["dependents"]), i["options"], i["code"]))
     return items

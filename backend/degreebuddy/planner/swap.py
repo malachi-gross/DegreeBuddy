@@ -6,6 +6,7 @@ prerequisite. A candidate that fails is reported with the reason, so the student
 
 Certainty is stated honestly. "sure": the audit confirms it counts the same and every requisite of the new course checks out.
 "check": it counts, but something could not be fully checked (a requisite waits on a person, a heavier term), so confirm with an advisor.
+Taking the course later is always offered too, with what it costs (`planner/wait.py`).
 Nothing here promises a seat. Offering history only removes courses that have not run lately; it does not say a section is open."""
 from __future__ import annotations
 from dataclasses import dataclass, field
@@ -13,6 +14,7 @@ from degreebuddy.core.rules import CourseNode, GroupNode, NOfNode, SelectNode, w
 from degreebuddy.engine import CatalogView, Enrollment, StudentRecord, Status, audit_programs, validate_plan
 from degreebuddy.engine.pool import bundles_with, match_selector
 from degreebuddy.planner.generate import _person_gated
+from degreebuddy.planner.wait import Wait, take_later
 
 RANK = {Status.SATISFIED: 3, Status.PARTIAL: 2, Status.UNKNOWN: 1, Status.UNSATISFIED: 0}
 MAX_BLOCKED = 10      # explanations returned for options that do not work; the best-ranked ones, not every course in the catalog
@@ -41,11 +43,13 @@ class SwapResult:
     term: int
     swaps: list[Swap] = field(default_factory=list)
     blocked: list[dict] = field(default_factory=list)    # tempting candidates that do not work: {"code", "reasons"}
-    needed: bool = True                                  # False if dropping the course leaves every audit as good as before
+    needed: bool = True                                  # False if dropping the course leaves every audit as good as before and no other course needs it
+    wait: Wait | None = None                             # taking the same course later: always set, even when it is costly
     message: str = ""
 
     def to_dict(self) -> dict:
-        return {"dropped": self.dropped, "term": self.term, "swaps": [s.to_dict() for s in self.swaps], "blocked": self.blocked, "needed": self.needed, "message": self.message}
+        return {"dropped": self.dropped, "term": self.term, "swaps": [s.to_dict() for s in self.swaps], "blocked": self.blocked, "needed": self.needed, "message": self.message,
+                "wait": self.wait.to_dict() if self.wait else None}
 
 
 def _copy(student: StudentRecord, enrollments: list[Enrollment]) -> StudentRecord:
@@ -151,17 +155,18 @@ def find_swaps(cat: CatalogView, student: StudentRecord, programs: list[str], co
     enr = next((e for e in student.enrollments if cat.rep(e.code) == cat.rep(code) and e.status == "planned"), None)
     if enr is None:
         raise ValueError(f"{code} is not a planned course in this plan")
-    res = SwapResult(code, enr.term)
+    res = SwapResult(code, enr.term, wait=take_later(cat, student, enr, _offered))
     rest = [e for e in student.enrollments if e is not enr]
     in_plan = {cat.rep(e.code) for e in rest}
     base_audits, _ = audit_programs(cat, _copy(student, list(student.enrollments)), programs)
     without_audits, _ = audit_programs(cat, _copy(student, rest), programs)
-    if not _worse(base_audits, without_audits):
+    base_issues = {(i.kind, i.code, i.message) for i in validate_plan(cat, _copy(student, list(student.enrollments)))}
+    strands = any(i.severity == "error" and (i.kind, i.code, i.message) not in base_issues for i in validate_plan(cat, _copy(student, rest)))
+    if not strands and not _worse(base_audits, without_audits):
         res.needed = False
         res.message = f"{code} is not needed for any requirement you track: you can drop it without a replacement."
         return res                      # nothing to replace: offering look-alikes here would only mislead
     homes = _homes(base_audits, cat.rep(code), cat)        # where the dropped course counts: a replacement must count there too
-    base_issues = {(i.kind, i.code, i.message) for i in validate_plan(cat, _copy(student, list(student.enrollments)))}
     dropped_info, dropped_cr = cat.info(code), (cat.info(code).credits_min if cat.info(code) else 0.0)
 
     def rank(c: str):
@@ -207,16 +212,16 @@ def find_swaps(cat: CatalogView, student: StudentRecord, programs: list[str], co
     res.swaps.sort(key=lambda s: (s.certainty != "sure", rank(cat.rep(s.code))))
     res.swaps = res.swaps[:limit]
     if not res.swaps and res.needed:
-        res.message = f"Nothing we found can replace {code} without leaving a requirement unmet. Talk to your advisor about a substitution."
+        res.message = f"Nothing we found can replace {code} without leaving a requirement or prerequisite unmet. You can take it later, or ask your advisor about a substitution."
     return res
 
 
 def flexibility(cat: CatalogView, student: StudentRecord, programs: list[str], term: int, *, term_key: str | None = None) -> list[dict]:
-    """"What if I don't get in?" for every planned course in a term. Labels:
-       flexible  nothing is lost without it, or at least two sure replacements exist
-       watch     exactly one replacement, or only ones that need an advisor's check
-       critical  no replacement: if this course is full, a requirement goes unmet or the plan needs rework
-    Each answer carries the counts it is based on and up to three replacements to show, so the label is never a bare opinion."""
+    """"What if I don't get in?" for every planned course in a term. The label is the cost of taking the course later (ROADMAP section 6):
+       critical  graduation slips
+       watch     graduation holds, but other courses have to move
+       flexible  neither, or nothing in the plan needs the course
+    Replacements do not change the label; up to three come with it, and `wait` says what moves and where."""
     out = []
     for e in student.enrollments:
         if e.term != term or e.status != "planned":
@@ -226,6 +231,7 @@ def flexibility(cat: CatalogView, student: StudentRecord, programs: list[str], t
         except ValueError:
             continue
         sure = sum(s.certainty == "sure" for s in res.swaps)
-        label = "flexible" if (not res.needed or sure >= 2) else "watch" if res.swaps else "critical"
-        out.append({"code": e.code, "label": label, "needed": res.needed, "sure": sure, "options": len(res.swaps), "swaps": [s.to_dict() for s in res.swaps]})
+        label = res.wait.label if res.needed else "flexible"
+        out.append({"code": e.code, "label": label, "needed": res.needed, "sure": sure, "options": len(res.swaps), "swaps": [s.to_dict() for s in res.swaps],
+                    "wait": res.wait.to_dict()})
     return out

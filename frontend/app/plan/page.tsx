@@ -29,7 +29,7 @@ import PlanBar from "@/components/PlanBar";
 import { Menu, Popover } from "@/components/Menu";
 import DecisionsPanel, { DecisionsContext, decisionCount } from "@/components/DecisionsPanel";
 import { reasonsFor } from "@/lib/audit";
-import { beforeLabel, cohortOf, entryYears, toStudent, usePlan, visibleSlots, type PlannedCourse } from "@/lib/plan";
+import { applyWait, beforeLabel, cohortOf, entryYears, toStudent, usePlan, visibleSlots, type PlannedCourse } from "@/lib/plan";
 import PrintSheet from "@/components/PrintSheet";
 import type { Audit, GeneratedPlan, NodeResult, PlanOptions, PoolRequest, StudentIn } from "@/lib/types";
 import { Select, Checkbox } from "@/components/controls";
@@ -286,7 +286,8 @@ export default function PlanPage() {
       ); })()}
       {undoLast && !preview && <UndoToast label={undoLast.label} onUndo={undoLast.run} onClose={undoLast.dismiss} />}
       {swapFor && student && <SwapDialog edition={edition} student={student} programs={auditSlugs} code={swapFor} onClose={() => setSwapFor(null)}
-        onReplace={(from, o) => { removeCourse(from); addCourse({ code: o.code, title: o.title, credits: o.credits, term: o.term, status: "planned", source: "resident" }); }} />}
+        onReplace={(from, o) => { removeCourse(from); addCourse({ code: o.code, title: o.title, credits: o.credits, term: o.term, status: "planned", source: "resident" }); }}
+        onWait={preview ? undefined : (w) => replaceCourses(applyWait(saved.courses, w, calendar.data.slots, calendar.data.default_course_credits))} />}
       {backupTerm !== null && student && <BackupCheck edition={edition} student={student} programs={auditSlugs} term={backupTerm} termLabel={slots.find((x) => x.ordinal === backupTerm)?.label ?? ""} onClose={() => setBackupTerm(null)}
         onSwap={(c) => { setBackupTerm(null); setSwapFor(c); }} />}
       {whatIf && student && <WhatIf edition={edition} student={student} programs={programs.data ?? []} tracked={tracked} trackedAudits={audit.data?.audits ?? []} names={names} onTrack={toggleProgram} onClose={() => setWhatIf(false)} />}

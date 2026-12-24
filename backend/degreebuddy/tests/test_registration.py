@@ -61,7 +61,7 @@ def test_a_registration_day_end_to_end(client_and_ids):
     assert stale.status_code == 409 and stale.json()["detail"]["session"]["version"] == v + 1
     full = c.post(f"/registration/{token}/tap", json={"code": "MATH 100", "action": "full", "version": v + 1}, headers=H).json()
     item = next(i for i in full["items"] if i["code"] == "MATH 100")
-    assert item["status"] == "full" and isinstance(item["swaps"], list)
+    assert item["status"] == "full" and isinstance(item["swaps"], list) and item["wait"]["to_term"] > 0
     # refresh: everything is still there
     again = c.get(f"/registration/{token}").json()
     assert again["version"] == v + 2 and [i["status"] for i in again["items"]].count("registered") == 1
