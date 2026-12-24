@@ -126,3 +126,13 @@ def test_a_replacement_must_count_where_the_dropped_course_counts():
     res = find_swaps(cat, plan(("AAA 100", 0), ("BBB 100", 0)), ["p"], "AAA 100")
     assert res.swaps == []                                                       # CCC 100 counts for the pick, never for AAA 100
     assert res.needed and "advisor" in res.message
+
+
+def test_a_course_nobody_can_register_for_is_not_offered():
+    from dataclasses import replace
+    prog = {"p": {"sections": [sec("Pick", sel([{"codes": ["BBB 100", "CCC 100", "CCC 200", "DDD 100"]}], min_courses=1))]}}
+    cat = cat_of(CODES, REQS, prog)
+    for c, kind in (("CCC 100", "exam"), ("CCC 200", "permission")):
+        cat.courses[c] = replace(cat.courses[c], restriction=(kind, "as the catalog says"))
+    res = find_swaps(cat, plan(("BBB 100", 0)), ["p"], "BBB 100")
+    assert codes(res) == ["DDD 100"] and {b["code"]: b["reasons"] for b in res.blocked}["CCC 100"] == ["it is credit for an exam score, not a course you can register for"]

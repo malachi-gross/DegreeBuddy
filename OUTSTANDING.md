@@ -13,6 +13,8 @@ Grouped by the phases in `ROADMAP.md` (section 9). Add items as we find them; de
 ## New-student test (23 Dec 2026)
 A full walkthrough as a UNC freshman. Regression tests: `tests/test_true_100_percent.py` (the first half replays the real plan).
 Built, not deployed. Nothing needs re-parsing or loading: corrections to stored rules ship with the code (`core/fixes.py`, `schools/<school>/rule_fixes.py` and `pairs.json`).
+- [ ] After deploying, run `python -m degreebuddy.tools.sync_schools` (first with `--dry-run`): the UNC and Duke search nicknames are read from the stored school settings
+- [x] Swaps for a full class no longer offer exam-credit, permission-only or restricted courses
 - [x] Paired courses ("CHEM 102 & 102L") are required together: UNC 175 pairs in 48 programs, NC State 331 in 110. `tools/find_pairs.py` rebuilds the lists for a new catalog year
 - [x] UNC general education: one course per Focus Capacity, one first-year seminar in the whole degree, first-year requirements in year one
 - [x] What we cannot check (First-Year Launch sections, divisions, "approved" lists) reads "confirm", never "done", and holds the percentage at 99

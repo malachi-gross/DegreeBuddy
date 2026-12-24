@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from degreebuddy.core.rules import CourseNode, GroupNode, NOfNode, SelectNode, walk
 from degreebuddy.engine import CatalogView, Enrollment, StudentRecord, Status, audit_programs, validate_plan
+from degreebuddy.engine.restrictions import WHY
 from degreebuddy.engine.pool import bundles_with, match_selector
 from degreebuddy.planner.generate import _person_gated
 from degreebuddy.planner.wait import Wait, take_later
@@ -184,6 +185,8 @@ def find_swaps(cat: CatalogView, student: StudentRecord, programs: list[str], co
         ci = cat.info(c)
         if _person_gated(cat.requisites_for(c), cat):
             why = "it can only be entered with permission or placement"
+        elif ci.restriction:
+            why = "it " + WHY[ci.restriction[0]]
         else:
             why = _offered(cat, c, term_key)
         if why:
