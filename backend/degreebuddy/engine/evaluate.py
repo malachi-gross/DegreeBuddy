@@ -5,7 +5,9 @@ from dataclasses import dataclass, field
 from degreebuddy.core.rules import (CourseNode, SelectNode, ConditionNode, GroupNode, NOfNode, Filter, SubLimit)
 from degreebuddy.engine.catalog import CatalogView, CourseInfo
 from degreebuddy.engine.applicability import evaluate_applicability
-from degreebuddy.engine.pool import match_filter, match_selector, filter_is_unmatchable
+from degreebuddy.core.terms import Calendar
+from degreebuddy.engine.distinct import assign
+from degreebuddy.engine.pool import confirmation, match_filter, match_selector, filter_is_unmatchable
 from degreebuddy.engine.student import StudentRecord, Enrollment
 from degreebuddy.engine.types import NodeResult, Status, all_of_status, any_of_status, weakest
 
@@ -99,6 +101,8 @@ def build_picks(ctx: Ctx, timing: str, min_grade: str | None, bundles: list[list
         if info.repeatable:
             # a course the catalog says may be repeated counts once per distinct term taken (ensembles, practica, lessons)
             rest = sorted({x.term: x for x in es if x is not e and x.term != e.term}.values(), key=lambda x: x.term)
+            if info.repeat_limit is not None:
+                rest = rest[: info.repeat_limit - 1]
             for k, x in enumerate(rest, 2):
                 picks.append(Pick(f"{rep}#{k}", [info.code], enrollment_credits(x, ctx.cat), x.status, [info]))
     return picks, notes
@@ -166,9 +170,27 @@ def evaluate(node, ctx: Ctx) -> NodeResult:
     res.label = res.label or node.label
     if node.note:
         res.notes.append(node.note)
+    if node.within_terms and ctx.at_term is None and res.status == Status.SATISFIED:
+        _late_note(node, res, ctx)
     if node.exempt_if is not None and res.status not in (Status.SATISFIED, Status.NOT_APPLICABLE):
         res.notes.append(f"You may be exempt: {node.exempt_if.text}")
     return res
+
+
+LATE = "the catalog asks for this by"
+
+
+def _late_note(node, res: NodeResult, ctx: Ctx) -> None:
+    """The requirement is met but later than the catalog asks. It still counts; the student should know."""
+    cal = Calendar.from_cohort(ctx.cat.cfg.terms, ctx.student.profile.cohort)
+    if cal is None or not res.codes:
+        return
+    last = cal.slot(cal.regular_horizon(node.within_terms) - 1)
+    classes = {ctx.class_of(c) for c in res.codes}
+    late = sorted({e.code for e in ctx.student.enrollments if ctx.class_of(e.code) in classes and e.term > last.ordinal}
+                  - {e.code for e in ctx.student.enrollments if e.term <= last.ordinal})
+    if late:
+        res.notes.append(f"{', '.join(late)}: {LATE} {last.label}")
 
 
 def _gate(node, ctx: Ctx) -> NodeResult | None:
@@ -248,9 +270,13 @@ def _select(n: SelectNode, ctx: Ctx) -> NodeResult:
     # a bundle's members must not also count alone
     bundled = {ctx.class_of(c) for p in matched if len(p.codes) > 1 for c in p.codes}
     matched = [p for p in matched if len(p.codes) > 1 or p.key not in bundled]
-    matched.sort(key=lambda p: (-_RANK[p.basis], p.key))      # prefer completed, then in-progress, then planned
+    # a match only a person can confirm is used last, and never proves the requirement met
+    confirm = {p.key: why for p in matched if len(p.codes) == 1 and (why := confirmation(n.pool, p.infos[0], ctx.cat, applies, ctx.surplus))}
+    matched.sort(key=lambda p: (p.key in confirm, -_RANK[p.basis], p.key))      # prefer completed, then in-progress, then planned
     counted, over, capped = _apply_caps(n, matched, ctx)
     for p in capped:
+        if p.key in confirm:
+            continue
         for c in p.codes:
             ctx.capped.setdefault(ctx.class_of(c), set()).add(n.label or ctx.owner or "a requirement")
     cnt, cr = len(counted), sum(p.credits for p in counted)
@@ -270,6 +296,21 @@ def _select(n: SelectNode, ctx: Ctx) -> NodeResult:
         res.status = Status.SATISFIED
     elif counted:
         res.status = Status.PARTIAL
+    unsure = [p for p in counted if p.key in confirm]
+    if unsure and res.status == Status.SATISFIED and (need_c or need_cr):
+        res.status = Status.UNKNOWN
+        fits = [p for p in matched if p.key in confirm]
+        if len(fits) > len(unsure):
+            # any of them may be the one: naming the first by course code would tell the student a history course is their natural science
+            res.codes = [c for p in counted if p.key not in confirm for c in p.codes]
+            res.needs["confirm"] = []
+            for why in dict.fromkeys(confirm[p.key] for p in fits):
+                named = [p.codes[0] for p in fits if confirm[p.key] == why]
+                named = named[:3] + ["another course"] if len(named) > 3 else named
+                res.notes.append(f"confirm that {', '.join(named[:-1])}{' or ' if len(named) > 1 else ''}{named[-1]} counts here: {why}")
+        else:
+            res.needs["confirm"] = [p.codes[0] for p in unsure]
+            res.notes += [f"confirm that {', '.join(p.codes[0] for p in unsure if confirm[p.key] == why)} counts here: {why}" for why in dict.fromkeys(confirm[p.key] for p in unsure)]
     unmatch = any(filter_is_unmatchable(f, ctx.cat) and applies(f) for f in n.pool.include)
     if res.status != Status.SATISFIED:
         res.needs.update({"have_courses": cnt, "have_credits": cr,
@@ -369,8 +410,30 @@ def _frac(r: NodeResult) -> float:
     return (r.earned / r.weight) if r.weight else (1.0 if r.status == Status.SATISFIED else 0.0)
 
 
+def _distinct(n: GroupNode, ctx: Ctx) -> list[NodeResult]:
+    """The children of a `distinct` group, each barred from the courses that answer another child (engine/distinct.py)."""
+    cache: dict[tuple, set[str]] = {}
+    def usable(timing, min_grade):
+        if (timing, min_grade) not in cache:
+            cache[timing, min_grade] = {ctx.class_of(e.code) for e, _ in usable_enrollments(ctx, timing, min_grade)}
+        return cache[timing, min_grade]
+    best: dict[str, int] = {}
+    for e in ctx.student.enrollments:
+        rep = ctx.class_of(e.code)
+        if not ctx.block[rep] and not (ctx.strict_owner and ctx.claimed.get(rep, ctx.owner) != ctx.owner):
+            best[rep] = max(best.get(rep, 0), _RANK[e.status])
+    out, before = [], ctx.blocked
+    try:
+        for c, bar in zip(n.children, assign(n.children, sorted(best, key=lambda r: (-best[r], r)), usable, ctx.cat)):
+            ctx.blocked = {**before, id(c): bar + ctx.block + before.get(id(c), Counter())}
+            out.append(evaluate(c, ctx))
+    finally:
+        ctx.blocked = before
+    return out
+
+
 def _group(n, ctx: Ctx) -> NodeResult:
-    kids = [evaluate(c, ctx) for c in n.children]
+    kids = _distinct(n, ctx) if n.type == "all_of" and n.distinct else [evaluate(c, ctx) for c in n.children]
     live = [k for k in kids if k.status != Status.NOT_APPLICABLE]
     res = NodeResult(n.type, Status.NOT_APPLICABLE, n.label, children=kids)
     if not live:

@@ -2,8 +2,10 @@
 from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
+from degreebuddy.core.fixes import apply_fixes
 from degreebuddy.core.rules import ProgramRequirements, Requisites
 from degreebuddy.engine.config import EngineConfig
+from degreebuddy.engine.restrictions import repeat_limit, restriction
 
 _NUM = re.compile(r"^(\d+)([A-Za-z]*)$")
 
@@ -22,6 +24,8 @@ class CourseInfo:
     level: int | None = None
     suffix: str = ""
     requisites_text: str = ""
+    restriction: tuple[str, str] | None = None            # (kind, catalog wording) when a student cannot simply enroll: see engine/restrictions.py
+    repeat_limit: int | None = None                       # most times a repeatable course can count; None = no stated limit
 
 
 def trust_level(status: str | None, confidence: str | None) -> str:
@@ -144,22 +148,23 @@ class CatalogView:
     @classmethod
     def from_db(cls, session, edition_id: int, cfg: EngineConfig | None = None) -> "CatalogView":
         from sqlalchemy.orm import joinedload, selectinload
-        from degreebuddy.db.models import Course, CourseAlias, Program
+        from degreebuddy.db.models import CatalogEdition, Course, CourseAlias, Program
         courses, reqs, links = {}, {}, []
         # Eager-load relations: one query per table instead of one per row (a hosted DB is a network hop away).
         for c in session.query(Course).filter_by(edition_id=edition_id).options(selectinload(Course.requisite_rule)):
             courses[c.code] = CourseInfo(code=c.code, subject=c.subject, number=c.number, title=c.title, credits_min=c.credits_min, credits_max=c.credits_max,
-                                         attributes=c.attributes or {}, repeatable=bool(c.repeat_rules and "repeated" in c.repeat_rules.lower()), requisites_text=c.requisites_text)
+                                         attributes=c.attributes or {}, repeatable=bool(c.repeat_rules and "repeated" in c.repeat_rules.lower()), requisites_text=c.requisites_text,
+                                         restriction=restriction(c.description), repeat_limit=repeat_limit(c.repeat_rules, c.credits_min))
             if c.requisite_rule and c.requisite_rule.status != "rejected":
                 reqs[c.code] = Requisites.model_validate(c.requisite_rule.rules)
         for a in session.query(CourseAlias).filter_by(edition_id=edition_id).options(joinedload(CourseAlias.course)):
             links.append((a.course.code, a.code))
+        ed = session.get(CatalogEdition, edition_id)
+        fixes = ((cfg.rule_fixes if cfg else {}) or {}).get(ed.label if ed else "", {})
         programs = {}
         for p in session.query(Program).filter_by(edition_id=edition_id).options(selectinload(Program.rule)):
-            rules = ProgramRequirements.model_validate(p.rule.rules) if p.rule and p.rule.status != "rejected" else None
+            rules = ProgramRequirements.model_validate(apply_fixes(p.slug, p.rule.rules, fixes)) if p.rule and p.rule.status != "rejected" else None
             programs[p.slug] = ProgramInfo(p.slug, p.name, p.kind, rules, trust_level(p.rule and p.rule.status, p.rule and p.rule.confidence))
-        from degreebuddy.db.models import CatalogEdition
-        ed = session.get(CatalogEdition, edition_id)
         view = cls(courses, reqs, programs, links, cfg)
         view.label = ed.label if ed else ""
         if ed is not None:

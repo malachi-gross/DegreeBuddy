@@ -1,0 +1,624 @@
+{
+"applied-sciences-engineering-minor":{
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 441":[
+"CHEM 441L"
+]
+},
+"applied-sciences-major-bs":{
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 102":[
+"CHEM 102L"
+],
+"ENVR 205":[
+"ENVR 205L"
+],
+"MATH 383":[
+"MATH 383L"
+]
+},
+"archaeology-major-ba":{
+"ANTH 413":[
+"ANTH 413L"
+],
+"ANTH 414":[
+"ANTH 414L"
+],
+"ANTH 415":[
+"ANTH 415L"
+],
+"ANTH 417":[
+"ANTH 417L"
+]
+},
+"archaeology-minor":{
+"ANTH 413":[
+"ANTH 413L"
+],
+"ANTH 414":[
+"ANTH 414L"
+],
+"ANTH 415":[
+"ANTH 415L"
+],
+"ANTH 417":[
+"ANTH 417L"
+]
+},
+"biology-major-ba":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"BIOL 271":[
+"BIOL 271L"
+],
+"BIOL 272":[
+"BIOL 272L"
+],
+"BIOL 274":[
+"BIOL 274L"
+],
+"BIOL 277":[
+"BIOL 277L"
+],
+"BIOL 278":[
+"BIOL 278L"
+],
+"BIOL 279":[
+"BIOL 279L"
+],
+"BIOL 441":[
+"BIOL 441L"
+],
+"BIOL 451":[
+"BIOL 451L"
+],
+"BIOL 471":[
+"BIOL 471L"
+],
+"BIOL 473":[
+"BIOL 473L"
+],
+"BIOL 474":[
+"BIOL 474L"
+],
+"BIOL 475":[
+"BIOL 475L"
+],
+"BIOL 476":[
+"BIOL 476L"
+],
+"BIOL 479":[
+"BIOL 479L"
+],
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 102":[
+"CHEM 102L"
+]
+},
+"biology-major-bs":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"BIOL 271":[
+"BIOL 271L"
+],
+"BIOL 272":[
+"BIOL 272L"
+],
+"BIOL 274":[
+"BIOL 274L"
+],
+"BIOL 277":[
+"BIOL 277L"
+],
+"BIOL 278":[
+"BIOL 278L"
+],
+"BIOL 279":[
+"BIOL 279L"
+],
+"BIOL 441":[
+"BIOL 441L"
+],
+"BIOL 451":[
+"BIOL 451L"
+],
+"BIOL 471":[
+"BIOL 471L"
+],
+"BIOL 473":[
+"BIOL 473L"
+],
+"BIOL 474":[
+"BIOL 474L"
+],
+"BIOL 475":[
+"BIOL 475L"
+],
+"BIOL 476":[
+"BIOL 476L"
+],
+"BIOL 479":[
+"BIOL 479L"
+],
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 102":[
+"CHEM 102L"
+]
+},
+"biology-major-bs-quantitative-biology-track":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"BIOL 271":[
+"BIOL 271L"
+],
+"BIOL 272":[
+"BIOL 272L"
+],
+"BIOL 274":[
+"BIOL 274L"
+],
+"BIOL 277":[
+"BIOL 277L"
+],
+"BIOL 278":[
+"BIOL 278L"
+],
+"BIOL 279":[
+"BIOL 279L"
+],
+"BIOL 441":[
+"BIOL 441L"
+],
+"BIOL 471":[
+"BIOL 471L"
+],
+"BIOL 473":[
+"BIOL 473L"
+],
+"BIOL 474":[
+"BIOL 474L"
+],
+"BIOL 475":[
+"BIOL 475L"
+],
+"BIOL 476":[
+"BIOL 476L"
+],
+"BIOL 479":[
+"BIOL 479L"
+],
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 102":[
+"CHEM 102L"
+]
+},
+"biology-minor":{
+"BIOL 271":[
+"BIOL 271L"
+],
+"BIOL 272":[
+"BIOL 272L"
+],
+"BIOL 274":[
+"BIOL 274L"
+],
+"BIOL 277":[
+"BIOL 277L"
+],
+"BIOL 278":[
+"BIOL 278L"
+],
+"BIOL 279":[
+"BIOL 279L"
+],
+"BIOL 441":[
+"BIOL 441L"
+],
+"BIOL 451":[
+"BIOL 451L"
+],
+"BIOL 471":[
+"BIOL 471L"
+],
+"BIOL 473":[
+"BIOL 473L"
+],
+"BIOL 474":[
+"BIOL 474L"
+],
+"BIOL 475":[
+"BIOL 475L"
+],
+"BIOL 476":[
+"BIOL 476L"
+],
+"BIOL 479":[
+"BIOL 479L"
+]
+},
+"biomedical-engineering-major-bs":{
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 102":[
+"CHEM 102L"
+],
+"MATH 383":[
+"MATH 383L"
+]
+},
+"biostatistics-major-bsph":{
+"BIOL 101":[
+"BIOL 101L"
+]
+},
+"chemistry-major-ba":{
+"CHEM 101":[
+"CHEM 101L"
+]
+},
+"chemistry-major-bs":{
+"CHEM 101":[
+"CHEM 101L"
+]
+},
+"chemistry-major-bs-biochemistry-track":{
+"CHEM 101":[
+"CHEM 101L"
+]
+},
+"chemistry-major-bs-polymer-track":{
+"CHEM 101":[
+"CHEM 101L"
+]
+},
+"clinical-laboratory-science-major-bs":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 102":[
+"CHEM 102L"
+]
+},
+"community-global-public-health-major-bsph":{
+"BIOL 101":[
+"BIOL 101L"
+]
+},
+"computer-science-major-bs":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 102":[
+"CHEM 102L"
+],
+"EMES 101":[
+"EMES 101L"
+],
+"EMES 103":[
+"EMES 103L"
+]
+},
+"data-science-minor":{
+"BIOL 525":[
+"BIOL 525L"
+]
+},
+"dental-hygiene-major-bs":{
+"BIOL 252":[
+"BIOL 252L"
+],
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 102":[
+"CHEM 102L"
+]
+},
+"earth-marine-sciences-major-bs":{
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 102":[
+"CHEM 102L"
+],
+"EMES 103":[
+"EMES 103L"
+],
+"EMES 485":[
+"EMES 486"
+],
+"EMES 691H":[
+"EMES 692H"
+]
+},
+"engineering-environmental-change-climate-health-minor":{
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 102":[
+"CHEM 102L"
+]
+},
+"english-comparative-major-ba":{
+"ENGL 693H":[
+"ENGL 694H"
+]
+},
+"environmental-health-sciences-major-bsph":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 102":[
+"CHEM 102L"
+]
+},
+"environmental-microbiology-minor":{
+"BIOL 422":[
+"BIOL 422L"
+]
+},
+"environmental-science-bs":{
+"BIOL 101":[
+"BIOL 101L",
+"BIOL 104"
+],
+"BIOL 277":[
+"BIOL 277L"
+],
+"BIOL 471":[
+"BIOL 471L"
+],
+"BIOL 476":[
+"BIOL 476L"
+],
+"CHEM 102":[
+"CHEM 102L"
+],
+"PHYS 114":[
+"PHYS 115"
+],
+"PHYS 118":[
+"PHYS 119"
+]
+},
+"environmental-studies-major-ba":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"PHYS 114":[
+"PHYS 115"
+],
+"PHYS 118":[
+"PHYS 119"
+]
+},
+"exercise-sport-science-major-ba-fitness-professional":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"CHEM 101":[
+"CHEM 101L"
+],
+"EXSS 155":[
+"EXSS 256"
+]
+},
+"exercise-sport-science-major-ba-general":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"EXSS 155":[
+"EXSS 256"
+]
+},
+"exercise-sport-science-major-bs":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 102":[
+"CHEM 102L"
+]
+},
+"exercise-sport-science-minor":{
+"BIOL 101":[
+"BIOL 101L"
+]
+},
+"food-studies-minor":{
+"BIOL 221":[
+"BIOL 221L"
+],
+"BIOL 351":[
+"BIOL 351L"
+]
+},
+"geological-sciences-major-ba-earth-science-concentration":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"CHEM 101":[
+"CHEM 101L"
+],
+"EMES 324":[
+"EMES 324L"
+],
+"EMES 485":[
+"EMES 486"
+],
+"EMES 691H":[
+"EMES 692H"
+]
+},
+"geological-sciences-minor":{
+"EMES 101":[
+"EMES 101L"
+],
+"EMES 103":[
+"EMES 103L"
+],
+"EMES 301":[
+"EMES 301L"
+],
+"EMES 324":[
+"EMES 324L"
+]
+},
+"geospatial-data-science-major-bs":{
+"GEOG 691H":[
+"GEOG 692H"
+]
+},
+"health-policy-management-major-bsph":{
+"BIOL 101":[
+"BIOL 101L"
+]
+},
+"human-development-family-studies-baed":{
+"BIOL 252":[
+"BIOL 252L"
+]
+},
+"hydrology-minor":{
+"EMES 324":[
+"EMES 324L"
+]
+},
+"neurodiagnostics-sleep-sciences-major-bs":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"BIOL 252":[
+"BIOL 252L"
+],
+"CHEM 101":[
+"CHEM 101L"
+]
+},
+"neuroscience-major-bs":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 102":[
+"CHEM 102L"
+]
+},
+"neuroscience-minor":{
+"BIOL 224H":[
+"BIOL 224L"
+],
+"BIOL 226":[
+"BIOL 226L"
+]
+},
+"nutrition-major-bsph":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"BIOL 252":[
+"BIOL 252L"
+],
+"CHEM 101":[
+"CHEM 101L"
+],
+"CHEM 102":[
+"CHEM 102L"
+],
+"CHEM 241":[
+"CHEM 241L"
+],
+"CHEM 262":[
+"CHEM 262L"
+]
+},
+"physics-major-bs":{
+"CHEM 101":[
+"CHEM 101L"
+]
+},
+"psychology-major-ba":{
+"BIOL 101":[
+"BIOL 101L"
+]
+},
+"psychology-major-bs":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"CHEM 101":[
+"CHEM 101L"
+]
+},
+"radiologic-science-major-bs":{
+"BIOL 101":[
+"BIOL 101L"
+],
+"BIOL 252":[
+"BIOL 252L"
+],
+"CHEM 101":[
+"CHEM 101L"
+],
+"PHYS 114":[
+"PHYS 115"
+]
+},
+"romance-languages-major-ba-hispanic-literatures-cultures":{
+"SPAN 320":[
+"SPAN 325"
+],
+"SPAN 321":[
+"SPAN 328"
+],
+"SPAN 323":[
+"SPAN 324"
+]
+},
+"spanish-professions-minor":{
+"SPAN 320":[
+"SPAN 325"
+],
+"SPAN 321":[
+"SPAN 328"
+],
+"SPAN 323":[
+"SPAN 324"
+]
+},
+"sports-medicine-minor":{
+"EXSS 155":[
+"EXSS 256"
+],
+"EXSS 175":[
+"EXSS 276"
+]
+}
+}

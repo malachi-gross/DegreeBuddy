@@ -158,6 +158,7 @@ class _Base(Strict):
     when: Applicability | None = None  # rule only applies if this holds
     exempt_if: Applicability | None = None  # students matching this are exempt (athletes, ROTC...)
     exclusive: bool = False            # "additional": courses used here may not also count elsewhere in the program
+    within_terms: int | None = Field(default=None, ge=1)  # "in the first academic year": to be taken in the student's first N regular terms
 
 
 class CourseNode(_Base):
@@ -201,6 +202,7 @@ class ConditionNode(_Base):
 class GroupNode(_Base):
     type: Literal["all_of", "any_of"]
     children: list["Node"] = Field(min_length=1)
+    distinct: bool = False             # all_of: a course may answer only ONE of the children ("one course per category")
 
 
 class NOfNode(_Base):

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, ChevronDown, ChevronUp, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { nextSteps, tally, tallyAudit, total, type Tally } from "@/lib/audit";
+import { headline, holdback, nextSteps, tally, tallyAudit, total, type Tally } from "@/lib/audit";
 import type { Audit, PoolRequest } from "@/lib/types";
 import { Button } from "../ui";
 import { SegBar } from "./SegBar";
@@ -10,7 +10,6 @@ import { TrustNote } from "./Trust";
 
 const KEY = "degreebuddy.progress.collapsed";
 const counted = (t: Tally) => t.done + t.inprog + t.planned;
-const pct = (t: Tally) => (total(t) ? Math.round((100 * counted(t)) / total(t)) : 0);
 const n1 = (x: number) => String(Math.round(x * 10) / 10);
 
 /** Degree progress across the top of the plan: the headline number, a labelled bar, one chip per requirement and the next steps. */
@@ -23,9 +22,10 @@ export default function ProgressBanner({ audits, names, urls, tracked, loading, 
   useEffect(() => {
     try { const v = localStorage.getItem(KEY); setCollapsed(v === null ? window.matchMedia("(max-width: 639px)").matches : v === "1"); } catch { /* private mode */ }
   }, []);
+  const low0 = audits.every((x) => x.trust === "low");      // nothing tracked: an undecided student still sees general education
   const toggle = () => { const v = !collapsed; setCollapsed(v); try { localStorage.setItem(KEY, v ? "1" : "0"); } catch { /* private mode */ } };
 
-  if (tracked.length === 0) {
+  if (tracked.length === 0 && (low0 || !audits.length)) {
     return (
       <p className="mb-4 rounded-xl border-2 border-part bg-warn-bg px-4 py-3 text-sm print:hidden">
         Pick a major or minor on the <Link className="font-semibold underline" href="/programs">Programs page</Link> to see your degree progress and what is left.
@@ -40,7 +40,7 @@ export default function ProgressBanner({ audits, names, urls, tracked, loading, 
       </section>
     );
   }
-  const t = tallyAudit(a), p = pct(t), steps = nextSteps(a, 3);
+  const t = tallyAudit(a), p = headline(a), held = holdback(a, unit), steps = nextSteps(a, 3);
   const name = names[a.slug] ?? a.slug, low = a.trust === "low";      // low: the rules were read badly, so no number, bar or "complete" anywhere
   const secs = a.sections.filter((s) => s.status !== "not_applicable");
   const legend: [string, number, string][] = [["Done", t.done, "bg-ok"], ["In progress", t.inprog, "bg-[#8db3f5]"], ["Planned", t.planned, "bg-[repeating-linear-gradient(45deg,#78cba0,#78cba0_4px,#c5ead8_4px,#c5ead8_8px)]"], ["Needs a look", t.unknown, "bg-unk"], ["Still to do", t.missing, "border border-ink/40"]];
@@ -77,6 +77,7 @@ export default function ProgressBanner({ audits, names, urls, tracked, loading, 
               <b className="font-display text-5xl leading-[.9] tabular-nums sm:text-6xl" aria-label={`${p} percent`}>{p}%</b>
               <p className="pb-1 text-sm font-semibold leading-snug text-ink-2">of {name} is done, in progress or planned<br />{n1(counted(t))} of {n1(total(t))} {unit}</p>
             </div>}
+            {!low && held && <p role="note" className="rounded-lg border-2 border-part bg-warn-bg px-3 py-2 text-sm">{held}</p>}
             <TrustNote trust={a.trust} url={urls[a.slug]} />
             {!low && <div>
               <ul className="mb-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-ink-2">
@@ -116,6 +117,7 @@ export default function ProgressBanner({ audits, names, urls, tracked, loading, 
                 ))}
               </ol>
             )}
+            {tracked.length === 0 && <p className="text-sm">Undecided is fine. When you have a major in mind, <Link className="font-semibold underline" href="/programs">track it</Link> or compare a few with What if….</p>}
             <Button variant="secondary" onClick={() => onOpen(a.slug)}>Full audit<ArrowRight size={14} aria-hidden /></Button>
           </div>
         </div>

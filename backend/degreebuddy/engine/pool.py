@@ -25,6 +25,27 @@ def _only_bundles(f: Filter) -> bool:
                                     or f.level_min is not None or f.level_max is not None)
 
 
+def needs_confirmation(f: Filter, info: CourseInfo, cat: CatalogView) -> str | None:
+    """Why a match on this filter does not prove the course counts, or None. The filter's wording asks for more than its criteria can check
+    ("any course", described as "approved humanities course"), it needs someone's approval, or the only tag it matches on belongs to special
+    sections of the course. A list of named courses speaks for itself."""
+    if f.by_approval:
+        return f.description or "it needs approval"
+    if f.description and not (f.codes or f.bundles):
+        return f.description
+    if f.attributes:
+        hit = [a for a in f.attributes if attr_match(info, a)]
+        if hit and all(a in cat.cfg.section_only_attributes for a in hit):
+            return cat.cfg.section_only_attributes[hit[0]]
+    return None
+
+
+def confirmation(sel: Selector, info: CourseInfo, cat: CatalogView, applies=lambda f: True, surplus=None) -> str | None:
+    """Why the course's place in the pool must be confirmed by a person, or None if some filter settles it."""
+    why = [needs_confirmation(f, info, cat) for f in sel.include if applies(f) and match_filter(f, info, cat, surplus)]
+    return None if not why or None in why else why[0]
+
+
 def match_filter(f: Filter, info: CourseInfo, cat: CatalogView, surplus: dict[str, set[str]] | None = None) -> bool:
     """Does this ONE course belong? A bundle (lecture + lab) belongs only as a whole, so its members never match alone: see `bundles_with`."""
     if filter_is_unmatchable(f, cat) or _only_bundles(f):

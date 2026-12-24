@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
+from degreebuddy.core.fixes import attach_pairs, pairs_in_blocks
 from degreebuddy.core.rules import ProgramRequirements, Requisites
 from degreebuddy.db.models import CatalogEdition, Course, ParseCache, Program, ProgramRule, RequisiteRule, School
 from degreebuddy.ingest.hashing import stable_hash
@@ -92,6 +93,7 @@ def parse_rules(session: Session, edition: CatalogEdition, parser: RuleParser, l
         pr = _validated(session, "program", ih, parser, res, ProgramRequirements, ("program", p.slug), failures)
         if pr is None:
             st.failed += 1; continue
+        pr = ProgramRequirements.model_validate(attach_pairs(pr.model_dump(mode="json"), pairs_in_blocks(p.blocks)))     # whatever the parser made of "CHEM 102 & 102L"
         status = "auto" if pr.confidence == "high" and not pr.ambiguities and not pr.unparsed else "needs_review"
         if cur is None:
             session.add(ProgramRule(program_id=p.id, rules=pr.model_dump(mode="json"), confidence=pr.confidence, status=status, parser=res.parser, input_hash=ih))

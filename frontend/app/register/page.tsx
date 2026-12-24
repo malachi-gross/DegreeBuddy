@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSchool } from "@/app/providers";
 import { OfferingChip } from "@/components/OfferingTag";
 import { Select } from "@/components/controls";
+import { waitCost } from "@/components/SwapDialog";
 import { Button, Card } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { useTitle } from "@/lib/useTitle";
@@ -41,7 +42,8 @@ export default function RegisterPage() {
     const t = new Set((plan?.courses ?? []).filter((c) => c.status === "planned" && c.term >= 0 && !c.placeholder).map((c) => c.term));
     return [...t].sort((a, b) => a - b);
   }, [plan]);
-  const chosen = term ?? terms[0] ?? null;
+  const isOpen = (t: number) => calendar.data?.slots.find((x) => x.ordinal === t)?.open !== false;
+  const chosen = term ?? terms.find(isOpen) ?? terms[0] ?? null;      // not a semester that is over but still has planned courses
 
   async function run(fn: () => Promise<RegSession>) {
     setBusy(true); setError(null);
@@ -153,7 +155,7 @@ function Current({ item, busy, onTap, onSwap }: { item: RegItem; busy: boolean; 
     return (
       <Card>
         <h2 className="flex items-center gap-2 text-xl font-bold"><LifeBuoy size={20} aria-hidden />{item.code} is full</h2>
-        {item.swaps.length > 0 ? <p className="mt-1 text-sm text-ink-2">Each option below was checked against your degree audit and prerequisites.</p> : <p className="mt-1 text-sm">{item.swap_message || "No checked replacement was found."}{item.needed === false ? "" : " Check with your advisor, or skip it for now."}</p>}
+        {item.swaps.length > 0 ? <p className="mt-1 text-sm text-ink-2">Each option below was checked against your degree audit and prerequisites.</p> : <p className="mt-1 text-sm">{item.swap_message || "No checked replacement was found."}{item.needed === false || item.wait ? "" : " Check with your advisor, or skip it for now."}</p>}
         <ul className="mt-3 space-y-2">
           {item.swaps.map((o) => (
             <li key={o.code} className="rounded-lg border-2 border-ink/20 bg-canvas px-3.5 py-2.5">
@@ -163,6 +165,7 @@ function Current({ item, busy, onTap, onSwap }: { item: RegItem; busy: boolean; 
             </li>
           ))}
         </ul>
+        {item.wait && <p className={`mt-3 rounded-lg px-3 py-2 text-sm ${TONE[item.wait.label]}`}><b>Or take it in {item.wait.to_label}.</b> {waitCost(item.wait)} Skip it here, then use the swap button on {item.code} in your plan to move it.</p>}
         <Button variant="secondary" className="mt-3 min-h-11" disabled={busy} onClick={() => onTap(item.code, "skip")}><SkipForward size={14} aria-hidden />Skip for now</Button>
       </Card>
     );

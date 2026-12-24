@@ -1,4 +1,5 @@
 from degreebuddy.schools.base import SchoolConfig
+from degreebuddy.schools.unc.rule_fixes import RULE_FIXES
 from degreebuddy.schools.unc.history import UNCHistorySource
 from degreebuddy.schools.unc.sample import SAMPLE_INFO, SAMPLE_PLAN
 from degreebuddy.schools.unc.adapter import UNCAdapter
@@ -25,9 +26,12 @@ UNC = SchoolConfig(
     },
     theme={"accent": "#4B9CD3", "deep": "#13294B", "on_accent": "#FFFFFF", "tint": "#E8F2FA", "short_name": "UNC", "nickname": "Tar Heels", "monogram": "U", "logo": "/schools/unc.svg", "logo_kind": "mark"},
     email_domains=("unc.edu",),
+    search_nicknames={"calculus 3": "calculus several variables", "intro psychology": "general psychology"},
     sample_plan=SAMPLE_PLAN,
     sample_info=SAMPLE_INFO,
     make_history_source=lambda: UNCHistorySource(),
+    rule_fixes=RULE_FIXES,
+    section_only_attributes={"unc.gen_ed:FY-LAUNCH": "only the sections offered as First-Year Launch count"},
     portal={"portal": "ConnectCarolina", "cart": "Shopping Cart"},      # registration dates are not filled in until confirmed with the registrar
     supports={"audit_import": True, "offering_history": True},
     engine={"honors_suffix": "H", "term_credit_limits": [12, 18], "degree_credits": 120,

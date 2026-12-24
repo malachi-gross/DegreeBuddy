@@ -22,6 +22,7 @@ DUKE = SchoolConfig(
     # Duke blue; the Duke D (shapes taken from the Duke Blue Devils logo on Wikimedia Commons, devil head left out, white like the UNC mark; permission is the same open question as the other schools)
     theme={"accent": "#012169", "deep": "#001A57", "on_accent": "#FFFFFF", "tint": "#E8ECF5", "short_name": "Duke", "nickname": "Blue Devils", "monogram": "D", "logo": "/schools/duke.svg", "logo_kind": "mark"},
     email_domains=("duke.edu",),
+    search_nicknames={"calculus 3": "multivariable calculus"},
     sample_plan=SAMPLE_PLAN,
     sample_info=SAMPLE_INFO,
     portal={"portal": "DukeHub"},      # registration dates are not filled in until confirmed with the registrar

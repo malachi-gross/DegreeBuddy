@@ -40,6 +40,7 @@ class RequirementRow(BaseModel):
     kind: str                      # "header" | "course" | "or_course" | "comment"
     code: str | None = None
     codes: list[str] = Field(default_factory=list)  # code expanded across cross-listings
+    with_codes: list[list[str]] = Field(default_factory=list)  # further courses in the same cell ("CHEM 102 & 102L"): all are required
     title: str | None = None
     credits: str | None = None
     text: str | None = None

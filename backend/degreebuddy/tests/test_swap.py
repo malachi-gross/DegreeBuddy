@@ -96,19 +96,19 @@ def test_nothing_is_changed_in_the_students_record():
     assert [(e.code, e.term) for e in st.enrollments] == [("BBB 100", 0)]
 
 
-def test_flexibility_labels_follow_what_replacements_exist():
+def test_flexibility_labels_follow_the_cost_of_waiting_not_the_number_of_replacements():
     from degreebuddy.planner.swap import flexibility
     prog = {"p": {"sections": [
-        sec("Core", C("AAA 100")),
-        sec("Pick", {"type": "any_of", "children": [C("BBB 100"), C("CCC 100"), C("DDD 100")]}),
-        sec("Pair", sel([{"codes": ["CCC 200", "BBB 200"]}], min_courses=1))]}}
+        sec("Core", {"type": "all_of", "children": [C("AAA 100"), C("AAA 200"), C("AAA 300"), C("BBB 200"), C("CCC 100")]}),
+        sec("Pick", {"type": "any_of", "children": [C("BBB 100"), C("CCC 200"), C("DDD 100")]})]}}
     cat = cat_of(CODES, REQS, prog)
-    st = plan(("AAA 100", 0), ("BBB 100", 0), ("CCC 200", 0))
-    got = {r["code"]: r for r in flexibility(cat, st, ["p"], 0)}
-    assert got["AAA 100"]["label"] == "critical" and got["AAA 100"]["options"] == 0     # required, nothing can stand in
-    assert got["BBB 100"]["label"] == "flexible" and got["BBB 100"]["sure"] == 2          # CCC 100 and DDD 100
-    assert got["CCC 200"]["label"] == "watch" and got["CCC 200"]["options"] == 1          # only BBB 200
-    assert flexibility(cat, st, ["p"], 3) == []
+    st = plan(("AAA 100", 0), ("BBB 100", 0), ("AAA 200", 3), ("AAA 300", 4), ("CCC 100", 4))
+    first = {r["code"]: r for r in flexibility(cat, st, ["p"], 0)}
+    assert first["AAA 100"]["label"] == "flexible" and first["AAA 100"]["options"] == 0      # nothing can stand in, and that alone is not critical
+    assert first["BBB 100"]["label"] == "flexible" and first["BBB 100"]["sure"] == 2          # CCC 200 and DDD 100
+    second = flexibility(cat, st, ["p"], 3)
+    assert [(r["code"], r["label"]) for r in second] == [("AAA 200", "critical")] and second[0]["wait"]["graduation"]["delayed"]
+    assert flexibility(cat, st, ["p"], 6) == []
 
 
 def test_a_course_nothing_needs_gets_no_look_alike_replacements():
@@ -126,3 +126,13 @@ def test_a_replacement_must_count_where_the_dropped_course_counts():
     res = find_swaps(cat, plan(("AAA 100", 0), ("BBB 100", 0)), ["p"], "AAA 100")
     assert res.swaps == []                                                       # CCC 100 counts for the pick, never for AAA 100
     assert res.needed and "advisor" in res.message
+
+
+def test_a_course_nobody_can_register_for_is_not_offered():
+    from dataclasses import replace
+    prog = {"p": {"sections": [sec("Pick", sel([{"codes": ["BBB 100", "CCC 100", "CCC 200", "DDD 100"]}], min_courses=1))]}}
+    cat = cat_of(CODES, REQS, prog)
+    for c, kind in (("CCC 100", "exam"), ("CCC 200", "permission")):
+        cat.courses[c] = replace(cat.courses[c], restriction=(kind, "as the catalog says"))
+    res = find_swaps(cat, plan(("BBB 100", 0)), ["p"], "BBB 100")
+    assert codes(res) == ["DDD 100"] and {b["code"]: b["reasons"] for b in res.blocked}["CCC 100"] == ["it is credit for an exam score, not a course you can register for"]

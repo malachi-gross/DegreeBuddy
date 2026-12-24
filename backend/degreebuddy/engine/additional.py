@@ -4,8 +4,9 @@ A course another requirement already uses must not be counted again there, or th
 Two strengths:
 - "Additional" requirements need courses of their own: the rule says so (`exclusive`) or the label opens by saying so. The wording matters
   because the parsed rules seldom set the flag.
-- Plain elective pools ("Four biology electives") refuse only the courses their own section requires by name. A spare option of "one of these"
-  stays free, and a running total ("a total of 10 HIST courses") counts everything.
+- Plain elective pools ("Four biology electives") refuse only the courses their own section requires by name, or takes from a named list that is
+  one option of a choice ("two of these five: ..., one course from this list"). A spare option of "one of these" stays free, and a running total
+  ("a total of 10 HIST courses") counts everything.
 All other sharing is left alone, since programs do allow it (a major course that also meets a general-education category). Overlaps a school
 states are respected: a section marked `double_count: allowed`, or a page that says double counting is allowed. Shared by the audit
 (engine/audit.py) and the planner (planner/generate.py) so both read the rule the same way."""
@@ -41,6 +42,12 @@ def is_elective_pool(node) -> bool:
     """A pool of particular courses, as opposed to free electives, a category tag or a running total."""
     return (isinstance(node, SelectNode) and not any(f.any_course for f in node.pool.include) and not all(f.attributes for f in node.pool.include)
             and not _TOTAL.search(_text(node)))
+
+
+def named_options(root) -> list[SelectNode]:
+    """Pools that are one option of a choice and list their courses by code: whichever course is taken from one fills that option."""
+    return [c for n in walk(root) if isinstance(n, NOfNode) or (isinstance(n, GroupNode) and n.type == "any_of") for c in n.children
+            if isinstance(c, SelectNode) and all(f.codes or f.bundles for f in c.pool.include)]
 
 
 @dataclass
@@ -92,7 +99,8 @@ def _elective_units(rules: ProgramRequirements, cat) -> list[Unit]:
             visit(sec, c, named, reps)
     for sec in rules.sections:
         if not sec.optional and sec.double_count != "allowed":
-            named = [i for n in walk(sec.root) if isinstance(n, CourseNode) and (i := cat.info(n.code)) is not None]
+            codes = [n.code for n in walk(sec.root) if isinstance(n, CourseNode)] + [c for n in named_options(sec.root) for f in n.pool.include for c in [*f.codes, *(x for b in f.bundles for x in b)]]
+            named = [i for c in codes if (i := cat.info(c)) is not None]
             visit(sec, sec.root, named, {cat.rep(i.code) for i in named})
     return out
 
@@ -102,7 +110,7 @@ def competes(unit: Unit, other: Section, node=None) -> bool:
     caller's business. Free electives never take a course away, and a pool defined by category tags (general education) in another section shares."""
     own = unit.section
     if unit.named_only:
-        return own is other and not isinstance(node, SelectNode)
+        return own is other and (not isinstance(node, SelectNode) or (node is not unit.node and any(node is x for x in named_options(own.root))))
     if isinstance(node, SelectNode):
         if any(f.any_course for f in node.pool.include) or (own is not other and all(f.attributes for f in node.pool.include)):
             return False

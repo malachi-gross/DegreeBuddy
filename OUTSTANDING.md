@@ -10,6 +10,27 @@ Grouped by the phases in `ROADMAP.md` (section 9). Add items as we find them; de
 - [ ] Swaps, backups and registration day still say "checked against your degree audit" for programs with low-confidence rules
 - [ ] A command to record a review (who, when, source) and approve or reject a program's rules
 
+## New-student test (23 Dec 2026)
+A full walkthrough as a UNC freshman. Regression tests: `tests/test_true_100_percent.py` (the first half replays the real plan).
+Built, not deployed. Nothing needs re-parsing or loading: corrections to stored rules ship with the code (`core/fixes.py`, `schools/<school>/rule_fixes.py` and `pairs.json`).
+- [ ] After deploying, run `python -m degreebuddy.tools.sync_schools` (first with `--dry-run`): the UNC and Duke search nicknames are read from the stored school settings
+- [x] Swaps for a full class no longer offer exam-credit, permission-only or restricted courses
+- [x] Paired courses ("CHEM 102 & 102L") are required together: UNC 175 pairs in 48 programs, NC State 331 in 110. `tools/find_pairs.py` rebuilds the lists for a new catalog year
+- [x] UNC general education: one course per Focus Capacity, one first-year seminar in the whole degree, first-year requirements in year one
+- [x] What we cannot check (First-Year Launch sections, divisions, "approved" lists) reads "confirm", never "done", and holds the percentage at 99
+- [x] Auto-plan starts at the next open term, skips exam-only, permission-only and restricted courses, respects repeat limits, says "Partial plan" and how many credits are blank, names courses with a prerequisite problem and can move them
+- [x] Setup, Undo, program search ("comp sci"), "Right now" card, "Why is this here?", Move to, 44 px controls, warning wording
+- [x] `plan_sweep` also fails a plan for past terms, courses nobody can register for, late first-year requirements, and 100% with something short. 23 Dec: UNC 200 programs run, 4 flagged, 2 of them crashes (fixed; the last 50-program sample was clean); NC State 69 of 70 and Duke 39 of 40 (the other two are low-confidence programs, where Auto-plan is off)
+- [ ] Run the sweep over **all** NC State and Duke programs against the real database: the samples above had no prerequisites loaded
+- [ ] Read by a person against the catalog, because the page uses the same course two ways: EXSS 175 (psychology BA/BS), BIOL 422, BIOL 451, CHEM 101 (environmental-science-bs, physics-major-ba), EMES 442, ENEC 324, ENGL 693H; NC State ECI 204 & ED 204, BCH 455 & BCH 555
+- [ ] `environmental-studies-major-ba`: the four B.A. concentrations are required even on the Sustainability Track, so about 1 plan in 8 fails our own check. Auto-plan now tries again with another plan, but the rule is wrong
+- [ ] Health programs that need only 6 of the 9 Focus Capacities, and the Supplemental General Education overlap rule, are not modelled
+- [ ] A repeatable course can fill only one slot in a "one course each" group
+- [ ] Duke's pages come from another system; nobody has looked for paired courses there
+- [ ] The review dashboard shows the stored rules without these corrections, so a reviewer may flag a lab that is already added back
+- [ ] Help filling blank electives (suggest a minor, a two-for-one course or an interest): many plans have 60 or more blank credits
+- [ ] AP scores: setup now asks for AP credit, but the student must know which course the score counts as
+
 ## Phase 0: map the code and pin down what works
 - [x] Code map and gap analysis (`ROADMAP.md` section 0, `STATUS.md` section 3)
 - [x] P0 reproduced offline and pinned by `backend/degreebuddy/tests/test_p0_caps.py` (5 strict xfail tests, plus audit behaviour that must survive). They flip to passing when Phase 1 lands; strict mode then forces the markers to be removed
@@ -18,7 +39,7 @@ Grouped by the phases in `ROADMAP.md` (section 9). Add items as we find them; de
 - [ ] The frontend has no test runner, so minor tracking on the board and duplicate blocking in the UI are unprotected. Backend equivalents are covered (`test_engine.py`, `test_accounts.py`)
 - [ ] Record the registrar permission already received (which schools and offices, what is allowed, rate limits, date) in `ROADMAP.md` section 12; this also covers the UNC archive crawl noted under "Catalog years" below
 
-## Phase 1: make plans trustworthy (built and verified on the backend; see "Phase 1 results")
+## Phase 1: make plans trustworthy (exit test reopened 23 Dec 2026, see "New-student test"; earlier work below)
 Done (code, tests in `test_p0_caps.py`, `test_planner.py`, `test_api.py`):
 - [x] **P0 caps.** The audit evaluates program-wide limits and reports courses over a cap that nothing else uses as `no_credit` (API: top-level `no_credit` on `/audit` and on generated plans; the plan page leaves them out of the degree total and says so). `audit_programs` decides across ALL tracked programs, because a course over a limit in one program but used by another still earns credit. The planner caps capped requirements, models program-wide limits, and `generate_plan` re-solves when the audit still finds a course that earns no credit. A course is only flagged if it has no other role: not named by a tracked requirement, not in another pool, not a prerequisite of a course in the plan
 - [x] Validity invariant in `tools/plan_sweep.py`: each program is planned together with the school's gen-ed framework and fails the sweep if a plan contains a course that earns no credit or exceeds a limit. (The old sweep skipped the gen-ed framework, which is where UNC's seminar and LFIT caps live, so it never saw this bug.) The sweep also now picks the newest catalog year instead of the highest edition id
@@ -80,7 +101,8 @@ Still open in Phase 1:
 
 ## Phase 4: Registration Day pilot
 - [x] Swap engine (`planner/swap.py`): candidates from the pools and "one of" groups the course counted toward, each re-audited and re-validated; certainty "sure" or "check"; blocked candidates carry reasons. API `POST /plan/swaps`; UI lifebuoy button and dialog on the plan page (browser-checked at 390 and 1440 px)
-- [x] "What if I don't get in?" labels (Critical, Watch, Flexible): `flexibility()`, API `POST /plan/flexibility`, Backups button per term. Computed on request, not stored; swaps do not yet handle corequisite fallout (COMP 210 needs COMP 283, MATH 381 or STOR 315) beyond what `validate_plan` reports
+- [x] "What if I don't get in?" labels (Critical, Watch, Flexible): `flexibility()`, API `POST /plan/flexibility`, Backups button per term. The label is the cost of taking the course later (graduation slips, other courses move, neither), not whether a replacement exists. Computed on request, not stored
+- [x] "Take it later" option (`planner/wait.py`), always returned with its cost and applied from the swap dialog; dependents and corequisites move with it. Shown for information on `/register`, where it is not applied automatically
 - [x] Welcome page for a first visit (start term, program, import or Auto-plan), import opens on top of it
 - [ ] Swap and backup checks: a full plan with a Critical and a Watch case has not been tried in the browser (tried on a small test plan, and on the ENGL 105 case that led to the matching-requirement fix)
 - [x] `registration_session` table (migration `0005`); every tap saved at once (version-checked, so two windows cannot overwrite each other); works without an account (token in the browser, only its hash stored; sessions last 30 days). API: `POST /editions/{id}/registration`, `GET /registration/{token}`, `POST /registration/{token}/tap` (`got_it`, `full`, `undo`, `skip`) and `/swap`. Order and reasons in `planner/registration.py`: graduation risk (Critical, Watch, Flexible), then how many planned courses depend on it, then fewest replacements. No seat data is used

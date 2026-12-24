@@ -33,7 +33,7 @@ def _requisite_message(code: str, why: dict) -> str:
              "not_in_catalog": "is not in the current catalog"}
     parts = []
     for m in why["missing"]:
-        names = [_name(o) for o in m["options"]]
+        names = list(dict.fromkeys(_name(o) for o in m["options"]))      # "CHEM 261 or CHEM 261": the same course under two sets of terms
         if m["need"] == "all":
             o = m["options"][0]
             if o["kind"] != "course":
@@ -43,8 +43,8 @@ def _requisite_message(code: str, why: dict) -> str:
             else:
                 parts.append(f"{names[0]} {tails.get(o['why'], 'is not in your plan yet')}")
         else:
-            lead = "one of" if m["need"] == "one" else f"{m.get('n', 2)} of"
-            parts.append(f"take {lead} " + (f"{', '.join(names[:-1])} or {names[-1]}" if len(names) > 1 else names[0]) + " first")
+            lead = ("one of " if len(names) > 1 else "") if m["need"] == "one" else f"{m.get('n', 2)} of "
+            parts.append(f"take {lead}" + (f"{', '.join(names[:-1])} or {names[-1]}" if len(names) > 1 else names[0]) + " first")
     return f"{code}: " + "; ".join(parts) if parts else f"{code}: requisites not met"
 
 

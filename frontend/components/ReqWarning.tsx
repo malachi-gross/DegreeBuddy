@@ -9,11 +9,11 @@ import OverridePanel, { type Candidate } from "@/components/OverridePanel";
 import { overrideParts, useDecisions } from "@/components/DecisionsPanel";
 import type { CourseOverride, Issue, Slot } from "@/lib/types";
 
-interface Opt { kind: string; code?: string; why?: ReqState; at_term?: number; min_grade?: string | null; grade?: string | null; text?: string }
+interface Opt { kind: string; code?: string; why?: ReqState; timing?: "before" | "concurrent_ok" | "concurrent_only"; at_term?: number; min_grade?: string | null; grade?: string | null; text?: string }
 interface Missing { need: "all" | "one" | "n"; n?: number; options: Opt[] }
 interface Detail { grades?: { code: string; min_grade: string }[]; missing?: Missing[]; unchecked?: { text: string }[]; requisites?: Parameters<typeof fromResult>[0]; override?: CourseOverride; how?: "covered" | "dismissed" }
 
-const list = (xs: string[]) => xs.length > 1 ? `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}` : xs[0] ?? "";
+const list = (all: string[], xs = [...new Set(all)]) => xs.length > 1 ? `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}` : xs[0] ?? "";
 
 interface Props {
   issue: Issue; term: number; slots: Slot[];
@@ -40,37 +40,55 @@ export default function ReqWarning({ issue, term, slots, onMove, onAddCourse, on
   const d = (issue.detail ?? {}) as Detail;
   const label = (t: number) => t < 0 ? (school?.theme?.short_name ?? "college") : slots.find((s) => s.ordinal === t)?.label ?? "another term";
   const here = label(term);
-  const earlier = slots.filter((s) => s.ordinal < term && s.ordinal >= 0 && !s.optional).at(-1);
+  const earlier = slots.filter((s) => s.ordinal < term && s.ordinal >= 0 && !s.optional && s.open !== false).at(-1);
   const isError = issue.severity === "error";
   const lines: string[] = [];
   const actions: { key: string; text: string; run: () => void }[] = [];
 
-  const addEarlier = (code: string) => {
-    if (!earlier || edition == null) return;
-    actions.push({ key: `add:${code}`, text: `Add ${code} to ${earlier.label}`, run: async () => {
+  const addTo = (code: string, slot?: Slot) => {
+    if (!slot || edition == null) return;
+    actions.push({ key: `add:${code}`, text: `Add ${code} to ${slot.label}`, run: async () => {
       const c = await api.course(edition, code);
-      onAddCourse({ code: c.code, title: c.title, credits: c.credits[0], term: earlier.ordinal, status: "planned", source: "resident" });
+      onAddCourse({ code: c.code, title: c.title, credits: c.credits[0], term: slot.ordinal, status: "planned", source: "resident" });
     } });
   };
+  const addEarlier = (code: string) => addTo(code, earlier);
+  // the fix that keeps the other course where it is: this one goes to the first regular term after it
+  const moveLater = (after: number) => {
+    const to = slots.find((s) => s.ordinal > after && !s.optional && s.open !== false);
+    if (to && issue.code && to.ordinal !== term) actions.push({ key: "later", text: `Move ${issue.code} to ${to.label}`, run: () => onMove(issue.code!, to.ordinal) });
+  };
+  let together = false;                           // something missing may be taken in the same term, so an earlier term is not needed for it
   for (const m of d.missing ?? []) {
     const usable = m.options.filter((o) => o.kind === "course" && o.code && o.why !== "not_in_catalog");
-    const opts = usable.length ? usable : m.options.filter((o) => o.kind === "course" && o.code);
-    if (m.need === "all" && opts.length === 1) {
+    const listed = usable.length ? usable : m.options.filter((o) => o.kind === "course" && o.code);
+    const opts = listed.filter((o, i) => listed.findIndex((x) => x.code === o.code) === i);      // the same course under two sets of terms is one choice
+    if (m.need !== "n" && opts.length === 1) {
       const o = opts[0], code = o.code!;
+      if (o.timing && o.timing !== "before" && (o.why === "later" || o.why === "not_in_plan" || !o.why)) {
+        together = true;
+        lines.push(o.why === "later" ? `${code} is planned for ${label(o.at_term ?? term)}. Take it ${o.timing === "concurrent_only" ? "in" : "by"} ${here}, together with ${issue.code}${o.timing === "concurrent_only" ? "" : " or before it"}.`
+          : `Take ${code} ${o.timing === "concurrent_only" ? "together with" : "before or together with"} ${issue.code}. It's not in your plan yet.`);
+        if (o.why === "later") actions.push({ key: `mv:${code}`, text: `Move ${code} to ${here}`, run: () => onMove(code, term) });
+        else addTo(code, slots.find((s) => s.ordinal === term));
+        continue;
+      }
       if (o.why === "same_term") lines.push(`${code} is in ${here} too. It needs to come earlier.`);
       else if (o.why === "later") lines.push(`${code} is planned for ${label(o.at_term ?? term)}. It needs to come before ${here}.`);
       else if (o.why === "grade_low") lines.push(`${code} needs a grade of ${o.min_grade} or better${o.grade ? ` (you have ${o.grade})` : ""}.`);
       else if (o.why === "not_in_catalog") lines.push(`${code} is in this course's rules but not in the current catalog, so it can't be added.`);
       else lines.push(`Take ${code} before ${here}. It's not in your plan yet.`);
-      if (o.why === "same_term" || o.why === "later") { if (earlier) actions.push({ key: `mv:${code}`, text: `Move ${code} to ${earlier.label}`, run: () => onMove(code, earlier.ordinal) }); }
+      if (o.why === "same_term" || o.why === "later") { if (earlier) actions.push({ key: `mv:${code}`, text: `Move ${code} to ${earlier.label}`, run: () => onMove(code, earlier.ordinal) }); moveLater(o.at_term ?? term); }
       else if (o.why === "not_in_plan" || !o.why) addEarlier(code);
     } else if (opts.length) {
-      const names = opts.map((o) => o.code!);
-      lines.push(`Take ${m.need === "n" ? `${m.n ?? 2} more of` : "one of"} ${list(names)} before ${here}.`);
-      opts.filter((o) => o.why === "not_in_plan").slice(0, 3).forEach((o) => addEarlier(o.code!));
+      const names = [...new Set(opts.map((o) => o.code!))];
+      lines.push(names.length === 1 ? `Take ${names[0]} before ${here}.` : `Take ${m.need === "n" ? `${m.n ?? 2} more of` : "one of"} ${list(names)} before ${here}.`);
+      [...new Set(opts.filter((o) => o.why === "not_in_plan").map((o) => o.code!))].slice(0, 3).forEach(addEarlier);
+      const placed = opts.filter((o) => (o.why === "same_term" || o.why === "later") && o.at_term !== undefined).map((o) => o.at_term!);
+      if (m.need === "one" && placed.length) moveLater(Math.min(...placed));
     } else if (m.options[0]?.text) lines.push(`${m.options[0].text} is needed.`);
   }
-  if (!earlier && lines.length) lines.push(`This is your first term. If you've already taken it, add it under ${beforeLabel(school)}.`);
+  if (!earlier && lines.length && !together) lines.push(`${slots.some((s) => s.ordinal < term && s.ordinal >= 0 && !s.optional) ? `The terms before ${here} are over.` : "This is your first term."} If you've already taken it, add it under ${beforeLabel(school)}.`);
   const cant = (d.unchecked ?? []).map((u) => u.text).filter(Boolean);
   if (cant.length) lines.push(`${isError ? "Also, " : ""}${isError ? "p" : "P"}art of this can't be checked automatically: “${cant.slice(0, 2).join("”, “")}”. Confirm it yourself.`);
   const grades = d.grades ?? [];

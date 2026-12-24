@@ -7,6 +7,7 @@ import { useSchool } from "../providers";
 import { Button, PageHeader, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { usePlan } from "@/lib/plan";
+import { matchesProgram } from "@/lib/programSearch";
 import type { ProgramSummary } from "@/lib/types";
 import { Checkbox } from "@/components/controls";
 import { useTitle } from "@/lib/useTitle";
@@ -80,8 +81,8 @@ export default function Programs() {
   const ORDER = ["major", "minor", "certificate", "concentration"];
   const kinds = Array.from(new Set(all.map((p) => p.kind ?? "other"))).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
   const inKind = all.filter((p) => (p.kind ?? "other") === kind);
-  const list = inKind.filter((p) => (!onlyAudit || p.has_rules) && p.name.toLowerCase().includes(text.toLowerCase()));
-  const hidden = inKind.filter((p) => !p.has_rules && p.name.toLowerCase().includes(text.toLowerCase())).length;
+  const list = inKind.filter((p) => (!onlyAudit || p.has_rules) && matchesProgram(p.name, text));
+  const hidden = inKind.filter((p) => !p.has_rules && matchesProgram(p.name, text)).length;
   const groups = (() => {
     const map = new Map<string, { key: string; base: string; degree: string; main?: ProgramSummary; concs: { p: ProgramSummary; name: string }[] }>();
     for (const p of list) {

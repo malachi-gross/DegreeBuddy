@@ -1,6 +1,6 @@
 "use client";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
-import { ChevronDown, ChevronRight, CircleCheck, Circle, Clock, GripVertical, LifeBuoy, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleCheck, Circle, Clock, Ellipsis, GripVertical, LifeBuoy, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { createContext, useContext, useState } from "react";
 import { useSchool } from "@/app/providers";
@@ -29,13 +29,14 @@ interface Props {
   onOverride?: (code: string, o: CourseOverride | null) => void;
   onConfirmGrades?: (items: { code: string; grade: string }[]) => void;
   onSwap?: (code: string) => void;                // "can't get into this class"
+  onOpen?: (code: string) => void;                // "why is this here", move, remove: the dialog behind the … button
   onBackup?: (term: number) => void;              // "what if I don't get in" for one term
 }
 
 const FREE_TAG: Tag = { label: "Elective", color: "#9aa3b2" };     // same label and color as courses that count toward no program
 const STATUS_ICON = { planned: <Circle size={15} />, in_progress: <Clock size={15} />, completed: <CircleCheck size={15} /> } as const;
 
-function CourseRow({ onSwap, c, tag, warnings, slots, candidates, onOverride, onConfirmGrades, onMoveCourse, onAddCourse, onRemove, onStatus, overlay, suggested }: { onSwap?: () => void; c: PlannedCourse; tag: Tag; warnings: Issue[]; candidates?: { code: string; title: string }[]; onOverride?: (code: string, o: CourseOverride | null) => void; onConfirmGrades?: (items: { code: string; grade: string }[]) => void; slots?: Slot[]; onMoveCourse?: (code: string, term: number) => void; onAddCourse?: (c: PlannedCourse) => void; onRemove?: () => void; onStatus?: (s: PlannedCourse["status"]) => void; overlay?: boolean; suggested?: boolean }) {
+function CourseRow({ onOpen, onSwap, c, tag, warnings, slots, candidates, onOverride, onConfirmGrades, onMoveCourse, onAddCourse, onRemove, onStatus, overlay, suggested }: { onOpen?: () => void; onSwap?: () => void; c: PlannedCourse; tag: Tag; warnings: Issue[]; candidates?: { code: string; title: string }[]; onOverride?: (code: string, o: CourseOverride | null) => void; onConfirmGrades?: (items: { code: string; grade: string }[]) => void; slots?: Slot[]; onMoveCourse?: (code: string, term: number) => void; onAddCourse?: (c: PlannedCourse) => void; onRemove?: () => void; onStatus?: (s: PlannedCourse["status"]) => void; overlay?: boolean; suggested?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: c.code, disabled: overlay || suggested });
   const errs = warnings.filter((w) => w.severity === "error");
   const name = c.placeholder ? "Free elective" : c.code;
@@ -44,7 +45,7 @@ function CourseRow({ onSwap, c, tag, warnings, slots, candidates, onOverride, on
       className={`group relative border-l-[5px] px-3 py-2 ${overlay ? "rounded-md border-2 border-ink bg-surface shadow-pop" : "border-t border-t-ink/15 first:border-t-0"} ${errs.length ? "bg-bad-tint" : "bg-surface"} ${suggested ? "outline-dashed outline-2 -outline-offset-2 outline-ink/40" : ""}`}>
       <div className="flex items-center gap-1.5">
         {suggested ? <span className="whitespace-nowrap text-[14px] font-extrabold">{name}</span> : (
-          <button {...listeners} {...attributes} aria-label={`Move ${name}. Press space to pick up, arrow keys to move, space to drop.`}
+          <button {...listeners} {...attributes} aria-label={`Drag ${name} to another term. The … button next to it also moves it.`}
             className="flex min-w-0 cursor-grab touch-none items-center gap-0.5 overflow-hidden whitespace-nowrap text-left text-[14px] font-extrabold active:cursor-grabbing"><GripVertical size={13} className="-ml-1.5 shrink-0 opacity-30 group-hover:opacity-80" aria-hidden />{name}</button>
         )}
         <span className="ml-auto shrink-0 whitespace-nowrap text-xs font-bold tabular-nums text-ink-2">{amount(c.credits, useContext(UnitContext))}</span>
@@ -53,13 +54,18 @@ function CourseRow({ onSwap, c, tag, warnings, slots, candidates, onOverride, on
             options={[{ value: "planned", label: "Planned" }, { value: "in_progress", label: "In progress" }, { value: "completed", label: "Done" }]} />
         )}
         {onSwap && !suggested && c.status === "planned" && c.term >= 0 && !c.placeholder && (
-          <button onClick={onSwap} aria-label={`Can't get into ${c.code}? Find a replacement`} title="Can't get in? Find a replacement" className="print:hidden rounded p-0.5 opacity-0 hover:bg-ink/10 focus-visible:opacity-100 group-hover:opacity-60 group-hover:hover:opacity-100 [@media(hover:none)]:opacity-60">
+          <button onClick={onSwap} aria-label={`Can't get into ${c.code}? Find a replacement`} title="Can't get in? Find a replacement" className="print:hidden rounded p-0.5 opacity-0 hover:bg-ink/10 focus-visible:opacity-100 group-hover:opacity-60 group-hover:hover:opacity-100 [@media(hover:none)]:hidden">
             <LifeBuoy size={14} />
           </button>
         )}
         {onRemove && !suggested && (
-          <button onClick={onRemove} aria-label={`Remove ${name}`} className="print:hidden -mr-1 rounded p-0.5 opacity-0 hover:bg-ink/10 focus-visible:opacity-100 group-hover:opacity-60 group-hover:hover:opacity-100 [@media(hover:none)]:opacity-60">
+          <button onClick={onRemove} aria-label={`Remove ${name}`} className="print:hidden -mr-1 rounded p-0.5 opacity-0 hover:bg-ink/10 focus-visible:opacity-100 group-hover:opacity-60 group-hover:hover:opacity-100 [@media(hover:none)]:hidden">
             <X size={14} />
+          </button>
+        )}
+        {onOpen && !suggested && (
+          <button onClick={onOpen} aria-label={`${name}: why it is here, move or remove`} title="Why is this here? Move or remove" className="print:hidden -mr-1 grid place-items-center rounded p-1 text-ink-2 hover:bg-ink/10 hover:text-ink">
+            <Ellipsis size={16} />
           </button>
         )}
       </div>
@@ -145,7 +151,7 @@ function Legend({ tags, inline }: { tags: Tag[]; inline?: boolean }) {
   );
 }
 
-export default function Board({ plan, slots, suggested, tagFor, issues, onMove, onRemove, onAdd, onStatus, onAddCourse, onOverride, onConfirmGrades, onSwap, onBackup }: Props) {
+export default function Board({ plan, slots, suggested, tagFor, issues, onMove, onRemove, onAdd, onStatus, onAddCourse, onOverride, onConfirmGrades, onSwap, onOpen, onBackup }: Props) {
   const { school } = useSchool();
   const before = beforeLabel(school);
   const locked = !!suggested?.size;
@@ -164,7 +170,7 @@ export default function Board({ plan, slots, suggested, tagFor, issues, onMove, 
     if (plan.courses.find((c) => c.code === code)?.term !== term) { onMove(code, term); setLive(`${code} moved to ${term < 0 ? before : slots.find((x) => x.ordinal === term)?.label ?? "another term"}`); }
   }
   const dragged = plan.courses.find((c) => c.code === active);
-  const row = (c: PlannedCourse) => <CourseRow key={c.code} c={c} tag={c.placeholder ? FREE_TAG : tagFor(c.code)} warnings={issuesFor(c)} slots={slots} onMoveCourse={onMove} onAddCourse={onAddCourse} onOverride={onOverride} onConfirmGrades={onConfirmGrades} candidates={plan.courses.filter((x) => !x.placeholder && x.code !== c.code).map((x) => ({ code: x.code, title: x.title }))} suggested={suggested?.has(c.code)} onSwap={onSwap ? () => onSwap(c.code) : undefined}
+  const row = (c: PlannedCourse) => <CourseRow key={c.code} c={c} tag={c.placeholder ? FREE_TAG : tagFor(c.code)} warnings={issuesFor(c)} slots={slots} onMoveCourse={onMove} onAddCourse={onAddCourse} onOverride={onOverride} onConfirmGrades={onConfirmGrades} candidates={plan.courses.filter((x) => !x.placeholder && x.code !== c.code).map((x) => ({ code: x.code, title: x.title }))} suggested={suggested?.has(c.code)} onSwap={onSwap ? () => onSwap(c.code) : undefined} onOpen={onOpen ? () => onOpen(c.code) : undefined}
     onRemove={() => onRemove(c.code)} onStatus={(st) => onStatus(c.code, st)} />;
   // real courses first, then the free-elective slots folded into one line
   const render = (t: number) => {

@@ -39,7 +39,7 @@ def course_hash(c: CourseModel) -> str:
 
 
 def program_hash(p: ProgramRaw) -> str:
-    return stable_hash({"name": p.name, "kind": p.program_type, "blocks": p.blocks, "rows": [r.model_dump() for r in p.rows], "plan": p.sample_plan})
+    return stable_hash({"name": p.name, "kind": p.program_type, "blocks": p.blocks, "rows": [r.model_dump(exclude=None if r.with_codes else {"with_codes"}) for r in p.rows], "plan": p.sample_plan})
 
 
 def _set_aliases(session: Session, ed: CatalogEdition, row: Course, c: CourseModel):

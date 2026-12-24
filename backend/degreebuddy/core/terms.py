@@ -4,6 +4,7 @@ so ordinals stay comparable no matter which optional terms a student actually us
 from __future__ import annotations
 import re
 from dataclasses import dataclass
+from datetime import date
 
 
 @dataclass(frozen=True)
@@ -14,15 +15,18 @@ class TermSpec:
     credit_min: float = 12.0     # usual full-time floor; only a hint
     credit_max: float = 18.0     # above this the planner warns
     kind: str = "regular"        # regular | summer  (anything not regular is treated as an extra term)
+    start_month: int | None = None   # month classes begin; None = the usual month for a term of this name
 
     @classmethod
     def from_dict(cls, d: dict) -> "TermSpec":
         return cls(str(d["name"]).lower(), int(d.get("offset", 0)), bool(d.get("optional", False)), float(d.get("credit_min", 12)),
-                   float(d.get("credit_max", 18)), str(d.get("kind", "summer" if d.get("optional") else "regular")))
+                   float(d.get("credit_max", 18)), str(d.get("kind", "summer" if d.get("optional") else "regular")), int(d["start_month"]) if d.get("start_month") else None)
 
     def to_dict(self) -> dict:
         return {"name": self.name, "offset": self.offset, "optional": self.optional, "credit_min": self.credit_min, "credit_max": self.credit_max, "kind": self.kind}
 
+
+_START_MONTH = {"winter": 1, "spring": 1, "summer": 5, "fall": 8}
 
 # A typical semester school; a school overrides this in its config.
 DEFAULT_TERMS = (TermSpec("fall", 0, False, 12, 18), TermSpec("spring", 1, False, 12, 18), TermSpec("summer", 1, True, 0, 9, "summer"))
@@ -42,6 +46,11 @@ class TermSlot:
     @property
     def label(self) -> str:
         return f"{self.spec.name.capitalize()} {self.year}"
+
+    def open_on(self, today: date) -> bool:
+        """Can a student still join this term? Until the end of the month its classes begin; after that a plan may not add courses to it."""
+        month = self.spec.start_month or _START_MONTH.get(self.spec.name, 1)
+        return (today.year, today.month) <= (self.year, month)
 
     def to_dict(self) -> dict:
         return {"ordinal": self.ordinal, "key": self.key, "label": self.label, "name": self.spec.name, "year": self.year, "kind": self.spec.kind,

@@ -1,5 +1,5 @@
 "use client";
-import { tallyAudit, total } from "@/lib/audit";
+import { headline, tallyAudit, total } from "@/lib/audit";
 import type { PlannedCourse } from "@/lib/plan";
 import type { Audit, Slot } from "@/lib/types";
 import { SegBar } from "@/components/audit/SegBar";
@@ -73,7 +73,7 @@ export default function PrintSheet({ title, schoolName, catalogLabel, entry, cou
           <h2>Degree progress</h2>
           <ul>
             {audits.map((a) => {
-              const t = tallyAudit(a), tot = total(t), pc = tot ? Math.round((100 * (t.done + t.inprog + t.planned)) / tot) : 0, dn = tot ? Math.round((100 * t.done) / tot) : 0;
+              const t = tallyAudit(a), tot = total(t), pc = headline(a), dn = tot ? Math.round((100 * t.done) / tot) : 0;
               return (
                 <li key={a.slug}>
                   <div className="ps-prog-top"><b>{names[a.slug] ?? a.slug}</b><span>{a.trust === "low" ? "Not checked" : STATUS_LABEL[a.status] ?? a.status}</span></div>

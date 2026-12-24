@@ -40,8 +40,11 @@ class SchoolConfig:
     registration: dict = field(default_factory=dict)     # registration windows, e.g. {"windows": [{"term": "fall-2027", "opens": "2027-04-04", "note": "by class year"}]}; dates are data, never hard-coded
     supports: dict[str, bool] = field(default_factory=dict)  # feature flags per school: "offering_history", "seat_readings", "audit_import", "linked_sections"; absent means False
     equivalents: tuple[Equivalent, ...] = ()             # published test-credit and transfer equivalents
+    rule_fixes: dict = field(default_factory=dict)       # corrections to machine-read rules per catalog year (core/fixes.py); used from the code, not copied to the database
+    section_only_attributes: dict[str, str] = field(default_factory=dict)  # {"ns:VALUE": "why"}: a tag only special sections of a course earn; also used from the code
     sharing_rules: dict = field(default_factory=dict)    # how double-counting works: {"default": "no_double_count", "notes": ...}; rule-level overrides live in the rules
     make_history_source: Callable[[], CourseSource] | None = None   # reads this school's schedule history (offerings/); None = no reader yet
+    search_nicknames: dict[str, str] = field(default_factory=dict)  # catalog search names only this school needs, on top of api/course_search.NICKNAMES: {"calculus 3": "multivariable calculus"}. Keys are written as api/course_search.search_words leaves them: shared nicknames expanded ("calculus", not "calc"), numerals as digits, no "to" or "of"
     sample_plan: tuple = ()                              # the landing-page hero: terms of (code, title, kind) with kind 0 major, 1 math/science, 2 general education, 3 elective
     sample_info: dict = field(default_factory=dict)      # what that plan claims and assumes; read by tools/landing_snapshot.py only, so it is not copied to the database
 
@@ -51,5 +54,5 @@ class SchoolConfig:
                 "evaluable_condition_kinds": list(self.evaluable_condition_kinds), "theme": self.theme, "attribute_labels": self.attribute_labels,
                 "filter_attributes": list(self.filter_attributes), "graduate_from": self.graduate_from, "engine": self.engine, "email_domains": list(self.email_domains),
                 "portal": self.portal, "registration": self.registration, "supports": self.supports,
-                "equivalents": [asdict(e) for e in self.equivalents], "sharing_rules": self.sharing_rules,
+                "equivalents": [asdict(e) for e in self.equivalents], "sharing_rules": self.sharing_rules, "search_nicknames": self.search_nicknames,
                 "sample_plan": [[list(c) for c in term] for term in self.sample_plan]}

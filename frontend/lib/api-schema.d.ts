@@ -58,6 +58,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/editions/{edition_id}/plan/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Links
+         * @description Which of these courses each one names in its prerequisites: the lines of the plan map. The page compares terms itself, so moving a
+         *     course needs no new request.
+         */
+        post: operations["links_editions__edition_id__plan_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/editions/{edition_id}/plan/generate": {
         parameters: {
             query?: never;
@@ -73,6 +94,46 @@ export interface paths {
          *     (unless lock_planned is false). Nothing is saved.
          */
         post: operations["generate_editions__edition_id__plan_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/editions/{edition_id}/plan/swaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Swaps
+         * @description Replacements for one planned course (it is full, cancelled, clashes). Each is checked with the audit and the prerequisites; nothing is saved.
+         */
+        post: operations["swaps_editions__edition_id__plan_swaps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/editions/{edition_id}/plan/flexibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Flexibility
+         * @description "What if I don't get in?" for every planned course of one term: flexible, watch or critical, with the replacements behind each label.
+         */
+        post: operations["flexibility_editions__edition_id__plan_flexibility_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -294,6 +355,194 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Shares */
+        get: operations["list_shares_shares_get"];
+        put?: never;
+        /** Create Share */
+        post: operations["create_share_shares_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shares/{share_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Share */
+        delete: operations["revoke_share_shares__share_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shared/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Share */
+        get: operations["read_share_shared__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/editions/{edition_id}/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_editions__edition_id__registration_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registration/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_registration__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registration/{token}/tap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tap */
+        post: operations["tap_registration__token__tap_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registration/{token}/swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Swap */
+        post: operations["swap_registration__token__swap_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/editions/{edition_id}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Courses */
+        post: operations["import_courses_editions__edition_id__import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/advisor/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_advisor_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/advisor/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stream */
+        post: operations["stream_advisor_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/advisor/turn/{turn_id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn State */
+        post: operations["turn_state_advisor_turn__turn_id__state_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -318,7 +567,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Schools */
+        /**
+         * Schools
+         * @description Every page waits for this list and it changes only when a catalog is published, so it is kept for a minute.
+         */
         get: operations["schools_schools_get"];
         put?: never;
         post?: never;
@@ -345,6 +597,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/editions/{edition_id}/attributes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Attributes
+         * @description Filterable course attribute values with counts, most common first (keys come from the school's filter_attributes).
+         */
+        get: operations["attributes_editions__edition_id__attributes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/editions/{edition_id}/subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Subjects
+         * @description Subject codes with course counts (for catalog filters).
+         */
+        get: operations["subjects_editions__edition_id__subjects_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/editions/{edition_id}/courses/{code}": {
         parameters: {
             query?: never;
@@ -356,6 +648,94 @@ export interface paths {
         get: operations["course_editions__edition_id__courses__code__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/review/editions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Editions */
+        get: operations["editions_admin_review_editions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/review/{edition_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Items
+         * @description Everything with rules to check. Courses the catalog lists without any requisites have nothing to compare, so they are left out.
+         */
+        get: operations["items_admin_review__edition_id__items_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/review/{edition_id}/item": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Item */
+        get: operations["item_admin_review__edition_id__item_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/review/{edition_id}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Source */
+        get: operations["source_admin_review__edition_id__source_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/review/{edition_id}/verdict": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verdict */
+        post: operations["verdict_admin_review__edition_id__verdict_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -443,6 +823,11 @@ export interface components {
              */
             assume_planned: boolean;
         };
+        /** Body_import_courses_editions__edition_id__import_post */
+        Body_import_courses_editions__edition_id__import_post: {
+            /** Files */
+            files: string[];
+        };
         /** CourseData */
         CourseData: {
             /** Code */
@@ -468,6 +853,9 @@ export interface components {
              * @default false
              */
             placeholder: boolean;
+            override?: components["schemas"]["OverrideData"] | null;
+            /** Grade Floor */
+            grade_floor?: string | null;
         };
         /** EmailIn */
         EmailIn: {
@@ -496,6 +884,9 @@ export interface components {
              * @enum {string}
              */
             source: "resident" | "transfer" | "ap" | "by_exam" | "other";
+            override?: components["schemas"]["OverrideIn"] | null;
+            /** Grade Floor */
+            grade_floor?: string | null;
         };
         /** EntryData */
         EntryData: {
@@ -543,6 +934,14 @@ export interface components {
             /** Description */
             description?: string | null;
         };
+        /** FlexIn */
+        FlexIn: {
+            student: components["schemas"]["StudentIn"];
+            /** Programs */
+            programs: string[];
+            /** Term */
+            term: number;
+        };
         /** GenerateIn */
         GenerateIn: {
             student: components["schemas"]["StudentIn"];
@@ -555,6 +954,45 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** LinksIn */
+        LinksIn: {
+            /** Codes */
+            codes: string[];
+        };
+        /**
+         * OverrideData
+         * @description The student's own override of a course's requisite warnings (stored with the plan; never shared).
+         */
+        OverrideData: {
+            /** Confirmed */
+            confirmed?: string[];
+            /** Substitutes */
+            substitutes?: components["schemas"]["SubData"][];
+            /**
+             * Dismissed
+             * @default false
+             */
+            dismissed: boolean;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * OverrideIn
+         * @description What the student says about this course's requisites (their own claim, not verified).
+         */
+        OverrideIn: {
+            /** Confirmed */
+            confirmed?: string[];
+            /** Substitutes */
+            substitutes?: components["schemas"]["SubstituteIn"][];
+            /**
+             * Dismissed
+             * @default false
+             */
+            dismissed: boolean;
+            /** Note */
+            note?: string | null;
+        };
         /** PlanCreate */
         PlanCreate: {
             /** Name */
@@ -565,6 +1003,11 @@ export interface components {
         };
         /** PlanData */
         PlanData: {
+            /**
+             * V
+             * @default 2
+             */
+            v: number;
             entry: components["schemas"]["EntryData"];
             /** Programs */
             programs?: string[];
@@ -609,11 +1052,36 @@ export interface components {
              * @default true
              */
             lock_planned: boolean;
+            /** Move */
+            move?: string[];
+            /** Max Credits */
+            max_credits?: number | null;
+            /** Light Seasons */
+            light_seasons?: ("fall" | "spring" | "winter")[];
             /**
              * Time Limit S
              * @default 15
              */
             time_limit_s: number;
+            /**
+             * Use Offerings
+             * @default true
+             */
+            use_offerings: boolean;
+        };
+        /**
+         * PlanState
+         * @description What the browser sends with every turn (and again while a turn runs, when the plan changes).
+         */
+        PlanState: {
+            /** Edition Id */
+            edition_id: number;
+            student: components["schemas"]["StudentIn"];
+            /**
+             * Show Summers
+             * @default false
+             */
+            show_summers: boolean;
         };
         /** PlanUpdate */
         PlanUpdate: {
@@ -676,6 +1144,51 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ShareCreate */
+        ShareCreate: {
+            /** Plan Id */
+            plan_id: string;
+            /**
+             * Days
+             * @default 90
+             */
+            days: number;
+        };
+        /** StartIn */
+        StartIn: {
+            student: components["schemas"]["StudentIn"];
+            /** Programs */
+            programs: string[];
+            /** Term */
+            term: number;
+        };
+        /**
+         * StreamIn
+         * @description One conversational turn. `state` is the plan exactly as the page holds it right now; `changes` is a short note of what the
+         *     student edited on the page since the last message.
+         */
+        StreamIn: {
+            /** Messages */
+            messages: components["schemas"]["StreamMsg"][];
+            state: components["schemas"]["PlanState"];
+            /** Turn Id */
+            turn_id: string;
+            /**
+             * Changes
+             * @default
+             */
+            changes: string;
+        };
+        /** StreamMsg */
+        StreamMsg: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Content */
+            content: string;
+        };
         /** StudentIn */
         StudentIn: {
             /** Enrollments */
@@ -686,6 +1199,49 @@ export interface components {
              * @default 0
              */
             unassigned_credits: number;
+        };
+        /** SubData */
+        SubData: {
+            /** Need */
+            need: string;
+            /** Taken */
+            taken?: string | null;
+        };
+        /** SubstituteIn */
+        SubstituteIn: {
+            /** Need */
+            need: string;
+            /** Taken */
+            taken?: string | null;
+        };
+        /** SwapChoiceIn */
+        SwapChoiceIn: {
+            /** Code */
+            code: string;
+            /** To */
+            to: string;
+            /** Version */
+            version: number;
+        };
+        /** SwapIn */
+        SwapIn: {
+            student: components["schemas"]["StudentIn"];
+            /** Programs */
+            programs: string[];
+            /** Code */
+            code: string;
+        };
+        /** TapIn */
+        TapIn: {
+            /** Code */
+            code: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "got_it" | "full" | "undo" | "skip";
+            /** Version */
+            version: number;
         };
         /** TokenIn */
         TokenIn: {
@@ -704,6 +1260,28 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** Verdict */
+        Verdict: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "program" | "course";
+            /** Key */
+            key: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "approve" | "flag" | "undo";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Seen */
+            seen: string;
         };
     };
     responses: never;
@@ -818,6 +1396,41 @@ export interface operations {
             };
         };
     };
+    links_editions__edition_id__plan_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinksIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     generate_editions__edition_id__plan_generate_post: {
         parameters: {
             query?: never;
@@ -830,6 +1443,76 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GenerateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    swaps_editions__edition_id__plan_swaps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwapIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    flexibility_editions__edition_id__plan_flexibility_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlexIn"];
             };
         };
         responses: {
@@ -1401,6 +2084,413 @@ export interface operations {
             };
         };
     };
+    list_shares_shares_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                pf_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_share_shares_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-degreebuddy-csrf"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                pf_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_share_shares__share_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-degreebuddy-csrf"?: string | null;
+            };
+            path: {
+                share_id: number;
+            };
+            cookie?: {
+                pf_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_share_shared__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_editions__edition_id__registration_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-degreebuddy-csrf"?: string | null;
+            };
+            path: {
+                edition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_registration__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tap_registration__token__tap_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-degreebuddy-csrf"?: string | null;
+            };
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TapIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    swap_registration__token__swap_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-degreebuddy-csrf"?: string | null;
+            };
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwapChoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_courses_editions__edition_id__import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_courses_editions__edition_id__import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_advisor_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    stream_advisor_stream_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-degreebuddy-csrf"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                pf_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StreamIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    turn_state_advisor_turn__turn_id__state_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-degreebuddy-csrf"?: string | null;
+            };
+            path: {
+                turn_id: string;
+            };
+            cookie?: {
+                pf_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanState"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;
@@ -1445,10 +2535,75 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string | null;
-                subject?: string | null;
+                subject?: string[];
+                level?: number | null;
+                level_min?: number | null;
+                attr?: string[];
                 limit?: number;
                 offset?: number;
             };
+            header?: never;
+            path: {
+                edition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attributes_editions__edition_id__attributes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    subjects_editions__edition_id__subjects_get: {
+        parameters: {
+            query?: never;
             header?: never;
             path: {
                 edition_id: number;
@@ -1488,6 +2643,183 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editions_admin_review_editions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                pf_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    items_admin_review__edition_id__items_get: {
+        parameters: {
+            query?: {
+                type?: "program" | "course";
+            };
+            header?: never;
+            path: {
+                edition_id: number;
+            };
+            cookie?: {
+                pf_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_admin_review__edition_id__item_get: {
+        parameters: {
+            query: {
+                type: "program" | "course";
+                key: string;
+            };
+            header?: never;
+            path: {
+                edition_id: number;
+            };
+            cookie?: {
+                pf_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    source_admin_review__edition_id__source_get: {
+        parameters: {
+            query: {
+                type: "program" | "course";
+                key: string;
+            };
+            header?: never;
+            path: {
+                edition_id: number;
+            };
+            cookie?: {
+                pf_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verdict_admin_review__edition_id__verdict_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-degreebuddy-csrf"?: string | null;
+            };
+            path: {
+                edition_id: number;
+            };
+            cookie?: {
+                pf_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Verdict"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

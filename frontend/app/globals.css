@@ -52,6 +52,12 @@ input[class*="bg-transparent"]:focus-visible { outline: none; }
 /* Dropdown options show their highlight with a background and an inset ring (controls.tsx), not the page-wide outline. */
 [role="option"]:focus-visible { outline: none; }
 :has(> input[class*="bg-transparent"]:focus-visible) { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+/* Fingers need 44 px (ROADMAP section 7). Text links inside sentences stay as they are. */
+@media (pointer: coarse) {
+  button, summary, [role="combobox"], a[class*="inline-flex"] { min-height: 44px; }
+  button[aria-label], [role="combobox"] { min-width: 44px; }
+  p > button, li > span > button { min-height: 0; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* Landing page. The header strip takes the open school's color; which school that is comes from <html data-school> (app/page.tsx). */

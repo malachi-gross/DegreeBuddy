@@ -1,12 +1,13 @@
 "use client";
 import { Check, Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { matchesProgram } from "@/lib/programSearch";
 import type { ProgramSummary as Program } from "@/lib/types";
 
 /** First-run card: choose what to track. Only programs with machine-read rules are offered, so every pick produces a real audit. */
 export default function Onboarding({ programs, tracked, onToggle }: { programs: Program[]; tracked: string[]; onToggle: (slug: string) => void }) {
   const [text, setText] = useState("");
-  const options = useMemo(() => programs.filter((p) => p.has_rules && p.kind !== "gen_ed" && p.name.toLowerCase().includes(text.toLowerCase())).slice(0, 8), [programs, text]);
+  const options = useMemo(() => programs.filter((p) => p.has_rules && p.kind !== "gen_ed" && matchesProgram(p.name, text)).slice(0, 8), [programs, text]);
   const steps = ["Set your starting term", "Pick a major or minor", "Auto-plan the rest"];
   return (
     <section aria-label="Get started" className="mb-5 rounded-xl bg-surface p-5 sm:p-6">

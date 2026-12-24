@@ -53,10 +53,19 @@ class AuditResult:
 
 
 def for_student(cat: CatalogView, audit: dict) -> dict:
-    """An audit (`AuditResult.to_dict()`) as a student may see it: it says how far the rules can be trusted, and when they were read
+    """An audit (`AuditResult.to_dict()`) as a student may see it: it says how far the rules can be trusted and what is unsettled, and when they were read
     with low confidence it makes no claim of completion. The planner and the sweeps keep using the raw numbers."""
     trust = cat.programs[audit["slug"]].trust
     out = {**audit, "trust": trust}
+    # "100%" is a promise. Not made while a section needs a person to confirm it, or fewer credits count than the catalog says the program takes.
+    out["to_confirm"] = [s["name"] for s in audit["sections"] if s["status"] == Status.UNKNOWN.value]
+    need, degree = audit["credits_required"], cat.cfg.degree_credits
+    # a stated total as large as the whole degree includes free electives, which the listed requirements do not count
+    out["credits_short"] = round(max(0.0, need - audit["credits_counted"]), 1) if need and not (degree and need >= degree) else 0.0
+    if out["to_confirm"] or out["credits_short"]:
+        out["percent"] = min(audit["percent"], 99.0)
+        if audit["status"] == Status.SATISFIED.value:
+            out["status"] = Status.UNKNOWN.value
     if trust == "low":
         out["percent"] = None
         out["alternatives"] = {g: {**v, "tracks": {t: {**x, "percent": None} for t, x in v["tracks"].items()}} for g, v in audit["alternatives"].items()}
@@ -177,14 +186,20 @@ def _uses(sec: Section, node, res: NodeResult, ctx: Ctx, unit: Unit, units: list
             kids = [(c, r) for c, r in kids if r.status != Status.PARTIAL]
         def rank(pair):
             child, r = pair
-            wanted = [c for c in _codes(r, ctx) if _could_use(unit, c, ctx)]             # of two equal options, the smaller course is used up here
+            wanted = [c for c in _codes(r, ctx) if _could_use(unit, c, ctx)]             # of two equal options, the smaller course is used up here,
+            scarce = sum(_fills_minimum(unit.node, c, ctx) for c in wanted)              # and one the unit needs for "at least three at the 200 level" is kept for it
             size = sum(max((enrollment_credits(e, ctx.cat) or 0.0 for e in ctx.student.enrollments if ctx.class_of(e.code) == c), default=0.0) for c in wanted)
-            return (id(unit.node) not in {id(x) for x in walk(child)}, r.status != Status.SATISFIED, -(r.earned / r.weight if r.weight else 0.0), len(wanted), size, len(r.codes))
+            return (id(unit.node) not in {id(x) for x in walk(child)}, r.status != Status.SATISFIED, -(r.earned / r.weight if r.weight else 0.0), len(wanted), scarce, size, len(r.codes))
         kids = sorted(kids, key=rank)[:need]
     out = Counter()
     for child, r in kids:
         out |= _uses(sec, child, r, ctx, unit, units, done, own)
     return out
+
+
+def _fills_minimum(node, rep: str, ctx: Ctx) -> bool:
+    info = ctx.cat.info(rep)
+    return info is not None and any((s.min_courses or s.min_credits) and _matches(s, info, ctx.cat) for n in walk(node) if isinstance(n, SelectNode) for s in n.sub)
 
 
 def _could_use(unit: Unit, rep: str, ctx: Ctx) -> bool:

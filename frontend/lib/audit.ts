@@ -15,15 +15,50 @@ export function tally(n: NodeResult): Tally {
   }
   const w = n.weight, e = Math.min(n.earned, w);
   if (w <= 0) return t;
+  if (n.status === "unknown") { t.unknown += w; return t; }      // something here needs a person to confirm it: never counted as done or planned
   if (e > 0) {
     if (n.basis === "completed") t.done += e; else if (n.basis === "in_progress") t.inprog += e; else t.planned += e;
   }
   const rest = w - e;
-  if (rest > 0) { if (n.status === "unknown") t.unknown += rest; else t.missing += rest; }
+  if (rest > 0) t.missing += rest;
   return t;
 }
 export function tallyAudit(a: Audit | { sections: NodeResult[] }): Tally {
   return a.sections.reduce((acc, s) => add(acc, tally(s)), zero());
+}
+
+/** The headline number: done, in progress or planned. "100%" is a promise, so it is held at 99 while something is left to confirm or fewer credits count than the catalog asks for. */
+export function headline(a: Audit): number {
+  const t = tallyAudit(a), all = total(t);
+  const p = all ? Math.floor((100 * (t.done + t.inprog + t.planned)) / all + 1e-6) : 0;
+  return a.to_confirm?.length || a.credits_short || t.unknown > 0 ? Math.min(p, 99) : p;
+}
+
+/** Why a nearly finished audit does not say 100%, or null while there are still courses to add. */
+export function holdback(a: Audit, unit = "credits"): string | null {
+  if (tallyAudit(a).missing > 0.01) return null;
+  const parts: string[] = [];
+  if (a.to_confirm?.length) parts.push(`${a.to_confirm.length === 1 ? "one part needs" : `${a.to_confirm.length} parts need`} you or an advisor to confirm: ${a.to_confirm.join(", ")}`);
+  if (a.credits_short) parts.push(`the catalog asks for ${a.credits_required} ${unit} and ${a.credits_counted} count so far`);
+  return parts.length ? `Not 100% yet: ${parts.join("; ")}.` : null;
+}
+
+export interface Reason { slug: string; program: string; section: string; requirement: string; url?: string; confirm?: string }
+/** Every requirement a course counts toward, down to the line in the catalog it answers. */
+export function reasonsFor(audits: Audit[], code: string, names: Record<string, string>, urls: Record<string, string | undefined>): Reason[] {
+  const out: Reason[] = [];
+  for (const a of audits) for (const s of a.sections) {
+    const walk = (n: NodeResult) => {
+      if (!n.codes.includes(code) || n.status === "not_applicable") return;
+      const kids = (n.children ?? []).filter((k) => k.codes.includes(code));
+      if (kids.length) { kids.forEach(walk); return; }
+      const requirement = clean(n.label ?? (n.text === code ? s.name : n.text)) || s.name;
+      const unsure = (n.needs.confirm as string[] | undefined)?.includes(code);
+      if (!out.some((r) => r.slug === a.slug && r.section === s.name && r.requirement === requirement)) out.push({ slug: a.slug, program: names[a.slug] ?? a.slug, section: s.name, requirement, url: urls[a.slug], confirm: unsure ? n.notes.find((x) => x.startsWith("confirm that"))?.replace(/^.*? counts here: /, "") ?? "we cannot check it" : undefined });
+    };
+    walk(s);
+  }
+  return out;
 }
 
 /** What to search for when the student wants to fill this requirement. */

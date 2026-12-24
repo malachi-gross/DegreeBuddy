@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import "./migrate";
 import { api, ApiError } from "./api";
 import { useMe } from "./auth";
-import type { CourseOverride, EnrollmentIn, PlanData, PlanMeta, Slot, StudentIn } from "./types";
+import type { WaitOption, CourseOverride, EnrollmentIn, PlanData, PlanMeta, Slot, StudentIn } from "./types";
 
 export interface PlannedCourse {
   code: string; title: string; credits: number;
@@ -28,9 +28,11 @@ export const cohortOf = (e: Entry) => `${e.year}-${e.season}`;
 export const REGULAR_TERMS = 8;
 
 const KEY = "degreebuddy.plan.v2";
-/** The next fall that has not started yet (August onward counts as started). */
-const nextFall = (): Entry => { const d = new Date(); return { year: d.getMonth() >= 7 ? d.getFullYear() + 1 : d.getFullYear(), season: "fall" }; };
-export const fresh = (school: string): Plan => ({ school, entry: nextFall(), programs: [], courses: [], showSummers: false });
+/** The fall of the current school year: most visitors are enrolled already. From May on it is the coming fall, when new students plan at orientation. */
+const thisSchoolYear = (): Entry => { const d = new Date(); return { year: d.getMonth() >= 4 ? d.getFullYear() : d.getFullYear() - 1, season: "fall" }; };
+/** Start years to offer: far enough back for a fifth or sixth year, and the next two for students still in high school. */
+export const entryYears = (picked: number) => [...new Set([picked, ...Array.from({ length: 9 }, (_, i) => new Date().getFullYear() - 6 + i)])].sort((a, b) => a - b);
+export const fresh = (school: string): Plan => ({ school, entry: thisSchoolYear(), programs: [], courses: [], showSummers: false });
 
 /** Everything the server needs. Placeholders are not catalog courses, so they travel only as a credit total. */
 export function toStudent(plan: Plan): StudentIn {
@@ -40,6 +42,30 @@ export function toStudent(plan: Plan): StudentIn {
     profile: { cohort: cohortOf(plan.entry), programs: plan.programs },
     unassigned_credits: plan.courses.filter((c) => c.placeholder && c.term >= 0).reduce((s, c) => s + c.credits, 0),
   };
+}
+
+/** The plan after "take it later": the course and everything that has to follow it, in their new terms. Free-elective placeholders are not known to
+ *  the server, so when the moves push a term over its limit, whole elective blocks go to the terms that lost a course. */
+export function applyWait(courses: PlannedCourse[], wait: WaitOption, slots: Slot[], electiveCredits = 3): PlannedCourse[] {
+  const to = new Map([wait, ...wait.moves].map((m) => [m.code, m]));
+  const out = courses.map((c) => { const m = to.get(c.code); return m && !c.placeholder && c.status === "planned" && c.term === m.from_term ? { ...c, term: m.to_term } : c; });
+  const load = (list: PlannedCourse[], t: number) => list.reduce((s, c) => s + (c.term === t ? c.credits : 0), 0);
+  const max = (t: number) => slots.find((s) => s.ordinal === t)?.credit_max ?? Infinity;
+  const touched = [...new Set([...to.values()].flatMap((m) => [m.from_term, m.to_term]))].sort((a, b) => a - b);
+  for (const t of touched) {
+    for (const u of touched) {
+      const card = out.find((c) => c.placeholder && c.term === t);
+      const over = load(out, t) - max(t), room = Math.min(max(u) - load(out, u), load(courses, u) - load(out, u));     // never fill a term beyond what it held before
+      if (!card || over <= 0 || u === t || card.credits % electiveCredits) continue;
+      const blocks = Math.min(Math.ceil(over / electiveCredits), Math.floor(room / electiveCredits), Math.floor(card.credits / electiveCredits));
+      if (blocks <= 0) continue;
+      const shift = blocks * electiveCredits, there = out.find((c) => c.placeholder && c.term === u);
+      const make = (term: number, credits: number): PlannedCourse => ({ ...card, code: `FREE-ELECTIVE-T${term}`, term, credits, title: `Free electives (${credits / electiveCredits} × ${electiveCredits} cr)` });
+      out.splice(out.indexOf(card), 1, ...(card.credits > shift ? [make(t, card.credits - shift)] : []));
+      if (there) out.splice(out.indexOf(there), 1, make(u, there.credits + shift)); else out.push(make(u, shift));
+    }
+  }
+  return out;
 }
 
 /** Slots to draw: through the REGULAR_TERMS-th regular term, or further if a course sits later. */
@@ -138,10 +164,16 @@ export function usePlan(school: string | undefined, edition?: number | null) {
     return () => clearTimeout(t);
   }, [plan, signedIn, activeId, status]);
 
-  const update = useCallback((fn: (p: Plan) => Plan) => setPlan((p) => (p ? fn(p) : p)), []);
+  // ---- edits. `cur` is the newest plan even between renders, so several edits in one click build on each other
+  const cur = useRef<Plan | null>(null);
+  cur.current = plan;
+  const [undo, setUndo] = useState<{ label: string; before: Plan; after: Plan } | null>(null);
+  const update = useCallback((fn: (p: Plan) => Plan) => { if (cur.current) { cur.current = fn(cur.current); setPlan(cur.current); } }, []);
+  /** An edit that takes something away: the plan before it is kept, so one click brings it back. */
+  const undoable = useCallback((label: string, fn: (p: Plan) => Plan) => { const before = cur.current; if (!before) return; update(fn); setUndo({ label, before, after: cur.current! }); }, [update]);
   const actions = useMemo(() => ({
     addCourse: (c: PlannedCourse) => update((p) => p.courses.some((x) => x.code === c.code) ? p : { ...p, courses: [...p.courses, c] }),
-    removeCourse: (code: string) => update((p) => ({ ...p, courses: p.courses.filter((c) => c.code !== code) })),
+    removeCourse: (code: string) => undoable(`${code.startsWith("FREE-ELECTIVE") ? "Free elective" : code} removed`, (p) => ({ ...p, courses: p.courses.filter((c) => c.code !== code) })),
     moveCourse: (code: string, term: number) => update((p) => ({
       ...p, courses: p.courses.map((c) => c.code !== code ? c : { ...c, term, status: term < 0 ? "completed" : c.status === "completed" ? "planned" : c.status, source: term < 0 ? (c.source === "resident" ? "by_exam" : c.source) : "resident" }),
     })),
@@ -152,9 +184,10 @@ export function usePlan(school: string | undefined, edition?: number | null) {
     toggleProgram: (slug: string) => update((p) => ({ ...p, programs: p.programs.includes(slug) ? p.programs.filter((s) => s !== slug) : [...p.programs, slug] })),
     setEntry: (entry: Entry) => update((p) => ({ ...p, entry })),
     setShowSummers: (showSummers: boolean) => update((p) => ({ ...p, showSummers })),
-    replaceCourses: (courses: PlannedCourse[]) => update((p) => ({ ...p, courses })),
-    reset: () => update((p) => ({ ...fresh(p.school), entry: p.entry })),
-  }), [update]);
+    replaceCourses: (courses: PlannedCourse[]) => undoable("Plan changed", (p) => ({ ...p, courses })),
+    setStatuses: (codes: string[], status: PlannedCourse["status"]) => undoable(`${codes.length} course${codes.length === 1 ? "" : "s"} marked ${status === "completed" ? "done" : "in progress"}`, (p) => ({ ...p, courses: p.courses.map((c) => codes.includes(c.code) ? { ...c, status } : c) })),
+    reset: () => undoable("Plan cleared", (p) => ({ ...fresh(p.school), entry: p.entry })),
+  }), [update, undoable]);
 
   const refresh = () => refetchPlans();
   const cloud = {
@@ -207,7 +240,9 @@ export function usePlan(school: string | undefined, edition?: number | null) {
       version.current = cur.version; synced.current = null; setStatus_("saving"); setPlan({ ...plan });
     },
   };
-  return { plan, ...actions, cloud };
+  // only while nothing else has changed since: undoing later would throw that change away
+  const undoLast = undo && undo.after === plan ? { label: undo.label, run: () => { setPlan(undo.before); setUndo(null); }, dismiss: () => setUndo(null) } : null;
+  return { plan, ...actions, cloud, undoLast };
 }
 
 /** What the before-college bucket is called for this school: "Credit before <short name>", from the school pack. */

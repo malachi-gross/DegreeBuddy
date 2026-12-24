@@ -131,6 +131,7 @@ def test_swap_and_flexibility_endpoints(client_and_ids):
     assert r.status_code == 200, r.text
     d = r.json()
     assert d["dropped"] == "COMP 210" and d["term"] == 1 and {"swaps", "blocked", "needed", "message"} <= d.keys()
+    assert d["wait"]["code"] == "COMP 210" and d["wait"]["to_term"] > 1 and d["wait"]["label"] in ("flexible", "watch", "critical")
     assert c.post(url, json={"student": st, "programs": ["cs-major"], "code": "MATH 100"}).status_code == 404     # not in the plan
     assert c.post(url, json={"student": st, "programs": ["nope"], "code": "COMP 210"}).status_code == 404
     f = c.post(f"/editions/{eid}/plan/flexibility", json={"student": st, "programs": ["cs-major"], "term": 1})
