@@ -136,3 +136,21 @@ def test_a_dropped_connection_is_retried_once_and_pages_are_kept(monkeypatch):
         catalog_page.download("https://catalog.demo.edu/down")
     with pytest.raises(catalog_page.PageError):
         catalog_page.download("http://catalog.demo.edu/plain")
+
+
+def test_reviewer_sees_the_corrected_rules_that_students_get(desk, monkeypatch):
+    from degreebuddy.api import admin_routes
+    from degreebuddy.engine import EngineConfig
+    _, factory, _, c, eid = desk
+    before = c.get(f"/admin/review/{eid}/item?type=program&key=cs-major").json()
+    assert before["rule"]["corrected"] is False
+    with factory() as s:
+        label = s.get(CatalogEdition, eid).label
+    fixes = {label: {"amend": {"cs-major": [{"limit": {"kind": "other", "scope": "overall", "text": "Only one seminar.", "limits": []}}]}}}
+    monkeypatch.setattr(admin_routes, "engine_config", lambda school: EngineConfig.from_dict({"rule_fixes": fixes}))
+    after = c.get(f"/admin/review/{eid}/item?type=program&key=cs-major").json()
+    assert after["rule"]["corrected"] and after["rule"]["rules"]["constraints"][-1]["text"] == "Only one seminar."
+    assert verdict(c, eid, "approve", seen=before["seen"]).status_code == 409       # approved what they saw, or not at all
+    assert verdict(c, eid, "approve").json()["state"] == "approved"
+    with factory() as s:                                                            # the stored copy is left as it was
+        assert s.query(Program).filter_by(edition_id=eid, slug="cs-major").one().rule.rules == before["rule"]["rules"]

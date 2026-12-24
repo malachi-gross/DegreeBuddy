@@ -21,7 +21,7 @@ function Extra({ o, known }: { o: Obj; known: string[] }) {
 }
 
 /** Who a rule applies to, and other things attached to any part of it. */
-const NOTES = ["note", "when", "exempt_if", "exclusive", "timing", "min_grade", "label", "id", "type"];
+const NOTES = ["note", "when", "exempt_if", "exclusive", "timing", "min_grade", "within_terms", "label", "id", "type"];
 function Notes({ o }: { o: Obj }) {
   const when = o.when as Obj | null, ex = o.exempt_if as Obj | null;
   const out = [
@@ -29,7 +29,7 @@ function Notes({ o }: { o: Obj }) {
     o.timing === "concurrent_ok" && "Same term is OK", o.timing === "concurrent_only" && "Must be the same term",
     when && `Only if: ${when.text} (${when.kind}${list(when.values).length ? `: ${list(when.values).join(", ")}` : ""})`,
     ex && `Exempt: ${ex.text} (${ex.kind}${list(ex.values).length ? `: ${list(ex.values).join(", ")}` : ""})`,
-    o.exclusive && "May not count anywhere else", o.note && `Note: ${o.note}`,
+    o.within_terms != null && `Within the first ${o.within_terms} terms`, o.exclusive && "May not count anywhere else", o.note && `Note: ${o.note}`,
   ].filter(Boolean) as string[];
   return out.length ? <ul className="text-[13px] text-ink-2">{out.map((x) => <li key={x}>{x}</li>)}</ul> : null;
 }
@@ -84,12 +84,12 @@ export function Node({ n, titles }: { n: Obj; titles: Titles }): ReactNode {
       </div>
     );
   }
-  const head = n.type === "any_of" ? "Any one of" : n.type === "n_of" ? `Any ${n.n} of` : "All of";
+  const head = n.type === "any_of" ? "Any one of" : n.type === "n_of" ? `Any ${n.n} of` : n.distinct ? "All of, with a different course for each" : "All of";
   return (
     <div>{label}
       <p className="text-xs font-bold uppercase tracking-wide text-ink-2">{head}</p>
       <ul className="mt-1 space-y-1.5 border-l-2 border-ink/20 pl-3">{objs(n.children).map((c, i) => <li key={i}><Node n={c} titles={titles} /></li>)}</ul>
-      <Notes o={n} /><Extra o={n} known={[...NOTES, "n", "children"]} />
+      <Notes o={n} /><Extra o={n} known={[...NOTES, "n", "children", "distinct"]} />
     </div>
   );
 }
