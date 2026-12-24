@@ -3,6 +3,7 @@ simulation of proposed changes. Nothing here writes anything; the browser applie
 from __future__ import annotations
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Literal
 from pydantic import BaseModel, Field
 from degreebuddy.api.student_routes import EnrollmentIn, StudentIn, _copy
@@ -79,7 +80,8 @@ class PlanContext:
         enr = self.state.student.enrollments
         for s in self.slots(14):
             started = any(e.term == s["ordinal"] and e.status in ("completed", "in_progress") for e in enr)
-            if not s["optional"] and not started and self.term_load(s["ordinal"]) < 12:
+            over = self.cal is not None and not self.cal.slot(s["ordinal"]).open_on(date.today())
+            if not s["optional"] and not started and not over and self.term_load(s["ordinal"]) < 12:
                 return s["ordinal"]
         return 0
 

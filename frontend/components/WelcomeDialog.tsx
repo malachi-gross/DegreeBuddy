@@ -1,20 +1,22 @@
 "use client";
-import { ArrowLeft, ArrowRight, Check, ClipboardPaste, Search, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Check, ClipboardPaste, Search, Sparkles, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useDialog } from "@/lib/useDialog";
+import { entryYears } from "@/lib/plan";
+import { matchesProgram } from "@/lib/programSearch";
 import type { ProgramSummary as Program, School } from "@/lib/types";
 import { Wordmark } from "./Brand";
 import { Select } from "./controls";
 import { HeroApp } from "./HeroApp";
 import { Button } from "./ui";
 
-const STEPS = ["Start term", "Your program", "Your courses"];
+const STEPS = ["Start term", "Courses so far", "Your program"];
 
 /** First visit to a school: a full-page welcome, one question at a time. Skippable at any point; nothing here is permanent. */
-export default function WelcomePage({ school, programs, tracked, onToggle, entry, seasons, onEntry, canAutoPlan, onAutoPlan, onImport, busy, courseCount, onClose }: {
+export default function WelcomePage({ school, programs, tracked, onToggle, entry, seasons, onEntry, canAutoPlan, onAutoPlan, onImport, onCredit, busy, courseCount, onClose }: {
   school: School | null; programs: Program[]; tracked: string[]; onToggle: (slug: string) => void;
   entry: { year: number; season: string }; seasons: string[]; onEntry: (e: { year: number; season: string }) => void;
-  canAutoPlan: boolean; onAutoPlan: () => void; onImport: () => void; busy: boolean; courseCount: number; onClose: () => void;
+  canAutoPlan: boolean; onAutoPlan: () => void; onImport: () => void; onCredit: () => void; busy: boolean; courseCount: number; onClose: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   // while the import dialog is open on top of this page, Escape belongs to it
@@ -22,16 +24,18 @@ export default function WelcomePage({ school, programs, tracked, onToggle, entry
   const [step, setStep] = useState(0);
   const imported = courseCount > 0;
   const [text, setText] = useState("");
+  const [undecided, setUndecided] = useState(false);
+  const ready = tracked.length > 0 || undecided;
   const t = school?.theme;
   const name = t?.short_name ?? school?.name ?? "your school";
   const options = useMemo(() => {
     const all = programs.filter((p) => p.has_rules && p.kind !== "gen_ed");
     const q = text.trim().toLowerCase();
-    return (q ? all.filter((p) => p.name.toLowerCase().includes(q)) : all.filter((p) => p.kind === "major")).slice(0, 6);
+    return (q ? all.filter((p) => matchesProgram(p.name, q)) : all.filter((p) => p.kind === "major")).slice(0, 6);
   }, [programs, text]);
   const names = Object.fromEntries(programs.map((p) => [p.slug, p.name]));
   const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-  const years = [...new Set([entry.year, ...Array.from({ length: 8 }, (_, i) => new Date().getFullYear() - 3 + i)])].sort();
+  const years = entryYears(entry.year);
   const back = step > 0 && <Button variant="secondary" size="lg" onClick={() => setStep(step - 1)}><ArrowLeft size={15} aria-hidden />Back</Button>;
   const choice = "flex w-full items-start gap-3 rounded-xl border-2 border-ink bg-surface px-4 py-3.5 text-left hover:-translate-y-0.5 hover:shadow-pop disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:shadow-none";
   return (
@@ -50,7 +54,7 @@ export default function WelcomePage({ school, programs, tracked, onToggle, entry
           <div>
             <p className="text-sm font-bold text-ink-2" aria-live="polite">Step {step + 1} of {STEPS.length} · {STEPS[step]}</p>
             <h1 id="welcome-title" className="mt-1 font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-[2.6rem]">
-              {step === 0 ? <>Welcome to DegreeBuddy at {name}</> : step === 1 ? "What are you studying?" : imported ? "Now plan the rest" : "Add the courses you have"}
+              {step === 0 ? <>Welcome to DegreeBuddy at {name}</> : step === 1 ? "What have you taken so far?" : "What are you studying?"}
             </h1>
             {step === 0 && (
               <>
@@ -64,6 +68,16 @@ export default function WelcomePage({ school, programs, tracked, onToggle, entry
             )}
             {step === 1 && (
               <>
+                <p className="mt-3 text-base text-ink-2">{imported ? <><b className="text-ink"><Check size={15} className="mr-1 inline text-ok" aria-hidden />{courseCount} course{courseCount === 1 ? "" : "s"} added to your plan.</b> Add more, or go on.</> : "Requirements you have already met will not be planned again."}</p>
+                <div className="mt-4 space-y-2.5">
+                  <button className={choice} onClick={onImport}><ClipboardPaste size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">{imported ? "Import more courses" : "Import my courses"}</b><span className="text-sm text-ink-2">Paste or upload a transcript, degree audit or course list.</span></span></button>
+                  <button className={choice} onClick={onCredit}><BadgeCheck size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Add AP, placement or transfer credit</b><span className="text-sm text-ink-2">Search for the {name} course your score or class counts as.</span></span></button>
+                </div>
+                <div className="mt-6 flex flex-wrap gap-2">{back}<Button variant="primary" size="lg" onClick={() => setStep(2)}>{imported ? "Next" : "I have none yet"}<ArrowRight size={15} aria-hidden /></Button></div>
+              </>
+            )}
+            {step === 2 && (
+              <>
                 <p className="mt-3 text-base text-ink-2">Pick one or more majors or minors. You can change them later.</p>
                 <label className="mt-4 flex items-center gap-2 rounded-md border-2 border-ink bg-surface px-3.5 py-2.5 focus-within:shadow-pop"><Search size={16} aria-hidden /><span className="sr-only">Search majors and minors</span>
                   <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search majors and minors" className="min-w-0 flex-1 bg-transparent text-sm outline-none focus-visible:!outline-none" /></label>
@@ -74,31 +88,14 @@ export default function WelcomePage({ school, programs, tracked, onToggle, entry
                   {options.length === 0 && <li className="px-1 text-sm text-ink-2">No matching program has requirements loaded yet.</li>}
                 </ul>
                 {tracked.length > 0 && <p className="mt-3 text-sm font-semibold">Picked: <span className="text-ink-2">{tracked.map((s) => names[s] ?? s).join(", ")}</span></p>}
-                <div className="mt-6 flex flex-wrap gap-2">{back}<Button variant="primary" size="lg" disabled={tracked.length === 0} onClick={() => setStep(2)}>Next<ArrowRight size={15} aria-hidden /></Button></div>
-              </>
-            )}
-            {step === 2 && (
-              <>
-                <p className="mt-3 text-base text-ink-2">{imported ? <><b className="text-ink"><Check size={15} className="mr-1 inline text-ok" aria-hidden />{courseCount} course{courseCount === 1 ? "" : "s"} added to your plan.</b> Auto-plan keeps them and fills the remaining terms around your requirements.</> : "Bring in what you have taken, or let Auto-plan lay out every term."}</p>
-                <div className="mt-4 space-y-2.5">
-                  {imported ? (
-                    <>
-                      <button className={choice} disabled={!canAutoPlan} onClick={() => { onClose(); onAutoPlan(); }}><Sparkles size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Plan the rest of my degree</b><span className="text-sm text-ink-2">Auto-plan schedules what is left, term by term.</span></span></button>
-                      <button className={choice} onClick={onImport}><ClipboardPaste size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Import more courses</b><span className="text-sm text-ink-2">Add another transcript or list.</span></span></button>
-                    </>
-                  ) : (
-                    <>
-                      <button className={choice} onClick={onImport}><ClipboardPaste size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Import courses I&apos;ve taken</b><span className="text-sm text-ink-2">Paste a transcript, degree audit or course list. You can plan the rest right after.</span></span></button>
-                      <button className={choice} disabled={!canAutoPlan} onClick={() => { onClose(); onAutoPlan(); }}><Sparkles size={20} className="mt-0.5 shrink-0" aria-hidden /><span><b className="block">Build my plan</b><span className="text-sm text-ink-2">Auto-plan fills every term around your requirements.</span></span></button>
-                    </>
-                  )}
-                </div>
-                {!canAutoPlan && <p role="note" className="mt-3 text-sm text-ink-2">Auto-plan is off for your program: we could not read its requirements reliably enough to plan from.</p>}
-                <div className="mt-6 flex flex-wrap items-center gap-3">{!imported && back}<button onClick={onClose} className="text-sm font-bold underline underline-offset-2">{imported ? "Go to my plan and finish it myself" : "Start with an empty plan"}</button></div>
+                {tracked.length === 0 && <button onClick={() => setUndecided(!undecided)} aria-pressed={undecided} className={`mt-3 flex w-full items-center justify-between gap-2 rounded-lg border-2 px-3.5 py-2.5 text-left text-sm font-semibold ${undecided ? "border-ink bg-ink text-on-ink" : "border-ink/40 bg-surface hover:bg-tint"}`}><span>I&apos;m undecided<span className={`block font-normal ${undecided ? "" : "text-ink-2"}`}>Start with general education. You can compare majors with What if… any time.</span></span>{undecided && <Check size={15} aria-hidden />}</button>}
+                {ready && !canAutoPlan && <p role="note" className="mt-3 text-sm text-ink-2">Auto-plan is off here: we could not read these requirements reliably enough to plan from.</p>}
+                <div className="mt-6 flex flex-wrap items-center gap-2">{back}<Button variant="primary" size="lg" disabled={!ready || !canAutoPlan} onClick={() => { onClose(); onAutoPlan(); }}><Sparkles size={15} aria-hidden />{imported ? "Plan the rest of my degree" : "Build my plan"}</Button></div>
+                <button onClick={onClose} className="mt-4 text-sm font-bold underline underline-offset-2">{imported ? "Go to my plan and finish it myself" : "Start with an empty plan"}</button>
               </>
             )}
           </div>
-          <div className="hidden min-w-0 lg:block"><HeroApp school={school} doneTerms={step === 2 ? 2 : 0} /></div>
+          <div className="hidden min-w-0 lg:block"><HeroApp school={school} doneTerms={step >= 1 ? 2 : 0} /></div>
         </div>
       </div>
     </div>

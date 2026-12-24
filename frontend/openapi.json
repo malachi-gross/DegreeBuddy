@@ -159,6 +159,54 @@
     }
    }
   },
+  "/editions/{edition_id}/plan/links": {
+   "post": {
+    "summary": "Links",
+    "description": "Which of these courses each one names in its prerequisites: the lines of the plan map. The page compares terms itself, so moving a\ncourse needs no new request.",
+    "operationId": "links_editions__edition_id__plan_links_post",
+    "parameters": [
+     {
+      "name": "edition_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Edition Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LinksIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/editions/{edition_id}/plan/generate": {
    "post": {
     "summary": "Generate",
@@ -181,6 +229,102 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/GenerateIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/editions/{edition_id}/plan/swaps": {
+   "post": {
+    "summary": "Swaps",
+    "description": "Replacements for one planned course (it is full, cancelled, clashes). Each is checked with the audit and the prerequisites; nothing is saved.",
+    "operationId": "swaps_editions__edition_id__plan_swaps_post",
+    "parameters": [
+     {
+      "name": "edition_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Edition Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SwapIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/editions/{edition_id}/plan/flexibility": {
+   "post": {
+    "summary": "Flexibility",
+    "description": "\"What if I don't get in?\" for every planned course of one term: flexible, watch or critical, with the replacements behind each label.",
+    "operationId": "flexibility_editions__edition_id__plan_flexibility_post",
+    "parameters": [
+     {
+      "name": "edition_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Edition Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FlexIn"
        }
       }
      }
@@ -320,7 +464,7 @@
          "type": "null"
         }
        ],
-       "title": "X-DegreeBuddy-Csrf"
+       "title": "X-Degreebuddy-Csrf"
       }
      }
     ],
@@ -374,7 +518,7 @@
          "type": "null"
         }
        ],
-       "title": "X-DegreeBuddy-Csrf"
+       "title": "X-Degreebuddy-Csrf"
       }
      }
     ],
@@ -428,7 +572,7 @@
          "type": "null"
         }
        ],
-       "title": "X-DegreeBuddy-Csrf"
+       "title": "X-Degreebuddy-Csrf"
       }
      },
      {
@@ -488,7 +632,7 @@
          "type": "null"
         }
        ],
-       "title": "X-DegreeBuddy-Csrf"
+       "title": "X-Degreebuddy-Csrf"
       }
      },
      {
@@ -635,7 +779,7 @@
          "type": "null"
         }
        ],
-       "title": "X-DegreeBuddy-Csrf"
+       "title": "X-Degreebuddy-Csrf"
       }
      },
      {
@@ -737,7 +881,7 @@
          "type": "null"
         }
        ],
-       "title": "X-DegreeBuddy-Csrf"
+       "title": "X-Degreebuddy-Csrf"
       }
      },
      {
@@ -867,7 +1011,7 @@
          "type": "null"
         }
        ],
-       "title": "X-DegreeBuddy-Csrf"
+       "title": "X-Degreebuddy-Csrf"
       }
      },
      {
@@ -944,7 +1088,7 @@
          "type": "null"
         }
        ],
-       "title": "X-DegreeBuddy-Csrf"
+       "title": "X-Degreebuddy-Csrf"
       }
      },
      {
@@ -1066,7 +1210,7 @@
          "type": "null"
         }
        ],
-       "title": "X-DegreeBuddy-Csrf"
+       "title": "X-Degreebuddy-Csrf"
       }
      },
      {
@@ -1118,6 +1262,662 @@
     }
    }
   },
+  "/shares": {
+   "post": {
+    "summary": "Create Share",
+    "operationId": "create_share_shares_post",
+    "parameters": [
+     {
+      "name": "x-degreebuddy-csrf",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Degreebuddy-Csrf"
+      }
+     },
+     {
+      "name": "pf_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pf Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShareCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "summary": "List Shares",
+    "operationId": "list_shares_shares_get",
+    "parameters": [
+     {
+      "name": "pf_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pf Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/shares/{share_id}": {
+   "delete": {
+    "summary": "Revoke Share",
+    "operationId": "revoke_share_shares__share_id__delete",
+    "parameters": [
+     {
+      "name": "share_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Share Id"
+      }
+     },
+     {
+      "name": "x-degreebuddy-csrf",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Degreebuddy-Csrf"
+      }
+     },
+     {
+      "name": "pf_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pf Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/shared/{token}": {
+   "get": {
+    "summary": "Read Share",
+    "operationId": "read_share_shared__token__get",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/editions/{edition_id}/registration": {
+   "post": {
+    "summary": "Start",
+    "operationId": "start_editions__edition_id__registration_post",
+    "parameters": [
+     {
+      "name": "edition_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Edition Id"
+      }
+     },
+     {
+      "name": "x-degreebuddy-csrf",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Degreebuddy-Csrf"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StartIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/registration/{token}": {
+   "get": {
+    "summary": "Read",
+    "operationId": "read_registration__token__get",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/registration/{token}/tap": {
+   "post": {
+    "summary": "Tap",
+    "operationId": "tap_registration__token__tap_post",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     },
+     {
+      "name": "x-degreebuddy-csrf",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Degreebuddy-Csrf"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TapIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/registration/{token}/swap": {
+   "post": {
+    "summary": "Swap",
+    "operationId": "swap_registration__token__swap_post",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     },
+     {
+      "name": "x-degreebuddy-csrf",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Degreebuddy-Csrf"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SwapChoiceIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/editions/{edition_id}/import": {
+   "post": {
+    "summary": "Import Courses",
+    "operationId": "import_courses_editions__edition_id__import_post",
+    "parameters": [
+     {
+      "name": "edition_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Edition Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_import_courses_editions__edition_id__import_post"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/advisor/status": {
+   "get": {
+    "summary": "Status",
+    "operationId": "status_advisor_status_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/advisor/stream": {
+   "post": {
+    "summary": "Stream",
+    "operationId": "stream_advisor_stream_post",
+    "parameters": [
+     {
+      "name": "x-degreebuddy-csrf",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Degreebuddy-Csrf"
+      }
+     },
+     {
+      "name": "pf_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pf Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StreamIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/advisor/turn/{turn_id}/state": {
+   "post": {
+    "summary": "Turn State",
+    "operationId": "turn_state_advisor_turn__turn_id__state_post",
+    "parameters": [
+     {
+      "name": "turn_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Turn Id"
+      }
+     },
+     {
+      "name": "x-degreebuddy-csrf",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Degreebuddy-Csrf"
+      }
+     },
+     {
+      "name": "pf_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pf Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlanState"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/health": {
    "get": {
     "summary": "Health",
@@ -1137,6 +1937,7 @@
   "/schools": {
    "get": {
     "summary": "Schools",
+    "description": "Every page waits for this list and it changes only when a catalog is published, so it is kept for a minute.",
     "operationId": "schools_schools_get",
     "responses": {
      "200": {
@@ -1185,15 +1986,57 @@
       "in": "query",
       "required": false,
       "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "default": [],
+       "title": "Subject"
+      }
+     },
+     {
+      "name": "level",
+      "in": "query",
+      "required": false,
+      "schema": {
        "anyOf": [
         {
-         "type": "string"
+         "type": "integer"
         },
         {
          "type": "null"
         }
        ],
-       "title": "Subject"
+       "title": "Level"
+      }
+     },
+     {
+      "name": "level_min",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Level Min"
+      }
+     },
+     {
+      "name": "attr",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "default": [],
+       "title": "Attr"
       }
      },
      {
@@ -1215,6 +2058,82 @@
        "type": "integer",
        "default": 0,
        "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/editions/{edition_id}/attributes": {
+   "get": {
+    "summary": "Attributes",
+    "description": "Filterable course attribute values with counts, most common first (keys come from the school's filter_attributes).",
+    "operationId": "attributes_editions__edition_id__attributes_get",
+    "parameters": [
+     {
+      "name": "edition_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Edition Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/editions/{edition_id}/subjects": {
+   "get": {
+    "summary": "Subjects",
+    "description": "Subject codes with course counts (for catalog filters).",
+    "operationId": "subjects_editions__edition_id__subjects_get",
+    "parameters": [
+     {
+      "name": "edition_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Edition Id"
       }
      }
     ],
@@ -1264,6 +2183,349 @@
       }
      }
     ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/review/editions": {
+   "get": {
+    "summary": "Editions",
+    "operationId": "editions_admin_review_editions_get",
+    "parameters": [
+     {
+      "name": "pf_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pf Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/review/{edition_id}/items": {
+   "get": {
+    "summary": "Items",
+    "description": "Everything with rules to check. Courses the catalog lists without any requisites have nothing to compare, so they are left out.",
+    "operationId": "items_admin_review__edition_id__items_get",
+    "parameters": [
+     {
+      "name": "edition_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Edition Id"
+      }
+     },
+     {
+      "name": "type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "program",
+        "course"
+       ],
+       "type": "string",
+       "default": "program",
+       "title": "Type"
+      }
+     },
+     {
+      "name": "pf_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pf Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/review/{edition_id}/item": {
+   "get": {
+    "summary": "Item",
+    "operationId": "item_admin_review__edition_id__item_get",
+    "parameters": [
+     {
+      "name": "edition_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Edition Id"
+      }
+     },
+     {
+      "name": "type",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "enum": [
+        "program",
+        "course"
+       ],
+       "type": "string",
+       "title": "Type"
+      }
+     },
+     {
+      "name": "key",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 160,
+       "title": "Key"
+      }
+     },
+     {
+      "name": "pf_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pf Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/review/{edition_id}/source": {
+   "get": {
+    "summary": "Source",
+    "operationId": "source_admin_review__edition_id__source_get",
+    "parameters": [
+     {
+      "name": "edition_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Edition Id"
+      }
+     },
+     {
+      "name": "type",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "enum": [
+        "program",
+        "course"
+       ],
+       "type": "string",
+       "title": "Type"
+      }
+     },
+     {
+      "name": "key",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 160,
+       "title": "Key"
+      }
+     },
+     {
+      "name": "pf_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pf Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/review/{edition_id}/verdict": {
+   "post": {
+    "summary": "Verdict",
+    "operationId": "verdict_admin_review__edition_id__verdict_post",
+    "parameters": [
+     {
+      "name": "edition_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Edition Id"
+      }
+     },
+     {
+      "name": "x-degreebuddy-csrf",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Degreebuddy-Csrf"
+      }
+     },
+     {
+      "name": "pf_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pf Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Verdict"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -1541,6 +2803,24 @@
     ],
     "title": "AuditIn"
    },
+   "Body_import_courses_editions__edition_id__import_post": {
+    "properties": {
+     "files": {
+      "items": {
+       "type": "string",
+       "format": "binary",
+       "contentMediaType": "application/octet-stream"
+      },
+      "type": "array",
+      "title": "Files"
+     }
+    },
+    "type": "object",
+    "required": [
+     "files"
+    ],
+    "title": "Body_import_courses_editions__edition_id__import_post"
+   },
    "CourseData": {
     "properties": {
      "code": {
@@ -1588,6 +2868,28 @@
       "type": "boolean",
       "title": "Placeholder",
       "default": false
+     },
+     "override": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OverrideData"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "grade_floor": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 3
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Grade Floor"
      }
     },
     "additionalProperties": false,
@@ -1675,6 +2977,28 @@
       ],
       "title": "Source",
       "default": "resident"
+     },
+     "override": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OverrideIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "grade_floor": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 3
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Grade Floor"
      }
     },
     "additionalProperties": false,
@@ -1835,6 +3159,36 @@
     "title": "Filter",
     "description": "One term of a pool. Fields AND together; list values inside one field OR together."
    },
+   "FlexIn": {
+    "properties": {
+     "student": {
+      "$ref": "#/components/schemas/StudentIn"
+     },
+     "programs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Programs"
+     },
+     "term": {
+      "type": "integer",
+      "maximum": 40.0,
+      "minimum": 0.0,
+      "title": "Term"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "student",
+     "programs",
+     "term"
+    ],
+    "title": "FlexIn"
+   },
    "GenerateIn": {
     "properties": {
      "student": {
@@ -1874,6 +3228,106 @@
     "type": "object",
     "title": "HTTPValidationError"
    },
+   "LinksIn": {
+    "properties": {
+     "codes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 400,
+      "title": "Codes"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "codes"
+    ],
+    "title": "LinksIn"
+   },
+   "OverrideData": {
+    "properties": {
+     "confirmed": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 10,
+      "title": "Confirmed"
+     },
+     "substitutes": {
+      "items": {
+       "$ref": "#/components/schemas/SubData"
+      },
+      "type": "array",
+      "maxItems": 10,
+      "title": "Substitutes"
+     },
+     "dismissed": {
+      "type": "boolean",
+      "title": "Dismissed",
+      "default": false
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "OverrideData",
+    "description": "The student's own override of a course's requisite warnings (stored with the plan; never shared)."
+   },
+   "OverrideIn": {
+    "properties": {
+     "confirmed": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 10,
+      "title": "Confirmed"
+     },
+     "substitutes": {
+      "items": {
+       "$ref": "#/components/schemas/SubstituteIn"
+      },
+      "type": "array",
+      "maxItems": 10,
+      "title": "Substitutes"
+     },
+     "dismissed": {
+      "type": "boolean",
+      "title": "Dismissed",
+      "default": false
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "OverrideIn",
+    "description": "What the student says about this course's requisites (their own claim, not verified)."
+   },
    "PlanCreate": {
     "properties": {
      "name": {
@@ -1907,6 +3361,13 @@
    },
    "PlanData": {
     "properties": {
+     "v": {
+      "type": "integer",
+      "maximum": 2.0,
+      "minimum": 1.0,
+      "title": "V",
+      "default": 2
+     },
      "entry": {
       "$ref": "#/components/schemas/EntryData"
      },
@@ -1991,17 +3452,81 @@
       "title": "Lock Planned",
       "default": true
      },
+     "move": {
+      "items": {
+       "type": "string",
+       "maxLength": 20
+      },
+      "type": "array",
+      "maxItems": 60,
+      "title": "Move"
+     },
+     "max_credits": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 24.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Credits"
+     },
+     "light_seasons": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "fall",
+        "spring",
+        "winter"
+       ]
+      },
+      "type": "array",
+      "maxItems": 3,
+      "title": "Light Seasons"
+     },
      "time_limit_s": {
       "type": "number",
       "maximum": 30.0,
       "minimum": 1.0,
       "title": "Time Limit S",
       "default": 15.0
+     },
+     "use_offerings": {
+      "type": "boolean",
+      "title": "Use Offerings",
+      "default": true
      }
     },
     "additionalProperties": false,
     "type": "object",
     "title": "PlanOptionsIn"
+   },
+   "PlanState": {
+    "properties": {
+     "edition_id": {
+      "type": "integer",
+      "title": "Edition Id"
+     },
+     "student": {
+      "$ref": "#/components/schemas/StudentIn"
+     },
+     "show_summers": {
+      "type": "boolean",
+      "title": "Show Summers",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "edition_id",
+     "student"
+    ],
+    "title": "PlanState",
+    "description": "What the browser sends with every turn (and again while a turn runs, when the plan changes)."
    },
    "PlanUpdate": {
     "properties": {
@@ -2234,6 +3759,119 @@
     ],
     "title": "Restore"
    },
+   "ShareCreate": {
+    "properties": {
+     "plan_id": {
+      "type": "string",
+      "maxLength": 32,
+      "minLength": 1,
+      "title": "Plan Id"
+     },
+     "days": {
+      "type": "integer",
+      "maximum": 365.0,
+      "minimum": 1.0,
+      "title": "Days",
+      "default": 90
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "plan_id"
+    ],
+    "title": "ShareCreate"
+   },
+   "StartIn": {
+    "properties": {
+     "student": {
+      "$ref": "#/components/schemas/StudentIn"
+     },
+     "programs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Programs"
+     },
+     "term": {
+      "type": "integer",
+      "maximum": 40.0,
+      "minimum": 0.0,
+      "title": "Term"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "student",
+     "programs",
+     "term"
+    ],
+    "title": "StartIn"
+   },
+   "StreamIn": {
+    "properties": {
+     "messages": {
+      "items": {
+       "$ref": "#/components/schemas/StreamMsg"
+      },
+      "type": "array",
+      "maxItems": 24,
+      "minItems": 1,
+      "title": "Messages"
+     },
+     "state": {
+      "$ref": "#/components/schemas/PlanState"
+     },
+     "turn_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{8,64}$",
+      "title": "Turn Id"
+     },
+     "changes": {
+      "type": "string",
+      "maxLength": 800,
+      "title": "Changes",
+      "default": ""
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "messages",
+     "state",
+     "turn_id"
+    ],
+    "title": "StreamIn",
+    "description": "One conversational turn. `state` is the plan exactly as the page holds it right now; `changes` is a short note of what the\nstudent edited on the page since the last message."
+   },
+   "StreamMsg": {
+    "properties": {
+     "role": {
+      "type": "string",
+      "enum": [
+       "user",
+       "assistant"
+      ],
+      "title": "Role"
+     },
+     "content": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Content"
+     }
+    },
+    "type": "object",
+    "required": [
+     "role",
+     "content"
+    ],
+    "title": "StreamMsg"
+   },
    "StudentIn": {
     "properties": {
      "enrollments": {
@@ -2258,6 +3896,144 @@
     "additionalProperties": false,
     "type": "object",
     "title": "StudentIn"
+   },
+   "SubData": {
+    "properties": {
+     "need": {
+      "type": "string",
+      "maxLength": 24,
+      "title": "Need"
+     },
+     "taken": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 24
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Taken"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "need"
+    ],
+    "title": "SubData"
+   },
+   "SubstituteIn": {
+    "properties": {
+     "need": {
+      "type": "string",
+      "title": "Need"
+     },
+     "taken": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Taken"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "need"
+    ],
+    "title": "SubstituteIn"
+   },
+   "SwapChoiceIn": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "maxLength": 24,
+      "title": "Code"
+     },
+     "to": {
+      "type": "string",
+      "maxLength": 24,
+      "title": "To"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "code",
+     "to",
+     "version"
+    ],
+    "title": "SwapChoiceIn"
+   },
+   "SwapIn": {
+    "properties": {
+     "student": {
+      "$ref": "#/components/schemas/StudentIn"
+     },
+     "programs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Programs"
+     },
+     "code": {
+      "type": "string",
+      "maxLength": 24,
+      "title": "Code"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "student",
+     "programs",
+     "code"
+    ],
+    "title": "SwapIn"
+   },
+   "TapIn": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "maxLength": 24,
+      "title": "Code"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "got_it",
+       "full",
+       "undo",
+       "skip"
+      ],
+      "title": "Action"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "code",
+     "action",
+     "version"
+    ],
+    "title": "TapIn"
    },
    "TokenIn": {
     "properties": {
@@ -2314,6 +4090,52 @@
      "type"
     ],
     "title": "ValidationError"
+   },
+   "Verdict": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "enum": [
+       "program",
+       "course"
+      ],
+      "title": "Type"
+     },
+     "key": {
+      "type": "string",
+      "maxLength": 160,
+      "title": "Key"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "approve",
+       "flag",
+       "undo"
+      ],
+      "title": "Action"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 1000,
+      "title": "Note",
+      "default": ""
+     },
+     "seen": {
+      "type": "string",
+      "maxLength": 64,
+      "title": "Seen"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "type",
+     "key",
+     "action",
+     "seen"
+    ],
+    "title": "Verdict"
    }
   }
  }

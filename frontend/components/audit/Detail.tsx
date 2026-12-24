@@ -1,7 +1,7 @@
 "use client";
 import { ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { nextSteps, tally, tallyAudit, toConfirm } from "@/lib/audit";
+import { headline, holdback, nextSteps, tally, tallyAudit, toConfirm } from "@/lib/audit";
 import type { Audit, PoolRequest, SectionResult } from "@/lib/types";
 import { StatusChip } from "../ui";
 import { Requirement } from "./Requirement";
@@ -53,8 +53,7 @@ export default function Detail({ audits, names, urls, kinds, initial, section, o
   const sorted = grid ? secs : [...secs].sort((x, y) => rank(x) - rank(y));
   const steps = nextSteps(a), confirm = toConfirm(a), unmet = a.constraints.filter((c) => c.status === "unsatisfied");
   const t = tallyAudit(a), low = a.trust === "low";
-  const tsum = t.done + t.inprog + t.planned + t.unknown + t.missing;
-  const pctDone = tsum ? Math.round((100 * (t.done + t.inprog + t.planned)) / tsum) : 0;
+  const pctDone = headline(a), held = holdback(a);
   return (
     <div className="fixed inset-0 z-40 bg-ink/40 p-2 sm:p-5" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={`Full audit: ${names[a.slug] ?? a.slug}`} className="mx-auto flex h-full max-w-6xl flex-col rounded-xl bg-canvas border-2 border-ink shadow-pop">
@@ -70,6 +69,7 @@ export default function Detail({ audits, names, urls, kinds, initial, section, o
             <div className="flex flex-wrap items-center gap-3"><h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{names[a.slug] ?? a.slug}</h2>{!low && <StatusChip status={a.status} />}</div>
             <TrustNote trust={a.trust} url={urls[a.slug]} className="mt-2" />
             {!low && <div className="mt-3 flex max-w-2xl items-center gap-4"><div className="min-w-0 flex-1"><SegBar t={t} label="Overall progress" tall /><Legend t={t} /></div><span className="font-display text-4xl font-bold tabular-nums" aria-label={`${pctDone} percent complete or planned`}>{pctDone}%</span></div>}
+            {!low && held && <p role="note" className="mt-3 max-w-2xl rounded-lg border-2 border-part bg-warn-bg px-3 py-2 text-sm">{held}</p>}
             {a.credits_required && <p className="mt-2 text-sm text-ink-2">The catalog states a {a.credits_required}-credit total; {a.credits_counted} credits are counted in the requirements listed below.</p>}
             {Object.entries(a.alternatives).map(([g, v]) => <p key={g} className="mt-1 text-sm text-ink-2">Best-fit option: <strong>{v.chosen}</strong>. Other options: {Object.entries(v.tracks).filter(([k]) => k !== v.chosen).map(([k, x]) => x.percent == null ? k : `${k} (${Math.round(x.percent)}%)`).join("; ") || "none"}</p>)}
           </header>

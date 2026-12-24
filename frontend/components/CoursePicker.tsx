@@ -44,6 +44,7 @@ export default function CoursePicker({ edition, term: initialTerm, slots, have, 
           </label>
           <Select label="Add to" prefix="Add to" value={term} onChange={setTerm} options={[{ value: -1, label: beforeLabel(school) }, ...slots.map((sl) => ({ value: sl.ordinal, label: sl.label }))]} />
         </div>
+        {term < 0 && !suggest && <p className="text-sm text-ink-2">Search for the {school?.theme?.short_name ?? school?.name ?? "college"} course your credit counts as, not the exam. Your score report, transfer evaluation or transcript names it.</p>}
         <ul className="-mx-1 flex-1 overflow-y-auto px-1">
           {!suggest && q.length < 2 && <li className="px-2 py-6 text-center text-ink-2">Type at least two characters.</li>}
           {loading && <li className="px-2 py-6 text-center text-ink-2">Searching…</li>}

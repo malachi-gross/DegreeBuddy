@@ -40,6 +40,8 @@ class SchoolConfig:
     registration: dict = field(default_factory=dict)     # registration windows, e.g. {"windows": [{"term": "fall-2027", "opens": "2027-04-04", "note": "by class year"}]}; dates are data, never hard-coded
     supports: dict[str, bool] = field(default_factory=dict)  # feature flags per school: "offering_history", "seat_readings", "audit_import", "linked_sections"; absent means False
     equivalents: tuple[Equivalent, ...] = ()             # published test-credit and transfer equivalents
+    rule_fixes: dict = field(default_factory=dict)       # corrections to machine-read rules per catalog year (core/fixes.py); used from the code, not copied to the database
+    section_only_attributes: dict[str, str] = field(default_factory=dict)  # {"ns:VALUE": "why"}: a tag only special sections of a course earn; also used from the code
     sharing_rules: dict = field(default_factory=dict)    # how double-counting works: {"default": "no_double_count", "notes": ...}; rule-level overrides live in the rules
     make_history_source: Callable[[], CourseSource] | None = None   # reads this school's schedule history (offerings/); None = no reader yet
     sample_plan: tuple = ()                              # the landing-page hero: terms of (code, title, kind) with kind 0 major, 1 math/science, 2 general education, 3 elective

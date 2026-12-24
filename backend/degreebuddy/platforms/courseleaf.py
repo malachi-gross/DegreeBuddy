@@ -109,6 +109,17 @@ def parse_courseblocks(html: str) -> list[dict]:
     return out
 
 
+def cell_courses(code_td: Tag | None) -> tuple[Tag | None, dict]:
+    """The first course link of a table's code cell, and what else the cell says. "CHEM 102 & 102L" is two links in one cell and both courses
+    are required: the others come back as {"with_codes": [["CHEM 102L"]]}, one list per extra course (its codes across cross-listings)."""
+    links = code_td.select("a.bubblelink") if code_td else []
+    if not links:
+        return None, {}
+    full = lambda a: clean(a.get("title", a.get_text()))
+    more = list(dict.fromkeys(full(a) for a in links[1:] if full(a) != full(links[0])))
+    return links[0], {"with_codes": [expand_codes(c) for c in more]} if more and "&" in code_td.get_text() else {}
+
+
 def parse_courselist(html: str) -> dict:
     """Requirement table (table.sc_courselist) + footnotes + sample plan grid."""
     soup = BeautifulSoup(html, "lxml")
@@ -123,7 +134,7 @@ def parse_courselist(html: str) -> dict:
                 rows.append({"kind": "header", "text": clean(tr.get_text(" "))})
                 continue
             code_td = tr.select_one("td.codecol")
-            link = code_td.select_one("a.bubblelink") if code_td else None
+            link, more = cell_courses(code_td)
             sups = [clean(s.get_text()) for s in tr.select("sup")]
             hours = clean(tds[-1].get_text()) if tds and "hourscol" in (tds[-1].get("class") or []) else None
             title_td = tds[1] if len(tds) > 1 else None
@@ -131,7 +142,7 @@ def parse_courselist(html: str) -> dict:
                 title = clean(title_td.get_text(" ")) if title_td else ""
                 for s in sups:
                     title = re.sub(rf"\s*{re.escape(s)}\s*$", "", title)
-                rows.append({"kind": "or_course" if "orclass" in cls else "course", "code": clean(link.get("title", link.get_text())), "codes": expand_codes(clean(link.get("title", link.get_text()))), "title": title, "credits": hours, "footnotes": [x for x in sups if x]})
+                rows.append({"kind": "or_course" if "orclass" in cls else "course", "code": clean(link.get("title", link.get_text())), "codes": expand_codes(clean(link.get("title", link.get_text()))), "title": title, "credits": hours, "footnotes": [x for x in sups if x], **more})
             else:
                 text = clean(tr.get_text(" "))
                 if text:
@@ -167,7 +178,7 @@ def table_rows(table: Tag) -> list[dict]:
             rows.append({"kind": "header", "text": clean(tr.get_text(" "))})
             continue
         code_td = tr.select_one("td.codecol")
-        link = code_td.select_one("a.bubblelink") if code_td else None
+        link, more = cell_courses(code_td)
         sups = [clean(x.get_text()) for x in tr.select("sup")]
         hours = clean(tds[-1].get_text()) if tds and "hourscol" in (tds[-1].get("class") or []) else None
         if link:
@@ -176,7 +187,7 @@ def table_rows(table: Tag) -> list[dict]:
             for sp in sups:
                 title = re.sub(rf"\s*{re.escape(sp)}\s*$", "", title)
             full = clean(link.get("title", link.get_text()))
-            rows.append({"kind": "or_course" if "orclass" in cls else "course", "codes": expand_codes(full), "title": title, "credits": hours or None, "footnotes": [x for x in sups if x]})
+            rows.append({"kind": "or_course" if "orclass" in cls else "course", "codes": expand_codes(full), "title": title, "credits": hours or None, "footnotes": [x for x in sups if x], **more})
         else:
             text = clean(tr.get_text(" "))
             if text:

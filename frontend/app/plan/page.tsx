@@ -17,6 +17,9 @@ import Board, { UnitContext, type Tag } from "@/components/Board";
 import PlanMap from "@/components/PlanMap";
 import ImportDialog from "@/components/ImportDialog";
 import WhatIf from "@/components/WhatIf";
+import CourseDialog from "@/components/CourseDialog";
+import RightNow from "@/components/RightNow";
+import UndoToast from "@/components/UndoToast";
 import Onboarding from "@/components/Onboarding";
 import WelcomeDialog from "@/components/WelcomeDialog";
 import { Button, PlanSkeleton } from "@/components/ui";
@@ -25,7 +28,8 @@ import { api } from "@/lib/api";
 import PlanBar from "@/components/PlanBar";
 import { Menu, Popover } from "@/components/Menu";
 import DecisionsPanel, { DecisionsContext, decisionCount } from "@/components/DecisionsPanel";
-import { beforeLabel, cohortOf, toStudent, usePlan, visibleSlots, type PlannedCourse } from "@/lib/plan";
+import { reasonsFor } from "@/lib/audit";
+import { beforeLabel, cohortOf, entryYears, toStudent, usePlan, visibleSlots, type PlannedCourse } from "@/lib/plan";
 import PrintSheet from "@/components/PrintSheet";
 import type { Audit, GeneratedPlan, NodeResult, PlanOptions, PoolRequest, StudentIn } from "@/lib/types";
 import { Select, Checkbox } from "@/components/controls";
@@ -46,7 +50,7 @@ export default function PlanPage() {
   const router = useRouter();
   const { school, edition, editions, editionInfo, catalogOverride, setCatalogOverride, catalogNote, setEntry: reportEntry } = useSchool();
   useTitle("My plan", school?.theme?.short_name ?? school?.name);
-  const { plan: saved, addCourse, removeCourse, moveCourse, setStatus, setEntry, setShowSummers, replaceCourses, setOverride, setGradeFloors, clearGradeFloor, reset, cloud, toggleProgram } = usePlan(school?.slug, edition);
+  const { plan: saved, addCourse, removeCourse, moveCourse, setStatus, setEntry, setShowSummers, replaceCourses, setOverride, setGradeFloors, clearGradeFloor, reset, cloud, toggleProgram, setStatuses, undoLast } = usePlan(school?.slug, edition);
   useEffect(() => { if (saved?.entry) reportEntry(saved.entry); }, [saved?.entry?.year, saved?.entry?.season, reportEntry]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setView] = useState<"terms" | "map">("terms");
   useEffect(() => { if (localStorage.getItem(VIEW_KEY) === "map") setView("map"); }, []);
@@ -60,19 +64,26 @@ export default function PlanPage() {
   const [whatIf, setWhatIf] = useState(false);
   const [welcomed, setWelcomed] = useState(false);     // the first-visit dialog was closed (or skipped) this visit
   const [fresh, setFresh] = useState(false);              // this visit began with an empty plan: show the welcome dialog until it is closed
+  const [courseOpen, setCourseOpen] = useState<string | null>(null);
   const [swapFor, setSwapFor] = useState<string | null>(null);
   const [backupTerm, setBackupTerm] = useState<number | null>(null);
   const [autoOpen, setAutoOpen] = useState(false);
-  const [leftOut, setLeftOut] = useState<{ code: string; reason: string }[]>([]);   // requirements the last accepted auto-plan could not schedule
+  const [leftOut, setLeftOut_] = useState<{ code: string; reason: string }[]>([]);   // requirements the last accepted auto-plan could not schedule
+  const leftKey = `degreebuddy.notScheduled.${school?.slug ?? ""}`;
+  useEffect(() => { try { setLeftOut_(JSON.parse(localStorage.getItem(leftKey) ?? "[]")); } catch { setLeftOut_([]); } }, [leftKey]);
+  const setLeftOut = (xs: { code: string; reason: string }[]) => { setLeftOut_(xs); try { localStorage.setItem(leftKey, JSON.stringify(xs)); } catch { /* private mode */ } };
   const [preview, setPreview] = useState<{ result: GeneratedPlan; opt: PlanOptions } | null>(null);
 
   // An auto-plan preview is merged over the saved plan for display only; Accept writes it, Discard drops it.
   const merged = useMemo(() => {
     if (!saved) return null;
     if (!preview) return { plan: saved, suggested: new Set<string>() };
-    const base = preview.opt.lock_planned ? saved.courses : saved.courses.filter((c) => c.status !== "planned" || c.term < 0);
+    const move = new Set(preview.opt.move ?? []), first = preview.result.first_term ?? 0;
+    // the planner leaves terms that are over alone, whatever the options say
+    const base = saved.courses.filter((c) => c.status !== "planned" || c.term < first || (preview.opt.lock_planned && !move.has(c.code)));
     const have = new Set(base.map((c) => c.code));
     const real: PlannedCourse[] = preview.result.items.flatMap((i) => i.code && !have.has(i.code) ? [{
+      ...(move.has(i.code) ? saved.courses.find((c) => c.code === i.code) : {}),
       code: i.code, title: i.title, credits: i.credits, term: i.term, status: "planned" as const, source: "resident" as const,
     }] : []);
     // free-elective placeholders collapse to one card per term so the board stays readable
@@ -139,14 +150,14 @@ export default function PlanPage() {
   if (!plan || !saved || edition == null || !calendar.data || (plan.programs.length > 0 && !programs.data && !programs.error)) {
     return calendar.error ? <p className="px-3 py-10 text-ink-2">This school does not start terms in that season. Pick another entry term.</p> : <PlanSkeleton />;
   }
-  const canAutoPlan = tracked.some((s) => !uncertain.has(s));
+  const canAutoPlan = auditSlugs.some((s) => !uncertain.has(s));
   const seasons = (school?.calendar?.terms ?? [{ name: "fall", optional: false }, { name: "spring", optional: false }]).map((t) => t.name);
   const degree = calendar.data.degree_credits ?? 120;
   const unit = calendar.data.unit_label ?? "credits";
 
   // default landing term for "find courses": the first regular term that is not yet a full load
   const load = (t: number) => plan.courses.filter((c) => c.term === t).reduce((x, c) => x + c.credits, 0);
-  const nextTerm = slots.find((sl) => !sl.optional && load(sl.ordinal) < 12)?.ordinal ?? 0;
+  const nextTerm = slots.find((sl) => !sl.optional && sl.open !== false && load(sl.ordinal) < 12)?.ordinal ?? slots.find((sl) => sl.open !== false)?.ordinal ?? 0;
   const planned = plan.courses.reduce((s, c) => s + c.credits, 0);
   const noCredit = audit.data?.no_credit ?? [];                                       // courses over a limit that no tracked program counts
   const total = planned - noCredit.reduce((s, n) => s + n.credits, 0);               // what actually counts toward the degree
@@ -175,7 +186,7 @@ export default function PlanPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 print:hidden">
-              <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={!canAutoPlan || !!preview} title={tracked.length === 0 ? "Track a major or minor first" : !canAutoPlan ? "The requirements of the programs you track could not be read reliably enough to plan from" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
+              <Button variant="primary" onClick={() => setAutoOpen(true)} disabled={!canAutoPlan || !!preview} title={!canAutoPlan ? "The requirements of the programs you track could not be read reliably enough to plan from" : undefined}><Sparkles size={14} aria-hidden />Auto-plan</Button>
               <Button variant="secondary" onClick={() => setWhatIf(true)} disabled={!plan.courses.length} title="Compare how your courses count toward other majors"><GitCompareArrows size={14} aria-hidden />What if…</Button>
               <Popover label="Plan settings" title="Start term and summers" button={<><SlidersHorizontal size={14} aria-hidden /><span className="max-sm:sr-only">Starts {plan.entry.season[0].toUpperCase() + plan.entry.season.slice(1)} {plan.entry.year}</span></>} panelClass="w-64">
                 {() => (
@@ -183,7 +194,7 @@ export default function PlanPage() {
                     <p className="text-xs font-bold uppercase tracking-wide text-ink-2">First term</p>
                     <div className="flex flex-wrap gap-2">
                       <Select label="Entry term" value={plan.entry.season} onChange={(season) => setEntry({ ...plan.entry, season })} options={seasons.map((n) => ({ value: n, label: n[0].toUpperCase() + n.slice(1) }))} />
-                      <Select label="Entry year" value={plan.entry.year} onChange={(year) => setEntry({ ...plan.entry, year })} options={[...new Set([plan.entry.year, ...Array.from({ length: 8 }, (_, i) => new Date().getFullYear() - 3 + i)])].sort().map((y) => ({ value: y, label: String(y) }))} />
+                      <Select label="Entry year" value={plan.entry.year} onChange={(year) => setEntry({ ...plan.entry, year })} options={entryYears(plan.entry.year).map((y) => ({ value: y, label: String(y) }))} />
                     </div>
                     <Checkbox checked={plan.showSummers} onChange={setShowSummers}>Show summers</Checkbox>
                     {editions.length > 0 && (
@@ -202,7 +213,7 @@ export default function PlanPage() {
                 { label: "Import", icon: <ClipboardPaste size={14} />, onClick: () => setImporting(true), title: "Paste a transcript or course list" },
                 { label: "Registration day", icon: <ListChecks size={14} />, onClick: () => router.push("/register"), title: "Your classes in the order to register, with replacements if one is full" },
                 { label: "Export", icon: <FileDown size={14} />, onClick: () => window.print(), title: "Opens a clean copy of your plan. Choose Save as PDF as the destination." },
-                { label: "Clear plan…", icon: <Eraser size={14} />, onClick: () => { if (confirm("Clear your whole plan?")) reset(); }, danger: true, divider: true },
+                { label: "Clear plan", icon: <Eraser size={14} />, onClick: () => { reset(); setLeftOut([]); }, danger: true, divider: true },
               ]} />
             </div>
           </div>
@@ -225,6 +236,7 @@ export default function PlanPage() {
         {catalogNote && (
           <p role="note" className="mb-3 rounded-lg border-2 border-part bg-warn-bg px-3.5 py-2.5 text-sm print:hidden"><strong>This may not be your catalog year.</strong> {catalogNote} Check your own year’s requirements with your advisor.</p>
         )}
+        {!preview && plan.courses.length > 0 && <RightNow plan={plan} slots={calendar.data.slots} issues={issues} unit={unit} onStatus={setStatuses} onAdd={(t) => setPicker({ term: t })} onBackup={student && auditSlugs.length > 0 ? setBackupTerm : undefined} />}
         <ProgressBanner audits={audits} names={names} urls={urls} tracked={tracked} loading={audit.isFetching} error={audit.error ? "Could not check requirements right now." : null} unit={unit}
           onOpen={(slug, section) => setDetail({ slug, section })} onFill={(p) => setPicker({ term: nextTerm, suggest: p })} />
         {preview && (
@@ -246,7 +258,7 @@ export default function PlanPage() {
         {welcomed && tracked.length === 0 && plan.courses.length === 0 && programs.data && <Onboarding programs={programs.data} tracked={tracked} onToggle={toggleProgram} />}
         {leftOut.length > 0 && !preview && (
           <div role="note" className="mb-4 flex items-start gap-3 rounded-2xl bg-warn-bg px-4 py-3 text-sm">
-            <div className="flex-1"><SkippedList items={leftOut} intro={<><strong>Not scheduled by Auto-plan.</strong> These remain open in your degree audit.</>} /></div>
+            <div className="flex-1"><SkippedList items={leftOut} intro={<><strong>Not scheduled by Auto-plan.</strong> These are still open in your degree audit.</>} /></div>
             <button onClick={() => setLeftOut([])} aria-label="Dismiss" className="rounded-md p-0.5 hover:bg-surface/70"><X size={16} /></button>
           </div>
         )}
@@ -258,7 +270,7 @@ export default function PlanPage() {
           </div>
         )}
         {view === "map" && codes.length > 0 ? <PlanMap plan={plan} slots={slots} needs={links.data?.needs} failed={links.isError} onRetry={() => links.refetch()} issues={issues} onTerms={() => show("terms")} onSwap={preview ? undefined : setSwapFor} /> :
-        <DecisionsContext.Provider value={{ focus: focusCode, openAll: () => setDecisionsOpen(true), edit: (c) => { setDecisionsOpen(false); setFocusCode(c); }, clearFocus: () => setFocusCode(null) }}><UnitContext.Provider value={unit}><Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} onAddCourse={addCourse} onOverride={setOverride} onConfirmGrades={setGradeFloors} onSwap={student && auditSlugs.length > 0 ? setSwapFor : undefined} onBackup={student && auditSlugs.length > 0 ? setBackupTerm : undefined} /></UnitContext.Provider></DecisionsContext.Provider>}
+        <DecisionsContext.Provider value={{ focus: focusCode, openAll: () => setDecisionsOpen(true), edit: (c) => { setDecisionsOpen(false); setFocusCode(c); }, clearFocus: () => setFocusCode(null) }}><UnitContext.Provider value={unit}><Board plan={plan} slots={slots} suggested={merged?.suggested} tagFor={tagFor} issues={issues} onMove={moveCourse} onRemove={removeCourse} onAdd={(t) => setPicker({ term: t })} onStatus={setStatus} onAddCourse={addCourse} onOverride={setOverride} onConfirmGrades={setGradeFloors} onSwap={student && auditSlugs.length > 0 ? setSwapFor : undefined} onOpen={setCourseOpen} onBackup={student && auditSlugs.length > 0 ? setBackupTerm : undefined} /></UnitContext.Provider></DecisionsContext.Provider>}
         </div>
       </main>
       {decisionsOpen && <DecisionsPanel courses={plan.courses} onClose={() => setDecisionsOpen(false)} onEdit={(c) => { setDecisionsOpen(false); setFocusCode(c); }}
@@ -266,8 +278,13 @@ export default function PlanPage() {
       {detail && <Detail audits={audits} names={names} urls={urls} kinds={kinds} initial={detail.slug} section={detail.section} onClose={() => setDetail(null)} onFill={(p) => { setDetail(null); setPicker({ term: nextTerm, suggest: p }); }} />}
       {autoOpen && canAutoPlan && <AutoPlan unit={unit} lightCap={calendar.data.light_cap ?? 15} maxChoices={calendar.data.max_credit_choices ?? [12, 13, 14, 15, 16, 17]} seasons={seasons} edition={edition} plan={saved} programs={auditSlugs.filter((s) => !uncertain.has(s))} leftOut={auditSlugs.filter((s) => uncertain.has(s))} names={names} onClose={() => setAutoOpen(false)} onPreview={(result, opt) => { setPreview({ result, opt }); setAutoOpen(false); }} />}
       {fresh && !welcomed && programs.data && !preview && (
-        <WelcomeDialog school={school} programs={programs.data} tracked={tracked} onToggle={toggleProgram} entry={plan.entry} seasons={seasons} onEntry={setEntry} canAutoPlan={canAutoPlan} onAutoPlan={() => setAutoOpen(true)} onImport={() => setImporting(true)} busy={importing} courseCount={plan.courses.length} onClose={() => setWelcomed(true)} />
+        <WelcomeDialog school={school} programs={programs.data} tracked={tracked} onToggle={toggleProgram} entry={plan.entry} seasons={seasons} onEntry={setEntry} canAutoPlan={canAutoPlan} onAutoPlan={() => setAutoOpen(true)} onImport={() => setImporting(true)} onCredit={() => setPicker({ term: -1 })} busy={importing || picker !== null} courseCount={plan.courses.length} onClose={() => setWelcomed(true)} />
       )}
+      {courseOpen && (() => { const c = plan.courses.find((x) => x.code === courseOpen); return c && (
+        <CourseDialog c={c} edition={edition} reasons={reasonsFor(audits, c.code, names, urls)} loading={audit.isFetching} codes={codes} slots={pickerSlots} before={beforeLabel(school)} unit={unit} degree={degree} noCredit={noCredit.find((n) => n.code === c.code)?.why}
+          onMove={(t) => moveCourse(c.code, t)} onRemove={() => removeCourse(c.code)} onSwap={student && auditSlugs.length > 0 && c.status === "planned" && c.term >= 0 && !c.placeholder ? () => setSwapFor(c.code) : undefined} onClose={() => setCourseOpen(null)} />
+      ); })()}
+      {undoLast && !preview && <UndoToast label={undoLast.label} onUndo={undoLast.run} onClose={undoLast.dismiss} />}
       {swapFor && student && <SwapDialog edition={edition} student={student} programs={auditSlugs} code={swapFor} onClose={() => setSwapFor(null)}
         onReplace={(from, o) => { removeCourse(from); addCourse({ code: o.code, title: o.title, credits: o.credits, term: o.term, status: "planned", source: "resident" }); }} />}
       {backupTerm !== null && student && <BackupCheck edition={edition} student={student} programs={auditSlugs} term={backupTerm} termLabel={slots.find((x) => x.ordinal === backupTerm)?.label ?? ""} onClose={() => setBackupTerm(null)}

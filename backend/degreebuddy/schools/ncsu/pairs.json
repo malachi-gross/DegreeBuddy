@@ -1,0 +1,1217 @@
+{
+"agribusiness-management-aas":{
+"PO 201A":[
+"PO 202A"
+]
+},
+"agricultural-education-bs-agricultural-business-concentration":{
+"ANS 150":[
+"ANS 151"
+],
+"CH 101":[
+"CH 102"
+],
+"SSC 200":[
+"SSC 201"
+]
+},
+"agricultural-education-bs-agricultural-engineering-technology-concentration":{
+"CH 101":[
+"CH 102"
+],
+"PY 205":[
+"PY 206"
+],
+"SSC 200":[
+"SSC 201"
+]
+},
+"agricultural-education-bs-agronomy-concentration":{
+"CH 101":[
+"CH 102"
+],
+"ED 311":[
+"ED 312"
+]
+},
+"agricultural-education-bs-animal-science-concentration":{
+"CH 101":[
+"CH 102"
+],
+"SSC 200":[
+"SSC 201"
+]
+},
+"agricultural-education-bs-horticultural-science-concentration":{
+"ANS 150":[
+"ANS 151"
+],
+"CH 101":[
+"CH 102"
+],
+"SSC 200":[
+"SSC 201"
+]
+},
+"agricultural-education-bs-natural-resources-concentration":{
+"CH 101":[
+"CH 102"
+],
+"SSC 200":[
+"SSC 201"
+]
+},
+"agricultural-education-bs-poultry-science-concentration":{
+"ANS 150":[
+"ANS 151"
+],
+"CH 101":[
+"CH 102"
+],
+"PO 201":[
+"PO 202"
+],
+"SSC 200":[
+"SSC 201"
+]
+},
+"agricultural-science-bs":{
+"ANS 150":[
+"ANS 151"
+],
+"CH 101":[
+"CH 102"
+],
+"PO 201":[
+"PO 202"
+],
+"SSC 200":[
+"SSC 201"
+]
+},
+"agricultural-science-bs-online":{
+"CH 101":[
+"CH 102"
+]
+},
+"agroecology-sustainable-food-systems-bs-agroecology-research-production-concentration":{
+"CH 201":[
+"CH 202"
+],
+"CH 220":[
+"CH 222"
+]
+},
+"agroecology-sustainable-food-systems-bs-community-food-systems-concentration":{
+"CH 101":[
+"CH 102"
+]
+},
+"animal-science-bs-industry-concentration":{
+"CH 220":[
+"CH 222"
+],
+"CH 221":[
+"CH 222"
+]
+},
+"animal-science-bs-science-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 221":[
+"CH 222"
+],
+"CH 223":[
+"CH 224"
+]
+},
+"animal-science-bs-veterinary-bioscience-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 221":[
+"CH 222"
+],
+"CH 223":[
+"CH 224"
+],
+"MB 351":[
+"MB 352"
+]
+},
+"applied-mathematics-bs":{
+"CH 101":[
+"CH 102"
+],
+"CH 103":[
+"CH 104"
+],
+"ST 371":[
+"ST 372"
+],
+"ST 421":[
+"ST 422"
+]
+},
+"applied-mathematics-bs-financial-mathematics-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 103":[
+"CH 104"
+],
+"ST 370":[
+"ST 422"
+],
+"ST 371":[
+"ST 372"
+]
+},
+"applied-mathematics-bs-mathematical-foundations-data-science-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 103":[
+"CH 104"
+],
+"ST 371":[
+"ST 372"
+],
+"ST 421":[
+"ST 422"
+]
+},
+"artificial-intelligence-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CSC 216":[
+"CSC 217"
+]
+},
+"biological-agricultural-engineering-technology-bs":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+]
+},
+"biological-agricultural-engineering-technology-bs-agricultural-systems-management-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+]
+},
+"biological-agricultural-engineering-technology-bs-environmental-systems-management-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+]
+},
+"biological-sciences-ba":{
+"ANS 205":[
+"ANS 206"
+],
+"ANS 220":[
+"ANS 221"
+],
+"ANS 230":[
+"ANS 231"
+],
+"CH 101":[
+"CH 102"
+],
+"CH 220":[
+"CH 222"
+],
+"CH 221":[
+"CH 222"
+],
+"CH 223":[
+"CH 224"
+],
+"FS 405":[
+"FS 406"
+],
+"FS 505":[
+"FS 506"
+],
+"GN 311":[
+"GN 312"
+],
+"MB 351":[
+"MB 352"
+],
+"MB 405":[
+"MB 406"
+],
+"MB 411":[
+"MB 412"
+],
+"MB 451":[
+"MB 452"
+],
+"MB 505":[
+"MB 506"
+],
+"MEA 250":[
+"MEA 251"
+]
+},
+"biological-sciences-bs":{
+"MEA 250":[
+"MEA 251"
+],
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"biological-sciences-bs-ecology-evolution-conservation-biology-concentration":{
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"biological-sciences-bs-human-biology-concentration":{
+"FS 405":[
+"FS 406"
+],
+"FS 505":[
+"FS 506"
+],
+"MB 405":[
+"MB 406"
+],
+"MB 411":[
+"MB 412"
+],
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"biological-sciences-bs-integrative-physiology-neurobiology-concentration":{
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"biological-sciences-bs-molecular-cellular-developmental-biology-concentration":{
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"bioprocessing-science-bs":{
+"BEC 425":[
+"BEC 445"
+],
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 221":[
+"CH 222"
+],
+"CH 223":[
+"CH 224"
+]
+},
+"chemistry-bs":{
+"CH 103":[
+"CH 104"
+],
+"CH 203":[
+"CH 204"
+],
+"CH 225":[
+"CH 226"
+],
+"CH 227":[
+"CH 228"
+],
+"CH 315":[
+"CH 316"
+]
+},
+"computer-engineering-ai-machine-learning-concentration-bs":{
+"CH 101":[
+"CH 102"
+]
+},
+"computer-engineering-bs":{
+"CH 101":[
+"CH 102"
+]
+},
+"computer-engineering-computer-architecture-emerging-systems-concentration-bs":{
+"CH 101":[
+"CH 102"
+]
+},
+"computer-engineering-computer-systems-software-concentration-bs":{
+"CH 101":[
+"CH 102"
+]
+},
+"computer-engineering-embedded-systems-concentration-bs":{
+"CH 101":[
+"CH 102"
+]
+},
+"computer-science-bs":{
+"CH 101":[
+"CH 102"
+],
+"CSC 216":[
+"CSC 217"
+]
+},
+"computer-science-bs-cybersecurity-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CSC 216":[
+"CSC 217"
+]
+},
+"computer-science-bs-game-development-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CSC 216":[
+"CSC 217"
+]
+},
+"construction-engineering-bs":{
+"CH 101":[
+"CH 102"
+],
+"E 101":[
+"E 115"
+]
+},
+"electrical-engineering-bs":{
+"CH 101":[
+"CH 102"
+]
+},
+"electrical-engineering-bs-ai-machine-learning-concentration":{
+"CH 101":[
+"CH 102"
+]
+},
+"electrical-engineering-bs-analog-circuits-concentration":{
+"CH 101":[
+"CH 102"
+]
+},
+"electrical-engineering-bs-biomedical-instrumentation-concentration":{
+"CH 101":[
+"CH 102"
+]
+},
+"electrical-engineering-bs-communications-signal-processing-concentration":{
+"CH 101":[
+"CH 102"
+]
+},
+"electrical-engineering-bs-controls-robotics-concentration":{
+"CH 101":[
+"CH 102"
+]
+},
+"electrical-engineering-bs-electronic-devices-concentration":{
+"CH 101":[
+"CH 102"
+]
+},
+"electrical-engineering-bs-music-technology-concentration":{
+"CH 101":[
+"CH 102"
+]
+},
+"electrical-engineering-bs-optics-photonics-concentration":{
+"CH 101":[
+"CH 102"
+]
+},
+"electrical-engineering-bs-power-systems-concentration":{
+"CH 101":[
+"CH 102"
+]
+},
+"electrical-engineering-bs-radio-frequency-circuits-concentration":{
+"CH 101":[
+"CH 102"
+]
+},
+"elementary-education-bs-science-technology-engineering-mathematics-concentration":{
+"BIO 105":[
+"BIO 106"
+],
+"CH 101":[
+"CH 102"
+]
+},
+"engineering-bs-electrical-engineering-systems-concentration":{
+"CH 101":[
+"CH 102"
+],
+"MA 141":[
+"MA 241",
+"MA 242"
+]
+},
+"engineering-bs-mechanical-engineering-systems-concentration":{
+"CH 101":[
+"CH 102"
+],
+"MA 141":[
+"MA 241",
+"MA 242"
+]
+},
+"environmental-sciences-bs":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 220":[
+"CH 222"
+],
+"CH 221":[
+"CH 222"
+],
+"MB 251":[
+"MB 252"
+],
+"MEA 200":[
+"MEA 210"
+],
+"PB 345":[
+"PB 346"
+],
+"SSC 200":[
+"SSC 201"
+]
+},
+"environmental-sciences-minor":{
+"MEA 101":[
+"MEA 110"
+],
+"MEA 130":[
+"MEA 135"
+]
+},
+"environmental-technology-management-bs":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 221":[
+"CH 222"
+],
+"CH 223":[
+"CH 224"
+],
+"SSC 200":[
+"SSC 201"
+]
+},
+"food-safety-quality-minor":{
+"FS 406":[
+"FS 405"
+]
+},
+"food-science-bs-business-technology-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 220":[
+"CH 222"
+],
+"CH 221":[
+"CH 222"
+],
+"MA 114":[
+"MA 121"
+],
+"MA 131":[
+"MA 231"
+],
+"MB 251":[
+"MB 252"
+]
+},
+"food-science-bs-science-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 221":[
+"CH 222"
+],
+"CH 223":[
+"CH 224"
+],
+"MB 251":[
+"MB 252"
+]
+},
+"health-minor":{
+"BIO 105":[
+"BIO 106"
+]
+},
+"horticultural-science-management-aas-ornamentals-landscape-technology-concentration":{
+"AGI 191":[
+"AGI 192"
+]
+},
+"horticultural-science-management-aas-small-scale-farming-concentration":{
+"AGI 191":[
+"AGI 192"
+]
+},
+"marine-sciences-bs-biological-oceanography-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 220":[
+"CH 222"
+],
+"CH 221":[
+"CH 222"
+]
+},
+"marine-sciences-bs-chemistry-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 103":[
+"CH 104"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 203":[
+"CH 204"
+],
+"CH 221":[
+"CH 222"
+],
+"CH 223":[
+"CH 224"
+],
+"CH 225":[
+"CH 226"
+],
+"CH 227":[
+"CH 228"
+],
+"CH 315":[
+"CH 316"
+]
+},
+"materials-science-engineering-bs":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+]
+},
+"materials-science-engineering-bs-biomaterials-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 223":[
+"CH 224"
+]
+},
+"materials-science-engineering-bs-nanomaterials-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 223":[
+"CH 224"
+]
+},
+"mathematics-education-bs-computer-specialization":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"mathematics-education-bs-mathematics-bs-double-major":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"mathematics-education-bs-mathematics-specialization":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"mathematics-education-bs-middle-grades-mathematics-concentration":{
+"BIO 105":[
+"BIO 106"
+],
+"CH 101":[
+"CH 102"
+]
+},
+"mathematics-education-bs-statistics-bs-double-major":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"mathematics-education-bs-statistics-specialization":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"meteorology-bs":{
+"CH 201":[
+"CH 202"
+],
+"CH 220":[
+"CH 222"
+],
+"CH 221":[
+"CH 222"
+],
+"MEA 101":[
+"MEA 110"
+],
+"MEA 200":[
+"MEA 210"
+],
+"PY 123":[
+"PY 125"
+],
+"PY 124":[
+"PY 125"
+],
+"SSC 200":[
+"SSC 201"
+]
+},
+"meteorology-bs-marine-sciences-concentration":{
+"CH 201":[
+"CH 202"
+],
+"CH 220":[
+"CH 222"
+],
+"CH 221":[
+"CH 222"
+]
+},
+"microbiology-bs":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 221":[
+"CH 222"
+],
+"CH 223":[
+"CH 224"
+],
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"microbiology-bs-microbial-biotechnology":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 221":[
+"CH 222"
+],
+"CH 223":[
+"CH 224"
+],
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"microbiology-bs-microbial-health-science":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 221":[
+"CH 222"
+],
+"CH 223":[
+"CH 224"
+],
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"microbiology-bs-microbial-research":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 221":[
+"CH 222"
+],
+"CH 223":[
+"CH 224"
+],
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"natural-resources-bs-marine-coastal-concentration":{
+"SSC 200":[
+"SSC 201"
+]
+},
+"natural-resources-bs-soil-water-land-use-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 220":[
+"CH 222"
+],
+"MEA 101":[
+"MEA 110"
+],
+"SSC 200":[
+"SSC 201"
+]
+},
+"networking-hardware-concentration-bs":{
+"CH 101":[
+"CH 102"
+]
+},
+"networking-software-concentration-bs":{
+"CH 101":[
+"CH 102"
+]
+},
+"nutrition-sciences-bs":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 221":[
+"CH 222"
+],
+"CH 223":[
+"CH 224"
+],
+"MB 251":[
+"MB 252"
+]
+},
+"nutrition-sciences-bs-applied-nutrition-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 220":[
+"CH 222"
+],
+"MB 251":[
+"MB 252"
+]
+},
+"plant-biology-bs":{
+"CH 101":[
+"CH 102"
+],
+"CH 220":[
+"CH 222"
+],
+"CH 221":[
+"CH 222"
+]
+},
+"polymer-science-minor":{
+"MA 131":[
+"MA 231"
+],
+"PY 211":[
+"PY 212"
+]
+},
+"poultry-science-bs-science-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 221":[
+"CH 222"
+],
+"CH 223":[
+"CH 224"
+],
+"MB 351":[
+"MB 352"
+],
+"PO 201":[
+"PO 202"
+]
+},
+"poultry-science-bs-technology-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 220":[
+"CH 222"
+],
+"CH 221":[
+"CH 222"
+],
+"MB 351":[
+"MB 352"
+],
+"PO 201":[
+"PO 202"
+]
+},
+"science-education-bs-biology-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 220":[
+"CH 222"
+],
+"CH 221":[
+"CH 222"
+],
+"ED 311":[
+"ED 312"
+]
+},
+"science-education-bs-chemistry-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 103":[
+"CH 104"
+],
+"CH 201":[
+"CH 202"
+],
+"CH 203":[
+"CH 204"
+],
+"CH 221":[
+"CH 222"
+],
+"CH 223":[
+"CH 224"
+],
+"CH 225":[
+"CH 226"
+],
+"CH 227":[
+"CH 228"
+],
+"CH 315":[
+"CH 316"
+],
+"ED 311":[
+"ED 312"
+],
+"PY 205":[
+"PY 206"
+]
+},
+"science-education-bs-earth-science-concentration":{
+"CH 101":[
+"CH 102"
+],
+"ED 311":[
+"ED 312"
+],
+"MEA 101":[
+"MEA 110"
+]
+},
+"science-education-bs-middle-grades-science-concentration":{
+"CH 101":[
+"CH 102"
+],
+"ED 311":[
+"ED 312"
+],
+"MEA 101":[
+"MEA 110"
+],
+"MEA 130":[
+"MEA 135"
+]
+},
+"science-education-bs-physics-concentration":{
+"CH 101":[
+"CH 102"
+],
+"ED 311":[
+"ED 312"
+],
+"PY 205":[
+"PY 206"
+],
+"PY 208":[
+"PY 209"
+]
+},
+"social-work-bachelor":{
+"BIO 105":[
+"BIO 106"
+],
+"BIO 181":[
+"BIO 183"
+]
+},
+"sustainable-materials-technology-bs":{
+"CH 101":[
+"CH 102"
+],
+"CH 220":[
+"CH 222"
+],
+"ENV 100":[
+"ENV 101"
+]
+},
+"sustainable-materials-technology-bs-smt-wood-products-concentration":{
+"ENV 100":[
+"ENV 101"
+]
+},
+"sustainable-materials-technology-bs-sustainable-packaging-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 220":[
+"CH 222"
+],
+"ENV 100":[
+"ENV 101"
+],
+"PY 205":[
+"PY 206"
+]
+},
+"technology-engineering-design-education-bs-graphic-communication-concentration":{
+"CH 101":[
+"CH 102"
+],
+"PY 205":[
+"PY 206"
+]
+},
+"technology-engineering-design-education-bs-licensure-concentration":{
+"CH 101":[
+"CH 102"
+],
+"PY 205":[
+"PY 206"
+]
+},
+"technology-engineering-design-education-minor":{
+"TDE 385":[
+"TDE 386"
+]
+},
+"textile-engineering-bs-chemical-processing-concentration":{
+"CH 101":[
+"CH 102"
+],
+"CH 201":[
+"CH 202"
+],
+"PCC 301":[
+"PCC 304"
+]
+},
+"textile-engineering-bs-information-systems-concentration":{
+"CH 101":[
+"CH 102"
+],
+"PCC 301":[
+"PCC 304"
+]
+},
+"textile-engineering-bs-product-engineering-concentration":{
+"PCC 301":[
+"PCC 304"
+]
+},
+"textile-technology-bs":{
+"CH 101":[
+"CH 102"
+]
+},
+"textile-technology-bs-medical-textiles-concentration":{
+"CH 101":[
+"CH 102"
+]
+},
+"textile-technology-bs-technical-textiles-concentration":{
+"CH 101":[
+"CH 102"
+]
+},
+"turfgrass-minor":{
+"SSC 341":[
+"SSC 342"
+]
+},
+"zoology-bs":{
+"ANS 220":[
+"ANS 221"
+],
+"ANS 230":[
+"ANS 231"
+],
+"BCH 451":[
+"BCH 452"
+],
+"MEA 101":[
+"MEA 110"
+]
+},
+"zoology-bs-applied-zoology":{
+"ANS 220":[
+"ANS 221"
+],
+"ANS 230":[
+"ANS 231"
+],
+"BCH 451":[
+"BCH 452"
+],
+"MEA 101":[
+"MEA 110"
+]
+}
+}

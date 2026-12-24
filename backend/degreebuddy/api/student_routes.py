@@ -6,8 +6,9 @@ from degreebuddy.core.env import env
 import re
 import threading
 import time
+from datetime import date
 from collections import OrderedDict
-from typing import Literal
+from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
@@ -22,12 +23,13 @@ from degreebuddy.schools import get_school
 
 
 def engine_config(school) -> EngineConfig:
-    """The school's stored settings, plus the renamed subjects from its pack: those are corrections to rule text, so they ship with the code."""
+    """The school's stored settings, plus the corrections to rule text from its pack, which ship with the code."""
     try:
-        renamed = get_school(school.slug).engine.get("renamed_subjects", {})
+        pack = get_school(school.slug)
+        extra = {"renamed_subjects": pack.engine.get("renamed_subjects", {}), "rule_fixes": pack.rule_fixes, "section_only_attributes": pack.section_only_attributes}
     except KeyError:                 # a school that is only in the database (tests)
-        renamed = {}
-    return EngineConfig.from_dict({**(school.config.get("engine") or {}), "renamed_subjects": renamed})
+        extra = {"renamed_subjects": {}, "rule_fixes": {}, "section_only_attributes": {}}
+    return EngineConfig.from_dict({**(school.config.get("engine") or {}), **extra})
 
 
 CODE = re.compile(r"^[A-Z&]{1,10} \d{2,4}[A-Z]{0,3}$")
@@ -145,6 +147,7 @@ class PlanOptionsIn(BaseModel):
     summers: Literal["no", "avoid", "use"] = "avoid"
     load: Literal["light", "balanced", "fast"] = "balanced"
     lock_planned: bool = True
+    move: list[Annotated[str, Field(max_length=20)]] = Field(default_factory=list, max_length=60)
     max_credits: float | None = Field(default=None, ge=1, le=24)
     light_seasons: list[Literal["fall", "spring", "winter"]] = Field(default_factory=list, max_length=3)
     time_limit_s: float = Field(default=15.0, ge=1, le=30)
@@ -264,7 +267,7 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
         cal = Calendar.from_cohort(cat.cfg.terms, cohort)
         if cal is None:
             raise HTTPException(422, f"this school's terms are {[t.name for t in cat.cfg.terms]}")
-        return {"slots": [x.to_dict() for x in cal.slots(count)], **cat.cfg.public()}
+        return {"slots": [{**x.to_dict(), "open": x.open_on(date.today())} for x in cal.slots(count)], **cat.cfg.public()}
 
     @r.post("/audit")
     def audit(edition_id: int, body: AuditIn, s: Session = Depends(db)):
@@ -311,12 +314,13 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
         try:
             o = body.options
             res = generate_plan(cat, body.student.to_record(cat.cfg), body.programs,
-                                PlanOptions(regular_terms=o.regular_terms, summers=o.summers, load=o.load, lock_planned=o.lock_planned, max_credits=o.max_credits, light_seasons=tuple(o.light_seasons), time_limit_s=o.time_limit_s, use_offerings=o.use_offerings))
+                                PlanOptions(regular_terms=o.regular_terms, summers=o.summers, load=o.load, lock_planned=o.lock_planned, move=tuple(o.move), max_credits=o.max_credits, light_seasons=tuple(o.light_seasons), time_limit_s=o.time_limit_s, use_offerings=o.use_offerings, today=date.today()))
         except ValueError as e:
             raise HTTPException(422, str(e))
         finally:
             _GEN_SLOTS.release()
-        return res.to_dict()
+        out = res.to_dict()
+        return {**out, "audits": [for_student(cat, a) for a in out["audits"]]}
 
     def _term_key(cat, record, term: int) -> str | None:
         cal = Calendar.from_cohort(cat.cfg.terms, record.profile.cohort)

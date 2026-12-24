@@ -2,6 +2,7 @@ from degreebuddy.schools.base import SchoolConfig
 from degreebuddy.schools.ncsu.history import NCSUHistorySource
 from degreebuddy.schools.ncsu.sample import SAMPLE_INFO, SAMPLE_PLAN
 from degreebuddy.schools.ncsu.adapter import NCSUAdapter
+from degreebuddy.schools.ncsu.rule_fixes import RULE_FIXES
 
 NCSU = SchoolConfig(
     slug="ncsu",
@@ -11,6 +12,7 @@ NCSU = SchoolConfig(
     make_adapter=lambda sitemap: NCSUAdapter(sitemap),
     attribute_namespaces={"ncsu.gep": "General Education Program (GEP) category tags", "ncsu.offered": "Typical terms a course is offered"},
     program_kinds=("major", "minor", "certificate", "concentration", "gen_ed", "other"),
+    rule_fixes=RULE_FIXES,
     evaluable_condition_kinds=("gpa", "residency"),
     filter_attributes=("ncsu.gep",),
     graduate_from=600,                       # 500-level courses are open to advanced undergraduates; 600 and up are graduate-only

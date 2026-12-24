@@ -4,6 +4,7 @@ the catalog first, so a made-up course cannot reach the student."""
 from __future__ import annotations
 import json
 import uuid
+from datetime import date
 from dataclasses import dataclass, field
 from typing import Callable
 from pydantic import ValidationError
@@ -338,7 +339,7 @@ class ToolBox:
         if unsure:
             return err(f"cannot auto-plan {', '.join(unsure)}: its requirements were not read reliably. Point the student to the official catalog page and their advisor.")
         try:
-            res = generate_plan(ctx.cat, ctx.record(), progs, PlanOptions(regular_terms=max(1, min(int(regular_terms), 12)), summers=summers, load=load, lock_planned=bool(keep_planned), time_limit_s=12.0))
+            res = generate_plan(ctx.cat, ctx.record(), progs, PlanOptions(regular_terms=max(1, min(int(regular_terms), 12)), summers=summers, load=load, lock_planned=bool(keep_planned), time_limit_s=12.0, today=date.today()))
         except ValueError as e:
             return err(str(e))
         if res.status in ("error", "infeasible"):

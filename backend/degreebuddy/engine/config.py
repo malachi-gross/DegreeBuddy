@@ -20,6 +20,8 @@ class EngineConfig:
     light_cap: float = 15.0                                                # most credits in a regular term for a "light" plan
     max_credit_choices: tuple[float, ...] = (12, 13, 14, 15, 16, 17)       # "most credits in any term" choices offered to students
     unit_label: str = "credits"                                            # what the school calls them ("units" at Duke)
+    section_only_attributes: dict = field(default_factory=dict)             # {"ns:VALUE": "why"}: the tag is on the course but only special sections of it count, so holding the course proves nothing
+    rule_fixes: dict = field(default_factory=dict)                          # {catalog year: {"pairs": ..., "amend": ...}}: corrections to machine-read rules (core/fixes.py)
     renamed_subjects: dict = field(default_factory=dict)                    # {"OLD": ("NEWA", "NEWB")}: program pages still say OLD, the course list no longer has it
 
     @classmethod
@@ -38,6 +40,8 @@ class EngineConfig:
         if d.get("light_cap") is not None: kw["light_cap"] = float(d["light_cap"])
         if d.get("max_credit_choices"): kw["max_credit_choices"] = tuple(float(x) for x in d["max_credit_choices"])
         if d.get("unit_label"): kw["unit_label"] = str(d["unit_label"])
+        if d.get("section_only_attributes"): kw["section_only_attributes"] = {str(k): str(v) for k, v in d["section_only_attributes"].items()}
+        if d.get("rule_fixes"): kw["rule_fixes"] = dict(d["rule_fixes"])
         if d.get("renamed_subjects"): kw["renamed_subjects"] = {str(k): tuple(v) for k, v in d["renamed_subjects"].items()}
         return cls(**kw)
 

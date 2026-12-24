@@ -30,11 +30,14 @@ def tally(n: dict) -> dict:
     e = min(n["earned"], w)
     if w <= 0:
         return t
+    if n["status"] == "unknown":
+        t["unknown"] += w               # something here needs a person to confirm it: never counted as done or planned
+        return t
     if e > 0:
         t["done" if n.get("basis") == "completed" else "inprog" if n.get("basis") == "in_progress" else "planned"] += e
     rest = w - e
     if rest > 0:
-        t["unknown" if n["status"] == "unknown" else "missing"] += rest
+        t["missing"] += rest
     return t
 
 
@@ -55,7 +58,8 @@ def percent(a: dict) -> int | None:
         return None
     t = tally_audit(a)
     tot = total(t)
-    return round(100 * (t["done"] + t["inprog"] + t["planned"]) / tot) if tot else 0
+    p = int(100 * (t["done"] + t["inprog"] + t["planned"]) / tot + 1e-6) if tot else 0
+    return min(p, 99) if a.get("to_confirm") or a.get("credits_short") or t["unknown"] > 0 else p      # "100%" is a promise (frontend/lib/audit.ts headline)
 
 
 def rounded(t: dict) -> dict:

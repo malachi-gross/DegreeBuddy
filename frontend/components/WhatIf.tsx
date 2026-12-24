@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { GitCompareArrows, Plus, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { api } from "@/lib/api";
+import { matchesProgram } from "@/lib/programSearch";
 import { nextSteps, tallyAudit } from "@/lib/audit";
 import type { Audit, ProgramSummary, StudentIn } from "@/lib/types";
 import { Button, StatusChip } from "./ui";
@@ -37,7 +38,7 @@ export default function WhatIf({ edition, student, programs, tracked, trackedAud
 }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [q, setQ] = useState("");
-  const options = useMemo(() => programs.filter((p) => p.has_rules && (p.kind === "major" || p.kind === "minor") && !picked.includes(p.slug) && p.name.toLowerCase().includes(q.toLowerCase())).slice(0, 8), [programs, picked, q]);
+  const options = useMemo(() => programs.filter((p) => p.has_rules && (p.kind === "major" || p.kind === "minor") && !picked.includes(p.slug) && matchesProgram(p.name, q)).slice(0, 8), [programs, picked, q]);
   const res = useQuery({ queryKey: ["whatif", edition, picked, JSON.stringify(student)], enabled: picked.length > 0, queryFn: () => api.audit(edition, student, picked), placeholderData: (p) => p });
   const audits = (res.data?.audits ?? []).filter((a) => picked.includes(a.slug));
   const cols = [...trackedAudits.filter((a) => tracked.includes(a.slug)).map((a) => ({ a, tracked: true })), ...audits.map((a) => ({ a, tracked: tracked.includes(a.slug) }))];

@@ -41,7 +41,8 @@ export default function RegisterPage() {
     const t = new Set((plan?.courses ?? []).filter((c) => c.status === "planned" && c.term >= 0 && !c.placeholder).map((c) => c.term));
     return [...t].sort((a, b) => a - b);
   }, [plan]);
-  const chosen = term ?? terms[0] ?? null;
+  const isOpen = (t: number) => calendar.data?.slots.find((x) => x.ordinal === t)?.open !== false;
+  const chosen = term ?? terms.find(isOpen) ?? terms[0] ?? null;      // not a semester that is over but still has planned courses
 
   async function run(fn: () => Promise<RegSession>) {
     setBusy(true); setError(null);

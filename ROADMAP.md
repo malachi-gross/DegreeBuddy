@@ -67,6 +67,23 @@ Observed while testing a UNC computer science plan with a neuroscience minor.
 | P2 | The "Not scheduled" list was confusing. | Each item says why it is there and what to do. |
 | P3 | Escape did not close the Import dialog. | Escape closes it and focus returns to the button. |
 
+### Second new-student test (23 Dec 2026)
+
+A UNC Biology B.S. plan showed 100% but would not have graduated the student: the audit that judged Auto-plan was itself too generous. Details, fixes and what is left are in `OUTSTANDING.md`, "New-student test".
+
+| Priority | Problem | Done when |
+|---|---|---|
+| P0 | Labs and paired courses were missing from the stored rules (CHEM 102 without 102L): 50 UNC and 109 NC State programs. | Every pair on a catalog page is required. |
+| P0 | One course filled several general-education slots, or two slots in one major. | A course counts once wherever the page says so. |
+| P0 | Auto-plan used a semester that was over, courses students cannot enroll in, and first-year requirements in senior year. | `plan_sweep` finds none of these for any program. |
+| P0 | 100% was shown with credits short or parts unchecked. | 100% means nothing is left to do or to confirm. |
+| P1 | Auto-plan stopped with no reason when the student's own course had a prerequisite problem. | It names the course and offers to move it. |
+| P1 | A full class had no "take it later" answer. | The swap dialog offers it with its cost. |
+| P1 | Setup assumed next fall, asked for courses last, and had no path for undecided students. | It opens on the current school year, courses first, with "I'm undecided". |
+| P1 | Removing a course, accepting a plan and clearing could not be undone. | Each has Undo. |
+| P1 | Search had no ranking or nicknames. | "calc 1" finds MATH 231 first. |
+| P2 | Moving a course needed dragging; phone controls were too small. | A menu moves any course; controls are 44 px. |
+
 These already work and should be protected by tests: prerequisite warnings, the overload flag, duplicate blocking, minor tracking, and saving after a reload.
 
 ## 3. Features
@@ -379,7 +396,7 @@ UNC posted Fall 2024 classes on March 11 and opened carts on March 17, 2024. Duk
 
 - [ ] Add course and credit caps to the audit and Auto-plan.
 - [ ] Fix the P1 and P2 items in section 2.
-- [ ] **Exit:** no Auto-plan result contains credits that the audit rejects.
+- [ ] **Exit (reopened 23 Dec 2026):** no Auto-plan result contains credits that the audit rejects, **and** the audit agrees with a real student's official audit for five students per school. The first half was met on 22 Dec, but the audit was too generous, so passing it proved little.
 
 ### Phase 2: school packs
 
