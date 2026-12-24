@@ -14,7 +14,7 @@ from degreebuddy.db.models import AuthSession, LoginToken, School, SharedPlan, U
 LINK_MINUTES = 15
 SESSION_DAYS = 30
 MAX_LINKS_PER_EMAIL_HOUR = 5
-MAX_LINKS_PER_IP_HOUR = 20
+MAX_LINKS_PER_IP_HOUR = 300        # a whole campus can share a few addresses; api/limits.py also limits each browser
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}$")
 _PEPPER = env("DEGREEBUDDY_SECRET") or secrets.token_hex(16)     # per-process unless configured; only used to hash IPs
 

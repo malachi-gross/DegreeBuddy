@@ -35,7 +35,7 @@ def create_app(session_factory: sessionmaker | None = None, mailer=None, advisor
     factory = session_factory or make_session_factory(make_engine())
     app = FastAPI(title="DegreeBuddy API", version="0.1")
     origins = [o for o in env("DEGREEBUDDY_CORS_ORIGINS", "http://localhost:3000").split(",") if o]
-    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])
+    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"], expose_headers=["Retry-After"])
 
     def db():
         with factory() as s:

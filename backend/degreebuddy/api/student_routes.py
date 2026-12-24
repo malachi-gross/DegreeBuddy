@@ -2,6 +2,8 @@
 (accounts and saved plans come later). Only PUBLISHED editions are served."""
 from __future__ import annotations
 import os
+from degreebuddy.api.limits import Limit, in_line
+from degreebuddy.core.slots import PLANNERS, SWAPS
 from degreebuddy.core.env import env
 import re
 import threading
@@ -253,12 +255,11 @@ class CatalogCache:
             return hit[1] if hit is not None else self._build(s, edition_id)
 
 
-_SWAP_SLOTS = threading.BoundedSemaphore(int(env("DEGREEBUDDY_MAX_SWAPS", "4")))   # swaps re-audit dozens of candidates: bounded too
-_GEN_SLOTS = threading.BoundedSemaphore(int(env("DEGREEBUDDY_MAX_PLANNERS", "2")))   # the solver is CPU-heavy: bound concurrency
-
-
 def build_router(db, cache: CatalogCache) -> APIRouter:
     r = APIRouter(prefix="/editions/{edition_id}")
+    audits_ = Limit("You are making changes very quickly. Wait a minute, then try again.", browser=240, network=6000, unnamed=2000, seconds=60)
+    plans_ = Limit("You have run Auto-plan many times this hour. Try again a little later.", browser=40, network=1000, unnamed=200)
+    swaps_ = Limit("You have looked up a lot of replacements this hour. Try again a little later.", browser=300, network=6000, unnamed=1000)
 
     @r.get("/calendar")
     def calendar(edition_id: int, cohort: str = Query(pattern=r"^\d{4}-[a-z]+$"), count: int = Query(41, ge=1, le=41), s: Session = Depends(db)):
@@ -269,7 +270,7 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
             raise HTTPException(422, f"this school's terms are {[t.name for t in cat.cfg.terms]}")
         return {"slots": [{**x.to_dict(), "open": x.open_on(date.today())} for x in cal.slots(count)], **cat.cfg.public()}
 
-    @r.post("/audit")
+    @r.post("/audit", dependencies=[Depends(audits_)])
     def audit(edition_id: int, body: AuditIn, s: Session = Depends(db)):
         cat = cache.get(s, edition_id)
         missing = [p for p in body.programs if p not in cat.programs]
@@ -279,7 +280,7 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
         audits, no_credit = audit_programs(cat, _copy(record), body.programs, assume_planned=body.assume_planned)
         return {"audits": [for_student(cat, a.to_dict()) for a in audits], "no_credit": no_credit}     # no_credit: courses over a limit that no tracked program uses
 
-    @r.post("/plan/validate")
+    @r.post("/plan/validate", dependencies=[Depends(audits_)])
     def plan(edition_id: int, body: PlanIn, s: Session = Depends(db)):
         cat = cache.get(s, edition_id)
         issues = [i.to_dict() for i in validate_plan(cat, body.student.to_record(cat.cfg), include_completed=body.include_completed)]
@@ -292,7 +293,7 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
         from degreebuddy.planner.registration import plan_links
         return {"needs": plan_links(cache.get(s, edition_id), body.codes)}
 
-    @r.post("/plan/generate")
+    @r.post("/plan/generate", dependencies=[Depends(in_line(PLANNERS, plans_))])
     def generate(edition_id: int, body: GenerateIn, s: Session = Depends(db)):
         """Propose a plan with the solver, then verify it with the rules engine. The student's own placed courses are kept
         (unless lock_planned is false). Nothing is saved."""
@@ -309,16 +310,12 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
             raise HTTPException(422, f"Auto-plan is not available for {', '.join(unsure)}: its requirements have not been read reliably enough to plan from. Follow the official catalog page and your advisor.")
         if not body.student.profile.cohort:
             raise HTTPException(422, "profile.cohort (entry term, e.g. '2026-fall') is required to plan")
-        if not _GEN_SLOTS.acquire(blocking=False):
-            raise HTTPException(429, "the planner is busy; try again in a moment")
         try:
             o = body.options
             res = generate_plan(cat, body.student.to_record(cat.cfg), body.programs,
                                 PlanOptions(regular_terms=o.regular_terms, summers=o.summers, load=o.load, lock_planned=o.lock_planned, move=tuple(o.move), max_credits=o.max_credits, light_seasons=tuple(o.light_seasons), time_limit_s=o.time_limit_s, use_offerings=o.use_offerings, today=date.today()))
         except ValueError as e:
             raise HTTPException(422, str(e))
-        finally:
-            _GEN_SLOTS.release()
         out = res.to_dict()
         return {**out, "audits": [for_student(cat, a) for a in out["audits"]]}
 
@@ -332,7 +329,7 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
             raise HTTPException(404, f"unknown program(s): {', '.join(missing)}")
         return body.student.to_record(cat.cfg)
 
-    @r.post("/plan/swaps")
+    @r.post("/plan/swaps", dependencies=[Depends(in_line(SWAPS, swaps_))])
     def swaps(edition_id: int, body: SwapIn, s: Session = Depends(db)):
         """Replacements for one planned course (it is full, cancelled, clashes). Each is checked with the audit and the prerequisites; nothing is saved."""
         from degreebuddy.planner.swap import find_swaps
@@ -342,25 +339,15 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
         enr = next((e for e in record.enrollments if cat.rep(e.code) == cat.rep(code) and e.status == "planned"), None)
         if enr is None:
             raise HTTPException(404, "that course is not a planned course in this plan")
-        if not _SWAP_SLOTS.acquire(blocking=False):
-            raise HTTPException(429, "busy; try again in a moment")
-        try:
-            return find_swaps(cat, record, body.programs, code, term_key=_term_key(cat, record, enr.term)).to_dict()
-        finally:
-            _SWAP_SLOTS.release()
+        return find_swaps(cat, record, body.programs, code, term_key=_term_key(cat, record, enr.term)).to_dict()
 
-    @r.post("/plan/flexibility")
+    @r.post("/plan/flexibility", dependencies=[Depends(in_line(SWAPS, swaps_))])
     def flexibility(edition_id: int, body: FlexIn, s: Session = Depends(db)):
         """"What if I don't get in?" for every planned course of one term: flexible, watch or critical, with the replacements behind each label."""
         from degreebuddy.planner.swap import flexibility as flex
         cat = cache.get(s, edition_id)
         record = _swap_inputs(cat, body)
-        if not _SWAP_SLOTS.acquire(blocking=False):
-            raise HTTPException(429, "busy; try again in a moment")
-        try:
-            return {"term": body.term, "courses": flex(cat, record, body.programs, body.term, term_key=_term_key(cat, record, body.term))}
-        finally:
-            _SWAP_SLOTS.release()
+        return {"term": body.term, "courses": flex(cat, record, body.programs, body.term, term_key=_term_key(cat, record, body.term))}
 
     @r.post("/requisites/check")
     def requisites(edition_id: int, body: RequisiteIn, s: Session = Depends(db)):

@@ -28,6 +28,9 @@ export default function AutoPlan({ edition, plan, programs, leftOut, names, seas
   const [opt, setOpt] = useState<PlanOptions>(DEFAULTS);
   useEffect(() => { const h = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [onClose]);
   const run = useMutation({ mutationFn: (move: string[] = []) => api.generate(edition, toStudent(plan), programs, { ...opt, move }) });
+  const [long, setLong] = useState(false);              // past the usual time: most likely waiting in line behind other students
+  useEffect(() => { if (!run.isPending) return; const t = setTimeout(() => setLong(true), 20_000); return () => { clearTimeout(t); setLong(false); }; }, [run.isPending]);
+  const working = long ? "Many students are planning right now. You’re in line…" : "Planning… this can take up to 20 seconds";
   const r = run.data;
   const usable = r && (r.status === "ok" || r.status === "verified_with_gaps");
   const flagged = r?.items.filter((i) => i.flags.length) ?? [];
@@ -79,7 +82,7 @@ export default function AutoPlan({ edition, plan, programs, leftOut, names, seas
             </fieldset>
             <Checkbox checked={opt.lock_planned} onChange={(v) => setOpt({ ...opt, lock_planned: v })}>Keep the courses I have already placed in future terms</Checkbox>
             {run.error && <p role="alert" className="rounded-2xl bg-bad-bg px-3.5 py-2.5 text-sm text-warn-ink">{(run.error as Error).message}</p>}
-            <button onClick={() => run.mutate([])} disabled={run.isPending} className="w-full rounded-md bg-ink py-3 font-semibold text-on-ink disabled:opacity-60">{run.isPending ? "Planning… this can take up to 20 seconds" : "Generate plan"}</button>
+            <button onClick={() => run.mutate([])} disabled={run.isPending} className="w-full rounded-md bg-ink py-3 font-semibold text-on-ink disabled:opacity-60">{run.isPending ? working : "Generate plan"}</button>
           </>
         )}
 

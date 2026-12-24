@@ -1,11 +1,9 @@
 """Course import endpoint. A student drops spreadsheets, PDFs or text; we return candidate courses matched against the catalog for
-review. Files are read in memory and never stored or logged. Works signed out (the planner does), so it is rate limited by IP."""
+review. Files are read in memory and never stored or logged. Works signed out (the planner does), so it is rate limited (api/limits.py)."""
 from __future__ import annotations
-import threading
-import time
-from collections import defaultdict, deque
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from sqlalchemy.orm import Session
+from degreebuddy.api.limits import Limit
 from degreebuddy.api.student_routes import servable
 from degreebuddy.core.env import env
 from degreebuddy.db.models import CatalogEdition, Course, CourseAlias
@@ -33,11 +31,10 @@ def _match(s: Session, edition_id: int, codes: list[str]) -> dict[str, tuple[Cou
 
 def build_router(db) -> APIRouter:
     r = APIRouter()
-    hits: dict[str, deque] = defaultdict(deque)
-    lock = threading.Lock()
+    imports = Limit("You have imported a lot of files this hour. Try again a little later.", browser=PER_HOUR, network=PER_HOUR * 50, unnamed=PER_HOUR)
 
-    @r.post("/editions/{edition_id}/import")
-    async def import_courses(edition_id: int, request: Request, files: list[UploadFile], s: Session = Depends(db)):
+    @r.post("/editions/{edition_id}/import", dependencies=[Depends(imports)])
+    async def import_courses(edition_id: int, files: list[UploadFile], s: Session = Depends(db)):
         ed = s.get(CatalogEdition, edition_id)
         if ed is None or not servable(ed):
             raise HTTPException(404, "edition not found")
@@ -45,15 +42,6 @@ def build_router(db) -> APIRouter:
             raise HTTPException(422, "no file was sent")
         if len(files) > MAX_FILES:
             raise HTTPException(422, f"Drop at most {MAX_FILES} files at a time.")
-        ip = request.client.host if request.client else "?"
-        now = time.time()
-        with lock:
-            q = hits[ip]
-            while q and q[0] < now - 3600:
-                q.popleft()
-            if len(q) >= PER_HOUR:
-                raise HTTPException(429, "You have imported a lot of files this hour. Try again a little later.")
-            q.append(now)
         extracted, notes = [], []
         for f in files:
             name = f.filename or "file"

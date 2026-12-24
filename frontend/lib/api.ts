@@ -6,10 +6,31 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+/** A random number for this tab. The server counts requests by it, so students who share campus Wi-Fi do not use up each other's limit.
+ *  It is not tied to an account and is gone when the tab closes. */
+let tab: string | null = null;
+function tabId(): string {
+  if (tab) return tab;
+  const make = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  try { tab = sessionStorage.getItem("degreebuddy.tab") ?? make(); sessionStorage.setItem("degreebuddy.tab", tab); } catch { tab = make(); }
+  return tab;
+}
+const tabHeader = (): Record<string, string> => (typeof window === "undefined" ? {} : { "X-DegreeBuddy-Browser": tabId() });
+
+/** fetch, but when the server's line is full (503 with Retry-After: nothing was started) wait a little and ask again, twice at most. */
+async function patient(url: string, init: RequestInit): Promise<Response> {
+  for (let tries = 0; ; tries++) {
+    const res = await fetch(url, init);
+    const wait = Number(res.headers.get("Retry-After"));
+    if (res.status !== 503 || !wait || tries === 2) return res;
+    await new Promise((r) => setTimeout(r, Math.min(wait, 15) * 1000 * (1 + Math.random())));      // spread out, so everyone does not come back at once
+  }
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   // cookies carry the session; state-changing calls also send the CSRF header the API requires
   const unsafe = init?.method && init.method !== "GET";
-  const res = await fetch(`${BASE}${path}`, { ...init, credentials: "include", headers: { "Content-Type": "application/json", ...(unsafe ? { "X-DegreeBuddy-CSRF": "1" } : {}), ...init?.headers } });
+  const res = await patient(`${BASE}${path}`, { ...init, credentials: "include", headers: { "Content-Type": "application/json", ...(unsafe ? tabHeader() : {}), ...(unsafe ? { "X-DegreeBuddy-CSRF": "1" } : {}), ...init?.headers } });
   if (!res.ok) {
     let msg = res.statusText;
     try { const j = await res.json(); msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch { /* keep statusText */ }
@@ -21,7 +42,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 async function upload<T>(path: string, files: File[]): Promise<T> {
   const fd = new FormData();
   files.forEach((f) => fd.append("files", f, f.name));
-  const res = await fetch(`${BASE}${path}`, { method: "POST", body: fd, credentials: "include", headers: { "X-DegreeBuddy-CSRF": "1" } });
+  const res = await fetch(`${BASE}${path}`, { method: "POST", body: fd, credentials: "include", headers: { "X-DegreeBuddy-CSRF": "1", ...tabHeader() } });
   if (!res.ok) {
     let msg = res.statusText;
     try { const j = await res.json(); msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch { /* keep statusText */ }

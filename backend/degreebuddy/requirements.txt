@@ -1,4 +1,5 @@
-# Catalog backend (degreebuddy/) dependencies.
+# Catalog backend (degreebuddy/) dependencies: the oldest versions we accept. The server and CI install the exact versions in
+# requirements.lock; after changing this file, run the command at the top of that one.
 sqlalchemy>=2.0
 alembic>=1.13
 psycopg[binary]>=3.1

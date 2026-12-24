@@ -5,22 +5,20 @@ Works without an account: creating a session returns an unguessable token (only 
 from __future__ import annotations
 import re
 import secrets
-import threading
-import time
-from collections import defaultdict, deque
 from datetime import timedelta
 from typing import Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from degreebuddy.api.student_routes import CatalogCache, StudentIn, _SWAP_SLOTS
+from degreebuddy.api.student_routes import CatalogCache, StudentIn
+from degreebuddy.api.limits import Limit, in_line
 from degreebuddy.auth import service
+from degreebuddy.core.slots import SWAPS
 from degreebuddy.core.terms import Calendar
 from degreebuddy.db.models import CatalogEdition, RegistrationSession
 from degreebuddy.planner.registration import build_items, summary
 from degreebuddy.planner.swap import find_swaps
 
-PER_HOUR = 20
 DAYS = 30
 
 
@@ -47,12 +45,19 @@ class SwapChoiceIn(BaseModel):
 
 def build_router(db, cache: CatalogCache) -> APIRouter:
     r = APIRouter()
-    hits: dict[str, deque] = defaultdict(deque)
-    lock = threading.Lock()
+    starts = Limit("You have started a lot of sessions this hour. Try again a little later.", browser=20, network=2000, unnamed=20)
+    taps = Limit("You have looked up a lot of replacements this hour. Try again a little later.", browser=200, network=6000, unnamed=1000)
 
     def csrf(x_degreebuddy_csrf: str | None = Header(default=None)):
         if x_degreebuddy_csrf != "1":
             raise HTTPException(403, "missing CSRF header")
+
+    async def looks_up_replacements(request: Request) -> bool:
+        """Only "It's full" is heavy; the other taps are saved at once and never wait."""
+        try:
+            return (await request.json()).get("action") == "full"
+        except Exception:  # noqa: BLE001  not valid input: the route itself answers 422
+            return False
 
     def norm(code: str) -> str:
         return re.sub(r"\s+", " ", code.strip().upper())
@@ -80,32 +85,18 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
     def record(cat, data):
         return StudentIn.model_validate(data["student"]).to_record(cat.cfg)
 
-    @r.post("/editions/{edition_id}/registration", status_code=201, dependencies=[Depends(csrf)])
-    def start(edition_id: int, body: StartIn, request: Request, response: Response, s: Session = Depends(db)):
+    @r.post("/editions/{edition_id}/registration", status_code=201, dependencies=[Depends(csrf), Depends(in_line(SWAPS, starts))])
+    def start(edition_id: int, body: StartIn, response: Response, s: Session = Depends(db)):
         response.headers["Cache-Control"] = "no-store"
         ed = s.get(CatalogEdition, edition_id)
         cat = cache.get(s, edition_id)
         missing = [p for p in body.programs if p not in cat.programs]
         if missing:
             raise HTTPException(404, f"unknown program(s): {', '.join(missing)}")
-        ip = request.client.host if request.client else "?"
-        now = time.time()
-        with lock:
-            q = hits[ip]
-            while q and q[0] < now - 3600:
-                q.popleft()
-            if len(q) >= PER_HOUR:
-                raise HTTPException(429, "You have started a lot of sessions this hour. Try again a little later.")
-            q.append(now)
         record_ = body.student.to_record(cat.cfg)
         cal = Calendar.from_cohort(cat.cfg.terms, record_.profile.cohort)
         key = cal.slot(body.term).key if cal is not None else None
-        if not _SWAP_SLOTS.acquire(blocking=False):
-            raise HTTPException(429, "busy; try again in a moment")
-        try:
-            items = build_items(cat, record_, body.programs, body.term, key)
-        finally:
-            _SWAP_SLOTS.release()
+        items = build_items(cat, record_, body.programs, body.term, key)
         if not items:
             raise HTTPException(422, "No planned courses in that term to register for.")
         token = secrets.token_urlsafe(24)
@@ -121,7 +112,7 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
         response.headers["Referrer-Policy"] = "no-referrer"
         return out(load(s, token))
 
-    @r.post("/registration/{token}/tap", dependencies=[Depends(csrf)])
+    @r.post("/registration/{token}/tap", dependencies=[Depends(csrf), Depends(in_line(SWAPS, taps, when=looks_up_replacements))])
     def tap(token: str, body: TapIn, s: Session = Depends(db)):
         x = load(s, token, body.version)
         data = {**x.data, "items": [dict(i) for i in x.data["items"]]}
@@ -138,12 +129,7 @@ def build_router(db, cache: CatalogCache) -> APIRouter:
         else:                                     # full: work out replacements now, from the plan as it stands
             item["status"] = "full"
             cat = cache.get(s, x.edition_id)
-            if not _SWAP_SLOTS.acquire(blocking=False):
-                raise HTTPException(429, "busy; try again in a moment")
-            try:
-                res = find_swaps(cat, record(cat, data), data["programs"], item["code"], term_key=x.term_key, limit=3)
-            finally:
-                _SWAP_SLOTS.release()
+            res = find_swaps(cat, record(cat, data), data["programs"], item["code"], term_key=x.term_key, limit=3)
             item["swaps"] = [w.to_dict() for w in res.swaps]
             item["swap_message"] = res.message
             item["wait"] = res.wait.to_dict()

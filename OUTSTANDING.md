@@ -31,6 +31,14 @@ Built, not deployed. Nothing needs re-parsing or loading: corrections to stored 
 - [ ] Help filling blank electives (suggest a minor, a two-for-one course or an interest): many plans have 60 or more blank credits
 - [ ] AP scores: setup now asks for AP credit, but the student must know which course the score counts as
 
+## Traffic and packages (24 Dec 2026)
+- [x] Auto-plan and replacements wait in line instead of refusing the third student. Local test, 14 Auto-plans at once with 40 replacement lookups and 60 students editing: 2 of 14 served before, 14 of 14 now (slowest 17 s on an 11-core laptop)
+- [x] Limits are per browser, with a much looser one per network, so a campus on shared Wi-Fi is not one visitor. The address comes from Railway's `X-Real-IP`, not from a header visitors can write
+- [x] `npm audit`: 0. Python versions pinned with checksums (`requirements.lock`)
+- [ ] `pillow` 13.0.0 has CVE-2026-137940 with no fixed version yet (24 Dec 2026). It needs `ImageMath`, which we do not call. Check again when a new version is out
+- [ ] Measure Auto-plan on the real server size: Railway is slower than the laptop above, and nobody has load-tested it. Use a staging copy, never production
+- [ ] Resend's free plan has a daily and a monthly cap on emails. Check it against launch-day sign-ins
+
 ## NC State pages read again (24 Dec 2026)
 41 of the 59 low-confidence NC State programs had no required courses, because the page prints them as a semester grid (35) or on a tab with another name (6). Both are read now. The new rules ship with the code (`schools/ncsu/rereads.json`, written by `tools/reread_ncsu.py`), so the database is unchanged and the programs stay "low" until a person approves them.
 - [ ] Approve the 41 in the review dashboard. Read by hand, so check these most closely: biochemistry-bs, computer-science software engineering, electrical-engineering digital circuits, paleontology-minor, professional-writing-certificate, german-certificate
