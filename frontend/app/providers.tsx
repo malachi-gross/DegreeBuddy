@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import "@/lib/migrate";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { chooseEdition, type EditionRef } from "@/lib/catalogYear";
 import type { Entry } from "@/lib/plan";
@@ -57,6 +57,7 @@ function SchoolProvider({ children }: { children: ReactNode }) {
 }
 
 export default function Providers({ children }: { children: ReactNode }) {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } }));
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false,
+    retry: (n, e) => n < 3 && !(e instanceof ApiError && (e.status < 500 || e.status === 503)) } } }));
   return <QueryClientProvider client={client}><SchoolProvider>{children}</SchoolProvider></QueryClientProvider>;
 }

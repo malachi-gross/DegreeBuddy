@@ -23,7 +23,7 @@ Current setup: Railway project `degreebuddy` (service `api`, domain `api.degreeb
 
 Dev uses a Supabase database, so `.env` needs `DATABASE_URL` (a dev/non-production project is best); other production keys exist only in Railway and Vercel. For a one-off admin job against Supabase, `railway run <command>` passes Railway's copy to that one command without writing a file. Anyone with a shell where the Railway/Vercel/Supabase CLIs are logged in can read the keys, so log them out where an agent you don't want seeing keys will work.
 
-Run **one** Railway replica (plan state and rate limits are in memory). Everything marked `$` is a command you run yourself. Step 5a lists the backend variables and Step 5b the frontend ones.
+Run **one** Railway replica (plan state, rate limits and the planning line are in memory). Everything marked `$` is a command you run yourself. Step 5a lists the backend variables and Step 5b the frontend ones.
 
 ## 0. Decide the web address
 
@@ -76,6 +76,12 @@ Sign-in is limited to school email domains (`unc.edu`, `ncsu.edu`, `duke.edu`).
    Do **not** set `DEGREEBUDDY_DEV_ALLOW_ANY_EMAIL`, `DEGREEBUDDY_ALLOW_DRAFT` or `DEGREEBUDDY_COOKIE_SECURE`.
 4. Settings → Networking → **Generate Domain** (or add custom domain `api.yourdomain.com` and create the CNAME Railway shows).
 5. Check: `$ curl https://<railway-domain>/health` returns OK, and `curl https://<railway-domain>/schools` lists the three schools with a `published_edition`.
+
+**Busy moments.** Auto-plan runs 2 at a time (`DEGREEBUDDY_MAX_PLANNERS`) and replacements 4 at a time (`DEGREEBUDDY_MAX_SWAPS`). Others wait in line: up to 20 (`DEGREEBUDDY_PLANNER_QUEUE`) and 60 (`DEGREEBUDDY_SWAP_QUEUE`), for at most 60 seconds (`DEGREEBUDDY_QUEUE_WAIT`). After that the site asks again twice by itself, then says to try later. Give the server more CPU before raising the first two numbers.
+
+**Visitor addresses.** The Dockerfile sets `DEGREEBUDDY_CLIENT_IP_HEADER=x-real-ip`, which Railway fills in. With Option B every request reaches Railway from Vercel, so all students share the per-network limits; use Option A for real traffic.
+
+**Python packages.** The server and CI install the exact versions in `backend/degreebuddy/requirements.lock`. To update them, run the command at the top of that file, then the tests.
 
 ## 5b. Vercel (frontend)
 

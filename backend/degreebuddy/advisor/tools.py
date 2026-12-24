@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from degreebuddy.advisor import audit_summary as A
 from degreebuddy.advisor import cards as C
 from degreebuddy.advisor.context import Op, PlanContext, PlanState, norm
+from degreebuddy.core.slots import PLANNERS, Busy
 from degreebuddy.core.rules import Filter, Selector
 from degreebuddy.engine import CatalogView, check_requisites
 from degreebuddy.engine.explain import explain_requisites
@@ -339,7 +340,10 @@ class ToolBox:
         if unsure:
             return err(f"cannot auto-plan {', '.join(unsure)}: its requirements were not read reliably. Point the student to the official catalog page and their advisor.")
         try:
-            res = generate_plan(ctx.cat, ctx.record(), progs, PlanOptions(regular_terms=max(1, min(int(regular_terms), 12)), summers=summers, load=load, lock_planned=bool(keep_planned), time_limit_s=12.0, today=date.today()))
+            with PLANNERS.held(wait_s=20):                    # the same line as the Auto-plan button
+                res = generate_plan(ctx.cat, ctx.record(), progs, PlanOptions(regular_terms=max(1, min(int(regular_terms), 12)), summers=summers, load=load, lock_planned=bool(keep_planned), time_limit_s=12.0, today=date.today()))
+        except Busy:
+            return err("a lot of students are planning right now; ask the student to try again in a minute")
         except ValueError as e:
             return err(str(e))
         if res.status in ("error", "infeasible"):

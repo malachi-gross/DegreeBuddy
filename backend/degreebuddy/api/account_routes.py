@@ -14,6 +14,7 @@ from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, 
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 from degreebuddy.api.plan_data import CURRENT_VERSION, migrate_plan_data
+from degreebuddy.api.limits import Limit, client_ip
 from degreebuddy.auth import service
 from degreebuddy.auth.mailer import Mailer, default_mailer
 from degreebuddy.db.models import CatalogEdition, Plan, PlanVersion, School, User, utcnow
@@ -116,6 +117,7 @@ def _plan_out(p: Plan, full: bool = True) -> dict:
 def build_router(db, mailer: Mailer | None = None) -> APIRouter:
     r = APIRouter()
     mailer = mailer or default_mailer()
+    links = Limit("Too many sign-in requests. Try again in an hour.", browser=10, network=service.MAX_LINKS_PER_IP_HOUR, unnamed=20)
     origin = lambda: env("DEGREEBUDDY_APP_ORIGIN", "http://localhost:3000").rstrip("/")
     secure = lambda: env("DEGREEBUDDY_COOKIE_SECURE", "1") != "0"
 
@@ -138,11 +140,10 @@ def build_router(db, mailer: Mailer | None = None) -> APIRouter:
         return p
 
     # ---------------------------------------------------------------- auth
-    @r.post("/auth/request-link", status_code=202, dependencies=[Depends(csrf)])
+    @r.post("/auth/request-link", status_code=202, dependencies=[Depends(csrf), Depends(links)])
     def request_link(body: EmailIn, request: Request, s: Session = Depends(db)):
-        ip = request.client.host if request.client else ""
         try:
-            service.request_link(s, body.email, ip, lambda t: f"{origin()}/auth/verify?token={t}", mailer)
+            service.request_link(s, body.email, client_ip(request), lambda t: f"{origin()}/auth/verify?token={t}", mailer)
         except service.AuthError as e:
             raise HTTPException(e.status, e.message)
         return {"sent": True, "minutes": service.LINK_MINUTES}

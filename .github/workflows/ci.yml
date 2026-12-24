@@ -25,8 +25,8 @@ jobs:
         with:
           python-version: "3.12"          # same as backend/Dockerfile
           cache: pip
-          cache-dependency-path: backend/degreebuddy/requirements.txt
-      - run: pip install -r degreebuddy/requirements.txt
+          cache-dependency-path: backend/degreebuddy/requirements.lock
+      - run: pip install --require-hashes -r degreebuddy/requirements.lock   # the versions the server runs
       # The planner's solver is not deterministic, so a planner test can fail now and then (see OUTSTANDING.md).
       # Failures get one more try; a real bug fails both times.
       - run: python -m pytest -q || python -m pytest -q --last-failed --last-failed-no-failures none
