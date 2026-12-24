@@ -192,6 +192,7 @@ function Understood({ d }: { d: ReviewDetail }) {
       <div>
         <h2 className="text-2xl font-bold">{d.type === "course" ? `${d.key}: ${d.name}` : d.name}</h2>
         <p className="mt-0.5 text-sm text-ink-2">{d.state === "approved" ? `Checked by ${d.rule?.reviewed_by} on ${new Date(d.rule!.updated_at).toLocaleDateString()}` : d.rule ? `Read with ${d.rule.confidence} confidence` : "No rules were read for this"}</p>
+        {d.rule?.corrected && <p className="mt-0.5 text-sm text-ink-2">Includes corrections made after the page was read, such as required labs. Students get these rules.</p>}
         {d.state === "flagged" && <p className="mt-2 rounded-md bg-bad-bg px-3 py-2 text-sm text-warn-ink"><b>Needs fixing:</b> {d.note}</p>}
       </div>
       {c && (

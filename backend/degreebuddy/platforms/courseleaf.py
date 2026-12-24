@@ -195,8 +195,56 @@ def table_rows(table: Tag) -> list[dict]:
     return rows
 
 
-def parse_requirement_blocks(html: str, container: str = "#requirementstextcontainer") -> list[dict]:
-    """Ordered blocks from the requirements tab: heading / text / table / footnotes.
+_CODES = re.compile(r"[A-Z]{1,5}(?:/[A-Z]{1,5})* \d{3}[A-Z]{0,2}(?:/\d{3}[A-Z]{0,2})*")
+
+
+def same_course(code: str) -> list[str]:
+    """'CE 476/576' (one course at two levels) -> ['CE 476', 'CE 576']; other shapes as in expand_codes."""
+    subject, _, numbers = code.partition(" ")
+    if "/" in numbers and "/" not in subject and re.fullmatch(r"\d{3}[A-Z]{0,2}(/\d{3}[A-Z]{0,2})+", numbers):
+        return [f"{subject} {n}" for n in numbers.split("/")]
+    return expand_codes(code)
+
+
+def plan_rows(table: Tag) -> list[dict]:
+    """A semester grid ("Plan of Study Grid") as rows, for schools that print their required courses only there. Row kinds: header (a year),
+    term, course, comment ("Technical Elective", "Select one of the following:"), total. A cell "A or B" adds `or_codes`, "A & B" adds
+    `with_codes`; `indent` marks the options under a "Select one" row."""
+    rows: list[dict] = []
+    for tr in table.select("tr"):
+        cls = tr.get("class", [])
+        text = clean(tr.get_text(" "))
+        if "plangridyear" in cls:
+            rows.append({"kind": "header", "text": re.sub(r"\s*Hours$", "", text)}); continue
+        if "plangridterm" in cls:
+            rows.append({"kind": "term", "text": re.sub(r"\s*Hours$", "", text)}); continue
+        tds = tr.find_all("td")
+        if "plangridsum" in cls or not tds:
+            continue
+        hours = clean(tds[-1].get_text()) if "hourscol" in (tds[-1].get("class") or []) else ""
+        if "plangridtotal" in cls:
+            rows.append({"kind": "total", "credits": hours or None}); continue
+        code_td = tr.select_one("td.codecol") or tds[0]
+        sups = [n for s in tr.select("sup") for n in re.split(r"[,\s]+", clean(s.get_text())) if n]
+        for s in code_td.select("sup"):
+            s.extract()
+        cell = clean(code_td.get_text(" "))
+        base = {"credits": hours or None, "footnotes": sups, "indent": code_td.select_one(".blockindent") is not None}
+        # read from the text, not the links: a course that left the catalog is printed without one ("CE 215 or MAE 208")
+        codes = [same_course(c) for c in dict.fromkeys(_CODES.findall(cell))]
+        if codes and not re.sub(r"\bor\b|[&,\s]", "", _CODES.sub("", cell)):
+            row = {"kind": "course", "codes": codes[0], **base}
+            if codes[1:]:
+                row["with_codes" if "&" in cell else "or_codes"] = codes[1:]
+            rows.append(row)
+        elif cell:
+            rows.append({"kind": "comment", "text": cell, **({"mentions": [c[0] for c in codes]} if codes else {}), **base})
+    return rows
+
+
+def parse_requirement_blocks(html: str, container: str = "#requirementstextcontainer", grids: bool = False) -> list[dict]:
+    """Ordered blocks from the requirements tab: heading / text / table / footnotes. With `grids`, a semester grid inside the tab becomes a
+    "plan" block (see plan_rows); elsewhere a grid is only a suggested order and is left to the sample plan.
 
     Nothing is interpreted here. Order and nesting are preserved so a downstream
     parser (LLM or rules) sees the page the way a student would read it.
@@ -225,7 +273,8 @@ def parse_requirement_blocks(html: str, container: str = "#requirementstextconta
                 if items:
                     blocks.append({"kind": "footnotes", "items": items})
             elif "sc_plangrid" in cls:
-                continue  # sample plan handled separately
+                if grids:
+                    blocks.append({"kind": "plan", "rows": plan_rows(ch)})
             elif ch.name in ("p", "ul", "ol"):
                 t = clean(ch.get_text(" "))
                 if t:

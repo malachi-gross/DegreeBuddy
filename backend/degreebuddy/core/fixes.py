@@ -1,13 +1,18 @@
-"""Corrections to machine-read program rules, as plain data. Two kinds:
+"""Corrections to machine-read program rules, as plain data. Three kinds:
+
+- rereads: a page was read again after the reader missed part of it (NC State's semester grids). The new rules replace exactly the stored rules
+  they were made from (`for` is their fingerprint), so once a later parse stores something new these stop applying.
 
 - pairs: a catalog table cell can hold several required courses ("CHEM 102 & 102L"). Where a rule names only the first one, the rest are
   added back. Pairs come from the page itself (`pairs_in_blocks`), so nothing is guessed.
 - amendments: something the page states that the parser left as a note ("only one Focus Capacity per course", "in the first academic year").
 
-Both are safe to apply twice, and both leave a rule alone when it already says the right thing. A school's pack lists its corrections per catalog
+All are safe to apply twice, and both leave a rule alone when it already says the right thing. A school's pack lists its corrections per catalog
 year (schools/<school>/rule_fixes.py); they ship with the code, like renamed subjects, so stored rules and their review status stay as they are."""
 from __future__ import annotations
 import copy
+from degreebuddy.core.rules import ProgramRequirements
+from degreebuddy.ingest.hashing import stable_hash
 
 
 def pairs_in_blocks(blocks: list[dict]) -> dict[str, list[str]]:
@@ -101,5 +106,8 @@ def amend(rules: dict, changes: list[dict]) -> dict:
 
 
 def apply_fixes(slug: str, rules: dict, fixes: dict) -> dict:
-    """`fixes` is one catalog year of a pack's RULE_FIXES: {"pairs": {slug: {...}}, "amend": {slug: [...]}}."""
+    """`fixes` is one catalog year of a pack's RULE_FIXES: {"rereads": {slug: {"for": ..., "rules": {...}}}, "pairs": {slug: {...}}, "amend": {slug: [...]}}."""
+    again = (fixes.get("rereads") or {}).get(slug)
+    if again and again["for"] == stable_hash(rules):
+        rules = ProgramRequirements.model_validate(again["rules"]).model_dump(mode="json")
     return amend(attach_pairs(rules, (fixes.get("pairs") or {}).get(slug) or {}), (fixes.get("amend") or {}).get(slug) or [])

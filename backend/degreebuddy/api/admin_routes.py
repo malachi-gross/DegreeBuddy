@@ -10,7 +10,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 from degreebuddy.api import catalog_page
+from degreebuddy.api.student_routes import engine_config
 from degreebuddy.auth import service
+from degreebuddy.core.fixes import apply_fixes
 from degreebuddy.core.rules import ProgramRequirements, Requisites, course_codes
 from degreebuddy.db.models import CatalogEdition, Course, CourseAlias, Program, ProgramRule, RequisiteRule, ReviewItem, School, User
 from degreebuddy.engine.catalog import trust_level
@@ -53,6 +55,13 @@ def build_router(db, on_program_change=lambda edition_id, slug, trust: None) -> 
             raise HTTPException(404, f"{kind} not found")
         return row, (row.rule if kind == "program" else row.requisite_rule)
 
+    def in_use(s: Session, edition_id: int, kind: Kind, key: str, rule) -> dict | None:
+        """The rules students are audited against: what is stored, plus the corrections that ship with the code (core/fixes.py)."""
+        if rule is None or kind == "course":
+            return rule and rule.rules
+        ed = s.get(CatalogEdition, edition_id)
+        return apply_fixes(key, rule.rules, engine_config(s.get(School, ed.school_id)).rule_fixes.get(ed.label, {}))
+
     def items_of(s: Session, edition_id: int, kind: Kind, key: str | None = None):
         q = s.query(ReviewItem).filter_by(edition_id=edition_id, entity_type=kind, status="open")
         return (q.filter_by(entity_key=key) if key is not None else q).order_by(ReviewItem.id)
@@ -76,9 +85,10 @@ def build_router(db, on_program_change=lambda edition_id, slug, trust: None) -> 
 
     def detail(s: Session, edition_id: int, kind: Kind, key: str) -> dict:
         row, rule = find(s, edition_id, kind, key)
+        rules = in_use(s, edition_id, kind, key, rule)
         codes: set[str] = set()
-        if rule:
-            codes = review._program_codes(ProgramRequirements.model_validate(rule.rules)) if kind == "program" else course_codes(Requisites.model_validate(rule.rules).root)
+        if rules:
+            codes = review._program_codes(ProgramRequirements.model_validate(rules)) if kind == "program" else course_codes(Requisites.model_validate(rules).root)
         titles = dict(s.query(Course.code, Course.title).filter(Course.edition_id == edition_id, Course.code.in_(codes)).all()) if codes else {}
         rest = codes - set(titles)
         if rest:
@@ -88,9 +98,9 @@ def build_router(db, on_program_change=lambda edition_id, slug, trust: None) -> 
         flag = next((i for i in open_items if i.reason == review.FLAGGED), None)
         out = {"type": kind, "key": key, "name": row.name if kind == "program" else row.title, "url": row.url if kind == "program" else row.source_url,
                "state": "flagged" if flag else "approved" if rule and rule.status == "approved" else "open", "note": flag.detail.get("note", "") if flag else "",
-               "rule": rule and {"rules": rule.rules, "confidence": rule.confidence, "status": rule.status, "reviewed_by": rule.reviewed_by,
+               "rule": rule and {"rules": rules, "corrected": rules != rule.rules, "confidence": rule.confidence, "status": rule.status, "reviewed_by": rule.reviewed_by,
                                  "updated_at": service.aware(rule.updated_at).isoformat()},
-               "seen": stable_hash(rule.rules) if rule else "", "titles": titles,
+               "seen": stable_hash(rules) if rules else "", "titles": titles,
                "reasons": [i.reason for i in open_items if i.reason != review.FLAGGED]}
         if kind == "course":
             out["course"] = {"credits": [row.credits_min, row.credits_max], "description": row.description, "requisites_text": row.requisites_text,
@@ -115,7 +125,8 @@ def build_router(db, on_program_change=lambda edition_id, slug, trust: None) -> 
     @r.post("/{edition_id}/verdict", dependencies=[Depends(csrf)])
     def verdict(edition_id: int, body: Verdict, s: Session = Depends(db), user: User = Depends(reviewer)):
         row, rule = find(s, edition_id, body.type, body.key)
-        if body.seen != (stable_hash(rule.rules) if rule else ""):
+        rules = in_use(s, edition_id, body.type, body.key, rule)
+        if body.seen != (stable_hash(rules) if rules else ""):
             raise HTTPException(409, "These rules changed since you opened them. Reload and check again.")
         if body.action == "approve":
             if rule is None:

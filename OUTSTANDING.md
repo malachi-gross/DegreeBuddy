@@ -27,9 +27,16 @@ Built, not deployed. Nothing needs re-parsing or loading: corrections to stored 
 - [ ] Health programs that need only 6 of the 9 Focus Capacities, and the Supplemental General Education overlap rule, are not modelled
 - [ ] A repeatable course can fill only one slot in a "one course each" group
 - [ ] Duke's pages come from another system; nobody has looked for paired courses there
-- [ ] The review dashboard shows the stored rules without these corrections, so a reviewer may flag a lab that is already added back
+- [x] The review dashboard shows the rules with these corrections, the way students get them
 - [ ] Help filling blank electives (suggest a minor, a two-for-one course or an interest): many plans have 60 or more blank credits
 - [ ] AP scores: setup now asks for AP credit, but the student must know which course the score counts as
+
+## NC State pages read again (24 Dec 2026)
+41 of the 59 low-confidence NC State programs had no required courses, because the page prints them as a semester grid (35) or on a tab with another name (6). Both are read now. The new rules ship with the code (`schools/ncsu/rereads.json`, written by `tools/reread_ncsu.py`), so the database is unchanged and the programs stay "low" until a person approves them.
+- [ ] Approve the 41 in the review dashboard. Read by hand, so check these most closely: biochemistry-bs, computer-science software engineering, electrical-engineering digital circuits, paleontology-minor, professional-writing-certificate, german-certificate
+- [ ] Not checked by the audit: biomedical engineering's "no more than two groups" of specialty electives; civil engineering's two design electives in different areas
+- [ ] Required courses that NC State's own course pages do not list (E 102, FLE 101, ENV 100 and 101, several NE, PRT, FOR and GIS courses): the program pages name them, so Auto-plan skips and reports them. Ask the registrar, or add them by hand
+- [ ] About 18 low-confidence pages remain: around 10 have no requirements at all (hide them from the major picker?), the rest are low for other reasons
 
 ## Phase 0: map the code and pin down what works
 - [x] Code map and gap analysis (`ROADMAP.md` section 0, `STATUS.md` section 3)

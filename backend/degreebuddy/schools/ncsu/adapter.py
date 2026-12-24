@@ -17,6 +17,8 @@ from degreebuddy.platforms import courseleaf as cl
 BASE = "https://catalog.ncsu.edu"
 GEP_URL = f"{BASE}/undergraduate/gep-category-requirements/"
 SINGLE_CODE = re.compile(r"[A-Z]{1,6} \d{2,4}[A-Z]{0,2}")
+# The tab that holds the requirements. Most pages use the first name; the others were typed by hand in the catalog's editor.
+REQUIREMENT_TABS = ("planrequirements", "programrequirements", "degreerequirements", "newitem")
 GRAD_ONLY_FROM = 600          # NC State numbers graduate-only courses 600 and up; 500-level courses are open to seniors
 
 
@@ -83,7 +85,9 @@ class NCSUAdapter(SchoolAdapter):
         d = cl.parse_courselist(html)
         title = cl.clean(soup.title.get_text()).split(" < ")[0] if soup.title else ""
         rows = [r for t in soup.select("table.sc_courselist") for r in cl.table_rows(t)]
-        blocks = cl.parse_requirement_blocks(html, container="#planrequirementstextcontainer")
+        tab = next((t for t in REQUIREMENT_TABS if soup.select_one(f"#{t}textcontainer")), REQUIREMENT_TABS[0])
+        # the engineering and natural resources pages print their required courses only as a semester grid on this tab
+        blocks = cl.parse_requirement_blocks(html, container=f"#{tab}textcontainer", grids=True)
         if not rows and not blocks:
             return None
         slug = url.rstrip("/").rsplit("/", 1)[-1]

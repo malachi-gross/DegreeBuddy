@@ -109,7 +109,7 @@ export interface ReviewEdition { id: number; label: string; status: string; scho
 export interface ReviewRow { key: string; name: string; group: string | null; state: ReviewState; confidence: string | null; has_rule: boolean; reviewed_by: string | null }
 export interface ReviewDetail {
   type: ReviewKind; key: string; name: string; url: string; state: ReviewState; note: string; seen: string; titles: Record<string, string>; reasons: string[];
-  rule: { rules: Record<string, unknown>; confidence: string; status: string; reviewed_by: string | null; updated_at: string } | null;
+  rule: { rules: Record<string, unknown>; corrected: boolean; confidence: string; status: string; reviewed_by: string | null; updated_at: string } | null;
   course?: { credits: [number, number]; description: string; requisites_text: string; grading: string | null; repeat_rules: string | null; attributes: Record<string, string[]>; aliases: { code: string; kind: string }[] };
 }
 export interface ReviewSource { url: string; embed: string | null; html: string | null; found: boolean }
